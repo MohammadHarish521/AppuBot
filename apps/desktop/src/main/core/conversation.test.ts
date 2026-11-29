@@ -275,7 +275,7 @@ describe('threads of a bot', () => {
     runtime.reply = (text) => {
       if (!isMemorySave(text)) return undefined;
       asked.push(text);
-      return 'Two things:\n- Sarthak keeps receipts in ~/Receipts\n- The user is Sarthak, in Bengaluru';
+      return 'Two things:\nADD Sarthak keeps receipts in ~/Receipts\nADD The user is Sarthak, in Bengaluru';
     };
     const seen: string[] = [];
     const offs = [
@@ -294,15 +294,17 @@ describe('threads of a bot', () => {
     expect(runtime.created.at(-1)!.env).toMatchObject({ APPUBOT_THREAD_ID: t.id });
     expect(runtime.created.at(-1)!.resumeSessionId).toBeUndefined();
 
-    // what the left thread lists lands in the memory, once; nothing of that turn shows anywhere
+    // what the left thread lists lands in the memory, once; of that turn, only a line saying so shows, in that thread
     await vi.waitFor(() => expect(memory()).toContain('- Sarthak keeps receipts in ~/Receipts'.slice(2)));
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain('The user is Sarthak, in Bengaluru');
     expect(memory().match(/The user is Sarthak, in Bengaluru/g)).toHaveLength(1);
     expect(runtime.prompts.filter((p) => isMemorySave(textOf(p.blocks[0]))).map((p) => p.sessionId)).toEqual([left]);
-    expect((await owner.call('threads.history', { id: current.id, limit: 500 })).messages).toHaveLength(before);
+    const after = (await owner.call('threads.history', { id: current.id, limit: 500 })).messages;
+    expect(after).toHaveLength(before + 1);
+    expect(after.at(-1)!.parts).toEqual([{ type: 'system', text: 'Saved 1 fact to memory', level: 'info', memory: { changeId: expect.any(String) } }]);
     expect((await owner.call('threads.get', { id: current.id })).thread).toMatchObject({ title: 'Desktop cleanup', status: 'idle' });
-    expect(seen).toEqual([]);
+    expect(seen).toEqual([`message:${current.id}`]);
     for (const off of offs) off();
     runtime.reply = null;
 

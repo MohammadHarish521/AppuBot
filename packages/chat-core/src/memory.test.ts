@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   MEMORY_LOAD_MAX, appendMemory, capMemory, entryKey, forgetInMemory, memoryIsEmpty, memoryPreface, memoryTemplate,
-  keywordRecall, memoryFacts, parseMemoryFacts, pickMemory, replaceInMemory, searchWords,
+  keywordRecall, memoryFacts, parseMemoryChanges, pickMemory, replaceInMemory, searchWords,
+  applyMemoryChanges, memoryOpsText, relatedFacts, undoMemoryOps,
 } from './memory';
 
 const DAY = '2026-10-15';
@@ -130,11 +131,67 @@ describe('memory', () => {
     expect(p).toContain('fact number 17 ');
   });
 
-  it('reads the facts out of a reply to "anything to remember?"', () => {
-    expect(parseMemoryFacts('NONE')).toEqual([]);
-    expect(parseMemoryFacts(' none. ')).toEqual([]);
-    expect(parseMemoryFacts('Here you go:\n- Works from Bengaluru\n* Prefers INR\n\n1. Ships on Fridays\nnot a fact')).toEqual(['Works from Bengaluru', 'Prefers INR', 'Ships on Fridays']);
-    expect(parseMemoryFacts(Array.from({ length: 12 }, (_, i) => `- f${i}`).join('\n'))).toHaveLength(8);
-    expect(parseMemoryFacts(`- ${'z'.repeat(600)}\n- ok`)).toEqual(['ok']);
+  it('reads the changes out of a reply to the capture turn', () => {
+    expect(parseMemoryChanges('NONE')).toEqual([]);
+    expect(parseMemoryChanges(' none. ')).toEqual([]);
+    expect(parseMemoryChanges([
+      'Here you go:', 'ADD Works from Bengaluru', '- PIN: Allergic to peanuts', 'REPLACE 3 Eats eggs now; still no meat',
+      '**DROP #5**', 'drop 5', 'replace 2: Prefers INR', 'not a change', '* Ships on Fridays',
+    ].join('\n'))).toEqual([
+      { kind: 'add', text: 'Works from Bengaluru' },
+      { kind: 'pin', text: 'Allergic to peanuts' },
+      { kind: 'replace', n: 3, text: 'Eats eggs now; still no meat' },
+      { kind: 'drop', n: 5 },
+      { kind: 'replace', n: 2, text: 'Prefers INR' },
+      { kind: 'add', text: 'Ships on Fridays' },
+    ]);
+    expect(parseMemoryChanges(Array.from({ length: 12 }, (_, i) => `ADD f${i}`).join('\n'))).toHaveLength(8);
+    expect(parseMemoryChanges(`ADD ${'z'.repeat(600)}\nADD ok`)).toEqual([{ kind: 'add', text: 'ok' }]);
+  });
+
+  it('shows a capture the facts closest to the conversation and the newest, in file order', () => {
+    const m = ['# Memory - Appu', '', ...Array.from({ length: 20 }, (_, i) => `- fact ${i}`), ''].join('\n');
+    expect(relatedFacts(m, [])).toHaveLength(12);
+    const picked = relatedFacts(m, [2 + 4, 2 + 1]).map((f) => f.text);
+    expect(picked.slice(0, 2)).toEqual(['fact 1', 'fact 4']);
+    expect(picked.at(-1)).toBe('fact 19');
+    expect(relatedFacts('# M\n\n- a\n- b\n', [3]).map((f) => f.text)).toEqual(['a', 'b']);
+  });
+
+  it('applies a capture: adds, pins, replaces and drops, then undoes it', () => {
+    const before = [memoryTemplate('Appu').trimEnd(), '- [2026-01-02] Is vegetarian; no eggs.', '- [2026-01-03] Lives in Pune.', '- [2026-01-04] Uses Zoho Books.', ''].join('\n');
+    const related = memoryFacts(before);
+    const { memory: after, ops } = applyMemoryChanges(before, [
+      { kind: 'replace', n: 1, text: 'Eats eggs now; still no meat' },
+      { kind: 'drop', n: 3 },
+      { kind: 'add', text: 'Moved to Bengaluru in November' },
+      { kind: 'add', text: 'lives in pune' },
+      { kind: 'pin', text: 'Allergic to peanuts' },
+      { kind: 'drop', n: 9 },
+    ], related, DAY);
+    expect(after).toBe([
+      '# Memory - Appu', '', 'Durable facts and preferences learned while working with the user.', '',
+      '## Pinned', '', `- [${DAY}] Allergic to peanuts`, '', '## Facts', '',
+      `- [${DAY}] Eats eggs now; still no meat`, '- [2026-01-03] Lives in Pune.', `- [${DAY}] Moved to Bengaluru in November`, '',
+    ].join('\n'));
+    expect(memoryFacts(after).filter((f) => f.pinned).map((f) => f.text)).toEqual(['Allergic to peanuts']);
+    expect(memoryOpsText(ops)).toBe('Updated memory: 2 saved, 1 changed, 1 removed');
+    expect(memoryOpsText(ops.filter((o) => o.kind === 'add').slice(0, 1))).toBe('Saved 1 fact to memory');
+    // a second pin goes under the same heading
+    const again = applyMemoryChanges(after, [{ kind: 'pin', text: 'Never call before 10am' }], [], DAY).memory;
+    expect(memoryFacts(again).filter((f) => f.pinned).map((f) => f.text)).toEqual(['Allergic to peanuts', 'Never call before 10am']);
+    // nothing touched since: back to the file it was
+    expect(undoMemoryOps(after, before, after, ops)).toBe(before);
+    // edited since: the capture's lines are taken back, the user's own edit stays
+    const edited = after.replace('- [2026-01-03] Lives in Pune.', '- [2026-01-03] Lives in Pune (Baner).');
+    const undone = undoMemoryOps(edited, before, after, ops);
+    expect(memoryFacts(undone).map((f) => f.text).sort()).toEqual(['Is vegetarian; no eggs.', 'Lives in Pune (Baner).', 'Uses Zoho Books.']);
+  });
+
+  it('leaves a line alone when it changed since the capture saw it', () => {
+    const m = '# M\n\n- [2026-01-02] Lives in Pune.\n';
+    const related = memoryFacts(m);
+    const now = m.replace('Pune.', 'Pune (Baner).');
+    expect(applyMemoryChanges(now, [{ kind: 'drop', n: 1 }, { kind: 'replace', n: 1, text: 'x' }], related, DAY)).toEqual({ memory: now, ops: [] });
   });
 });
