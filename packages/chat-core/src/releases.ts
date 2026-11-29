@@ -9,6 +9,21 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1129.2',
+    features: [
+      {
+        id: 'discount-code',
+        title: 'Have a code? Enter it before checkout',
+        description: 'Got a discount code for AppuBot Cloud? Under the plans, in Settings › Billing or while setting up, choose Have a code? and type it in before you pick a plan. The code takes the place of the $1 trial: a code for the whole price starts your plan at once with nothing to pay, and any other code gives you its price from the first day.',
+      },
+      {
+        id: 'trial-costs-one-dollar',
+        title: 'The trial says what it costs',
+        description: 'Wherever AppuBot offers the trial, it now says it is 3 days for $1, on the plan cards, the sidebar card and the setup steps. A plan on its trial shows Trial in Billing.',
+      },
+    ],
+  },
+  {
     version: '2026.1129.1',
     features: [
       {
