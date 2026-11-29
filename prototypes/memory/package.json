@@ -1,0 +1,25 @@
+{
+  "name": "@appubot/memory-prototype",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway prototype for bot memory: local embeddings, a local search index beside MEMORY.md, and mem0 as a candidate engine. Not part of the app or the workspace.",
+  "scripts": {
+    "bench:embed": "tsx src/bench-embed.ts",
+    "bench:retrieval": "tsx src/bench-retrieval.ts",
+    "bench:mem0": "tsx src/bench-mem0.ts",
+    "bench:extract": "tsx src/bench-extract.ts",
+    "bench:sync": "tsx src/bench-sync.ts"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "better-sqlite3": "13.2.0",
+    "mem0ai": "3.3.1",
+    "onnxruntime-web": "1.30.0",
+    "sqlite-vec": "0.1.9"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^24.19.2",
+    "tsx": "^4.23.15"
+  }
+}

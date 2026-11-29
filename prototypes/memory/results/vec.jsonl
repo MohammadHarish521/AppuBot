@@ -1,0 +1,2 @@
+{"runtime":"node 22.23.5","sqliteVec":"v0.1.9","bruteForce500Ms":8.3,"bruteForce5000Ms":17.5,"bruteForce50000Ms":47.9}
+{"runtime":"electron 44.7.0","sqliteVec":"v0.1.9","bruteForce500Ms":2.4,"bruteForce5000Ms":3.8,"bruteForce50000Ms":43.6}

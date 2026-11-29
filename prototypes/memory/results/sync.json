@@ -1,0 +1,44 @@
+{
+ "model": "Xenova/multilingual-e5-small",
+ "migrate": {
+  "embedded": 120,
+  "dropped": 0,
+  "kept": 0
+ },
+ "migrateMs": 727,
+ "edit": {
+  "embedded": 2,
+  "dropped": 2,
+  "kept": 118
+ },
+ "editMs": 19,
+ "pinned": [
+  "Rohan Mehra, founder and CEO of Kiranakart; replies short, no emojis."
+ ],
+ "prefaceFor": "What should I eat at the team dinner?",
+ "preface": [
+  "Rohan Mehra, founder and CEO of Kiranakart; replies short, no emojis.",
+  "Team calls happen on Google Meet.",
+  "Design work is in Figma, team \"Kiranakart Design\".",
+  "Engineering tickets live in Linear, team key KK.",
+  "Is vegetarian and eats eggs.",
+  "Goes to the gym at 7am on weekdays; keep that hour free.",
+  "Interview loop: Priya does the tech round, Rohan the final round.",
+  "Prefers WhatsApp for quick messages with the team.",
+  "Reads newsletters on Sunday mornings: The Ken and Lenny's Newsletter.",
+  "Prefers flights on IndiGo, aisle seat.",
+  "Blog posts should be under 800 words.",
+  "Learning Kannada on Duolingo, 10 minutes a day.",
+  "Uses Superhuman for email.",
+  "Onboarding checklist is the Notion page \"New joiner\".",
+  "Wants a daily 8:30am briefing: calendar, top emails, orders yesterday.",
+  "Weekly 1:1 with Priya on Tuesdays at 4pm.",
+  "Weekly 1:1 with Kavya on Thursdays at 11am.",
+  "Brand colours are green #1F8A4C and cream #FFF6E5.",
+  "Started intermittent fasting; no meetings over lunch before 1pm.",
+  "Team calls moved from Google Meet to Zoom.",
+  "Favourite restaurant for team dinners is Toit, Indiranagar.",
+  "Likes the bot to draft, not send, any email to a new contact.",
+  "Anniversary dinner booked at JW Marriott Pune."
+ ]
+}
