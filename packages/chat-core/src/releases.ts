@@ -9,6 +9,16 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1129.3',
+    features: [
+      {
+        id: 'pinned-without-card',
+        title: 'Pinned bots sit on the sidebar without a card',
+        description: 'Pinned bots at the top of the sidebar no longer sit on a grey card: the picture and name rest on the sidebar itself. Pointing at one shows a light highlight, and the bot that is open keeps its highlight. Pinned groups look the same.',
+      },
+    ],
+  },
+  {
     version: '2026.1129.2',
     features: [
       {

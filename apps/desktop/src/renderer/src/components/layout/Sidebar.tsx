@@ -33,10 +33,8 @@ import { deleteGroup, updateGroup } from '../../features/groups/groups';
 const AVATAR = 36;
 /** a pinned bot's picture on its tile: three tiles across the default sidebar, each about 95×92 */
 const PINNED_AVATAR = 56;
-/** a pinned tile: filled at rest (the rows aren't), a step lighter under the pointer and when open */
+/** a pinned tile: no fill at rest, the avatar and name on the sidebar itself; under the pointer and when open, a row's wash */
 const TILE = 'squircle relative min-w-0 rounded-[12px]';
-const TILE_IDLE = 'bg-surface-2 hover:bg-surface-3';
-const TILE_ON = 'bg-surface-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
 /** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
@@ -151,7 +149,7 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
   return (
     <div
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-group-actions]')?.click(); }}
-      className={cn('group/tile', TILE, selected ? TILE_ON : TILE_IDLE)}
+      className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
     >
       <button
         type="button"
@@ -250,7 +248,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
   return (
     <div
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
-      className={cn('group/tile', TILE, selected ? TILE_ON : TILE_IDLE)}
+      className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
     >
       <button
         type="button"
