@@ -100,6 +100,8 @@ describe('the cloud account', () => {
     const co = await acc.checkout({ plan: 'pro', interval: 'monthly' });
     expect(co.checkoutUrl).toContain('/checkout/pro:monthly');
     expect(opened.at(-1)).toBe(co.checkoutUrl);
+    const coded = await acc.checkout({ plan: 'pro', interval: 'monthly', code: 'FRIENDS' });
+    expect(coded.checkoutUrl).toContain('/checkout/pro:monthly?code=FRIENDS');
     await expect(acc.portal()).rejects.toMatchObject({ code: 'no_subscription' });
     fake.set('running');
     const v = await acc.status(true);

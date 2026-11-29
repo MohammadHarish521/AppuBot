@@ -84,8 +84,9 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
           mark: <Mark icon={ExternalLink} />,
           title: 'Finish in your browser',
           body: 'The checkout is open in your browser. Once it is done, your cloud computer is set up and this screen carries on by itself.',
-          note: setupTrialTerms(trialDays),
-          primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members)}>Open the checkout again</Button>,
+          // a code takes the trial's place: no trial terms to read
+          ...(pick.code ? {} : { note: setupTrialTerms(trialDays) }),
+          primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members, pick.code)}>Open the checkout again</Button>,
           second: <Button size="lg" variant="ghost" onClick={onPlans}>Pick another plan</Button>,
           quiet: true,
         } : {

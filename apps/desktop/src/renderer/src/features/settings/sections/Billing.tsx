@@ -228,12 +228,13 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
     : t?.team.plan ? { plan: t.team.plan, interval: t.team.interval ?? 'monthly', ...(seats ? { seats } : {}) } : undefined;
   const choice = usePlanChoice({ kind: chooser.kind === 'own' ? 'personal' : 'work', ...(current ? { interval: current.interval } : {}), ...(seats ? { members: seats } : {}) });
   const [asking, setAsking] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const title = chooser.kind === 'own' ? 'Change your plan' : chooser.kind === 'team' ? `Change ${t?.team.name ?? 'the team'}’s plan` : 'Start a team';
   const used = t?.team.used ?? 0;
   const blocked = t && choice.members < used ? `${peopleText(used)} are on ${t.team.name} or invited: remove someone in Settings › Team first.` : undefined;
 
   const pick = async (c: PaywallCard, interval: CloudInterval, members: number) => {
-    if (chooser.kind === 'new-team' || !current) { setAsking(c.id); await buyCloud(c.id, interval, members); setAsking(null); return; }
+    if (chooser.kind === 'new-team' || !current) { setAsking(c.id); await buyCloud(c.id, interval, members, code); setAsking(null); return; }
     const team = t?.team.id;
     const order = (team ? view.catalog?.work?.plans : view.catalog?.plans)?.map((p) => p.id) ?? [];
     const move = planMove(order, current, { plan: c.id, interval, ...(team ? { seats: members } : {}) });
@@ -256,6 +257,7 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
           blocked={blocked}
           loadingId={asking}
           onPick={(c, i, m) => void pick(c, i, m)}
+          {...(chooser.kind === 'new-team' ? { code: { value: code, onChange: setCode } } : {})}
         />
       ) : <SettingsEmptyState>The plans show once AppuBot reaches its servers.</SettingsEmptyState>}
     </Section>
@@ -271,6 +273,7 @@ export function BillingSection() {
   const [chooser, setChooser] = useState<Chooser>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [buying, setBuying] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [showPlans, setShowPlans] = useState(false);
   const [seatsFor, setSeatsFor] = useState<string | null>(null);
   useCloudRefresh();
@@ -295,7 +298,7 @@ export function BillingSection() {
   };
   const buy = async (c: PaywallCard, interval: CloudInterval, members: number) => {
     setBuying(c.id);
-    await buyCloud(c.id, interval, choice.kind === 'work' ? members : undefined);
+    await buyCloud(c.id, interval, choice.kind === 'work' ? members : undefined, code);
     setBuying(null);
   };
   const yearly = async () => {
@@ -329,7 +332,7 @@ export function BillingSection() {
   const plansGroup = plansOpen ? (
     <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? 'Start again' : 'Get your AppuBot computer'} description="Your bots keep working 24/7 in the cloud, even when this computer sleeps.">
       {view.catalog ? (
-        <PlanCards view={view} choice={choice} mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} />
+        <PlanCards view={view} choice={choice} mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} code={{ value: code, onChange: setCode }} />
       ) : <SettingsEmptyState>The plans show once AppuBot reaches its servers.</SettingsEmptyState>}
     </Section>
   ) : view.signedIn && !live ? (

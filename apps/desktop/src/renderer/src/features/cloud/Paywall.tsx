@@ -1,11 +1,12 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   CUSTOM_CARD, FREE_CARD, PAYWALL_INTERVAL_LABELS, PAYWALL_KIND_LABELS, PAYWALL_SPEC_LABEL, PAYWALL_WHERE,
-  YEARLY_SAVING, clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf,
+  YEARLY_SAVING, clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf, trialPriceOf,
   type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PaywallWhere, type PlanRow,
 } from '@appubot/chat-core';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
+import { Input } from '../../components/ui';
 import { native } from '../../lib/native';
 import { openSupport } from '../support/support';
 import { paywallStart } from './cloudAccount';
@@ -20,7 +21,7 @@ import { SOLD_OUT_TEXT } from './names';
  * Work, the launch-bonus line under it. Every price is the backend's catalog. A first plan's buttons read
  * "Start 3-day free trial" (chat-core `trialDaysOf`), with the trial's terms said once under the cards. Someone changing a plan sees theirs
  * marked "Current plan" and the others labelled Upgrade / Downgrade / Switch to yearly; what a pick does is the
- * caller's (`onPick`).
+ * caller's (`onPick`). A checkout's cards take a discount code too (`code`): "Have a code?" under the grid.
  */
 
 export type { CurrentPlan };
@@ -43,7 +44,7 @@ export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInter
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}`;
 
-export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel }: {
+export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel, code }: {
   view: CloudAccountView;
   choice: PlanChoice;
   /** `buy`: no plan yet (the Personal | Work switch, Free first); `personal`: changing one's own plan; `team`: a team's (the stepper is its seats) */
@@ -57,6 +58,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   /** first-run setup: the Free card's button goes on with this computer (`freeLabel`); elsewhere it only says "Your plan" */
   onFree?: () => void;
   freeLabel?: string;
+  /** a checkout's discount code, kept by the caller and sent with the next pick */
+  code?: { value: string; onChange: (code: string) => void };
 }) {
   // a first plan starts with the free trial: a signed-in person's own (none once they've had a plan), else the catalog's
   const trialDays = trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
@@ -127,8 +130,30 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
         </div>
       </div>
 
+      {code && !soldOut ? <CodeField value={code.value} onChange={code.onChange} trial={v.trialDays ? (trialPriceOf(view.catalog) ?? 'free') : undefined} /> : null}
       {v.free ? <FreeCard onPick={onFree} label={freeLabel} /> : null}
       {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{SOLD_OUT_TEXT}</p> : null}
+    </div>
+  );
+}
+
+/** "Have a code?", then one field: what's typed goes with the next pick. `trial`: the trial on offer ("$1", "free"), which a code replaces. */
+function CodeField({ value, onChange, trial }: { value: string; onChange: (code: string) => void; trial?: string }) {
+  const [open, setOpen] = useState(!!value);
+  return (
+    <div className="mt-4 flex flex-col items-start gap-2">
+      {open ? (
+        <Input
+          autoFocus value={value} onChange={(e) => onChange(e.target.value)}
+          placeholder="Discount code" aria-label="Discount code" maxLength={64} spellCheck={false} autoComplete="off"
+          className="h-8 w-[220px] text-ui"
+        />
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="squircle no-drag -mx-2 rounded-control-sm px-2 py-1 text-ui text-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
+          Have a code?
+        </button>
+      )}
+      {open && trial && value.trim() ? <p className="text-note text-muted">A code replaces the {trial} trial.</p> : null}
     </div>
   );
 }

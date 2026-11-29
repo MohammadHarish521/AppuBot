@@ -11,7 +11,7 @@ import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
 
 /** a plan picked here: what the next screen opens the checkout for again */
-export interface PlanPick { plan: CloudPlanId; interval: CloudInterval; members?: number }
+export interface PlanPick { plan: CloudPlanId; interval: CloudInterval; members?: number; code?: string }
 
 /**
  * Setup's plans: the one paywall (features/cloud/Paywall.tsx, the site's cards), with its Free card as the way on
@@ -28,6 +28,7 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
   const busy = useCloud((s) => s.busy);
   const choice = usePlanChoice();
   const [asking, setAsking] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   // the plans are public: read them once here if the account hasn't been yet
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -38,9 +39,9 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
   }, [view]);
 
   const pick = async (plan: CloudPlanId, interval: CloudInterval, members: number): Promise<void> => {
-    const chosen: PlanPick = { plan, interval, ...(choice.kind === 'work' ? { members } : {}) };
+    const chosen: PlanPick = { plan, interval, ...(choice.kind === 'work' ? { members } : {}), ...(code.trim() ? { code: code.trim() } : {}) };
     setAsking(plan);
-    await buyCloud(chosen.plan, chosen.interval, chosen.members);
+    await buyCloud(chosen.plan, chosen.interval, chosen.members, chosen.code);
     setAsking(null);
     onPicked(chosen);
   };
@@ -72,6 +73,7 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
           loadingId={asking && (busy.checkout || busy.signIn) ? asking : null}
           onPick={(c, interval, members) => void pick(c.id as CloudPlanId, interval, members)}
           onFree={onOwn} freeLabel={own}
+          code={{ value: code, onChange: setCode }}
         />
       ) : (
         <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-center">

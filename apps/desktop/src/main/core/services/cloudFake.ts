@@ -470,7 +470,7 @@ export class CloudFakeBackend {
       return this.json(200, this.computer());
     }
     if (path === '/billing/checkout' && method === 'POST') {
-      const b = (body as { plan?: CloudPlanId; interval?: CloudInterval; members?: number; teamName?: string } | undefined) ?? {};
+      const b = (body as { plan?: CloudPlanId; interval?: CloudInterval; members?: number; teamName?: string; code?: string } | undefined) ?? {};
       const plan = b.plan && b.plan in PLANS ? b.plan : 'starter';
       const interval = b.interval ?? 'monthly';
       if (this.state === 'sold-out') return this.error(503, 'signups_closed', 'AppuBot Cloud is sold out for now.');
@@ -479,7 +479,7 @@ export class CloudFakeBackend {
       this.plan = { plan, interval }; this.shape = { ...PLANS[plan].shape }; this.scheduled = null;
       this.later(3000, () => this.set('provisioning'));
       this.later(11_000, () => { if (this.state === 'provisioning') this.set('running'); });
-      return this.json(200, { checkoutUrl: `https://cloud.fake/checkout/${plan}:${interval}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
+      return this.json(200, { checkoutUrl: `https://cloud.fake/checkout/${plan}:${interval}${b.code ? `?code=${encodeURIComponent(b.code)}` : ''}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
     }
     if (path === '/billing/portal' && method === 'POST') {
       if (['no-plan', 'sold-out'].includes(this.state)) return this.error(409, 'no_subscription', 'Nothing to manage yet.');
