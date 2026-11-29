@@ -591,12 +591,14 @@ export type CloudAccessLog = z.infer<typeof CloudAccessLogSchema>;
 
 /**
  * `POST /v1/billing/checkout`: a hosted checkout for one plan at one interval. A Work plan takes `members` (the
- * seats, within the plan's limits) and may name the team; the buyer becomes its first admin.
+ * seats, within the plan's limits) and may name the team; the buyer becomes its first admin. A discount `code` is
+ * checked before the checkout opens and takes the trial's place: no trial, the code's price from the first day.
  */
 export const CloudCheckoutRequestSchema = z.object({
   plan: CloudPlanId, interval: CloudInterval, region: CloudRegion.optional(),
   members: z.number().int().min(CLOUD_TEAM_MEMBERS.min).max(CLOUD_TEAM_MEMBERS.max).optional(),
   teamName: z.string().trim().min(1).max(60).optional(),
+  code: z.string().trim().min(1).max(64).optional(),
 });
 export type CloudCheckoutRequest = z.infer<typeof CloudCheckoutRequestSchema>;
 export const CloudCheckoutResponseSchema = z.object({
