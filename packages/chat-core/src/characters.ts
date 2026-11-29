@@ -565,6 +565,15 @@ function normalizeSegments(segsIn: readonly PathSeg[], faceIn: Partial<Character
 /** What a character's look needs: its body (our serialization) and where its visor goes. */
 export type CharacterFigure = Pick<Character, 'body' | 'face'>;
 
+/**
+ * A picture character's stored body and face: the round bot's circle in curves (our serialization takes no arcs), so
+ * an app that can't show the picture draws the round bot in its place.
+ */
+export const CHARACTER_PHOTO_FIGURE: CharacterFigure = {
+  body: 'M50 6C74.3 6 94 25.7 94 50C94 74.3 74.3 94 50 94C25.7 94 6 74.3 6 50C6 25.7 25.7 6 50 6Z',
+  face: { x: 50, y: 48, s: 1 },
+};
+
 const geometryCache = new Map<string, Box | null>();
 
 /**

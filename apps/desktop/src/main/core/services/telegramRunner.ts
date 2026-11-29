@@ -6,7 +6,7 @@ import { Bot as TgBot, GrammyError, HttpError, InputFile, InlineKeyboard, webhoo
 import type { Context as HonoContext } from 'hono';
 import type { Message as TgMessage } from 'grammy/types';
 import { machineName, VOICE_SPEAK_MAX_CHARS, type Thread, type FileAttachment, type Part, type QuestionForm } from '@appubot/protocol';
-import { botAvatarSvg, botFigure, escapeHtml as esc, htmlToPlain, telegramChunks } from '@appubot/chat-core';
+import { botAvatarSvg, botFigure, botPhotoSvg, escapeHtml as esc, htmlToPlain, telegramChunks } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import type { StoredChannel, TelegramProfileSync } from '../store';
 import { errMsg, RpcError } from '../util';
@@ -282,8 +282,12 @@ export class TelegramRunner {
     const figure = botFigure(bot, this.ctx.s.characters.list());
     const photo = photoKey(bot, typeof figure === 'object' ? figure : null);
     const draw = this.ctx.deps.svgToJpeg;
-    if (done.photo !== photo && draw && await step('photo', async () => {
-      const jpeg = await draw(botAvatarSvg(figure, bot.color, PHOTO_PX, bot.chief), PHOTO_PX);
+    // a picture goes as it is (a chief's with its badge drawn on), anything else is drawn
+    const picture = typeof figure === 'object' && bot.characterId ? this.ctx.s.characters.photoBytes(bot.characterId) : undefined;
+    if (done.photo !== photo && (draw || (picture && !bot.chief)) && await step('photo', async () => {
+      const jpeg = picture && !bot.chief ? picture
+        : picture ? await draw!(botPhotoSvg(`data:image/jpeg;base64,${picture.toString('base64')}`, PHOTO_PX), PHOTO_PX)
+          : await draw!(botAvatarSvg(figure, bot.color, PHOTO_PX, bot.chief), PHOTO_PX);
       await tg.api.setMyProfilePhoto({ type: 'static', photo: new InputFile(jpeg, 'avatar.jpg') });
     })) done.photo = photo;
     // still the same Telegram bot: keep what went through (no event: the app never shows this)

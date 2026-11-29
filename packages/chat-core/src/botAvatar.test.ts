@@ -29,7 +29,7 @@ describe('bot avatar', () => {
     expect(look.gloss.opacity).toBe(0);
     expect(look.glass[0]).toBe(look.glass[1]);
     expect(botAvatarSvg('circle', '#2E8EFF')).not.toContain('<ellipse');
-    expect(look.eye).toBe('#9e9e9e');
+    expect(look.eye).toBe('#e6e6e6');
     expect(mixHex('#ff0000', '#0000ff', 0.5)).toBe('#800080');
     expect(botAvatarLook('circle', '#FFFFFF').outline).toBeDefined();
     expect(botAvatarLook('circle', '#2E8EFF').outline).toBeUndefined();

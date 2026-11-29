@@ -8,7 +8,7 @@ import {
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
 import { ProviderLimitsSchema } from './limits';
-import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
+import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
 import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
@@ -318,6 +318,16 @@ export const Methods = {
     params: z.object({ name: z.string().max(200), body: z.string().min(1).max(CHARACTER_BODY_MAX), face: CharacterFaceSchema.partial().optional(), source: z.enum(['generated', 'imported']) }),
     result: CharacterSchema,
   },
+  /**
+   * Keep a picture as a character: `image` a square JPEG (base64, or a data: URL), at most CHARACTER_PHOTO_BYTES, from
+   * 64 to 1024 pixels across (the app sends it cropped to CHARACTER_PHOTO_PX).
+   */
+  'characters.savePhoto': {
+    params: z.object({ name: z.string().max(200), image: z.string().min(1).max(Math.ceil((CHARACTER_PHOTO_BYTES * 4) / 3) + 64) }),
+    result: CharacterSchema,
+  },
+  /** A picture character's image, as a data: URL. */
+  'characters.photo': { params: z.object({ id: Id }), result: z.object({ image: z.string() }) },
   'characters.rename': { params: z.object({ id: Id, name: z.string().min(1).max(CHARACTER_NAME_MAX * 2) }), result: CharacterSchema },
   /** Remove it from the library; the bots that wore it go back to their shapes (`bots` of them). */
   'characters.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), bots: z.number().int() }) },

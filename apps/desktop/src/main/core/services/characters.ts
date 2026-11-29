@@ -1,6 +1,7 @@
 /**
  * Custom characters (protocol characters.ts): the library bots wear them from (`<dataDir>/characters.json`, shared by
- * every bot, at most CHARACTERS_MAX) and drawing new ones with the user's own agent.
+ * every bot, at most CHARACTERS_MAX; a picture's JPEG in `<dataDir>/character-photos/<id>.jpg`) and drawing new ones
+ * with the user's own agent.
  *
  * Generating runs on the user's own subscription (Claude Code, Codex…): a hidden one-off session of that agent in an
  * empty folder of its own, like the model pickers' probe (providers.ts `readChoices`): no MCP bridge, no files, and
@@ -9,14 +10,14 @@
  * `parseCharacterReply`, asked again (twice at most) when nothing in it was usable, and the session is closed. 90 s at
  * most, cancellable; a few a minute.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  CHARACTERS_MAX, CharacterSchema, freeModelsToTry, newId, providerBase,
+  CHARACTER_PHOTO_BYTES, CHARACTERS_MAX, CharacterSchema, freeModelsToTry, newId, providerBase,
   type Character, type MethodParams, type MethodResult, type Provider,
 } from '@appubot/protocol';
 import {
-  CHARACTER_CANDIDATES, CHARACTER_STORED_LIMITS, characterPrompt, characterRetryPrompt, cleanCharacterName, normalizeCharacter, parseCharacterReply,
+  CHARACTER_CANDIDATES, CHARACTER_PHOTO_FIGURE, CHARACTER_STORED_LIMITS, characterPrompt, characterRetryPrompt, cleanCharacterName, imageSize, normalizeCharacter, parseCharacterReply,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
@@ -46,6 +47,7 @@ export class CharactersService {
   }
 
   private file(): string { return join(this.ctx.paths.dataDir, 'characters.json'); }
+  private photoFile(id: string): string { return join(this.ctx.paths.dataDir, 'character-photos', `${id}.jpg`); }
 
   private read(): Character[] {
     let raw: unknown;
@@ -82,6 +84,41 @@ export class CharactersService {
     return c;
   }
 
+  /**
+   * Keep a picture as a character: a square JPEG (the app crops and sizes it), checked here (a JPEG by its bytes, within
+   * CHARACTER_PHOTO_BYTES, 64 to 1024 pixels across) and written beside the library. Its body is the round bot's, so a
+   * device that predates pictures draws a round bot instead.
+   */
+  savePhoto(p: MethodParams<'characters.savePhoto'>): Character {
+    if (this.items.length >= CHARACTERS_MAX) throw new RpcError('limit', `You have ${CHARACTERS_MAX} characters already. Delete one to keep another.`);
+    const bytes = Buffer.from(p.image.replace(/^data:image\/jpeg;base64,/, ''), 'base64');
+    const size = imageSize(new Uint8Array(bytes));
+    const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    if (!jpeg || !size || bytes.length > CHARACTER_PHOTO_BYTES) throw new RpcError('invalid_params', 'That picture couldn’t be read. Try another one.');
+    if (Math.min(size.width, size.height) < 64 || Math.max(size.width, size.height) > 1024) throw new RpcError('invalid_params', 'That picture is the wrong size. Try another one.');
+    const c = CharacterSchema.parse({ id: newId('chr'), name: cleanCharacterName(p.name, 'Picture'), ...CHARACTER_PHOTO_FIGURE, source: 'imported', photo: true, createdAt: Date.now() });
+    writeFileAtomic(this.photoFile(c.id), bytes);
+    this.items = [...this.items, c];
+    this.write();
+    this.ctx.bus.emit('character.updated', c);
+    return c;
+  }
+
+  /** A picture character's JPEG, as a data: URL. */
+  photo(id: string): { image: string } {
+    const c = this.require(id);
+    let bytes: Buffer;
+    try { bytes = c.photo ? readFileSync(this.photoFile(id)) : Buffer.alloc(0); } catch { bytes = Buffer.alloc(0); }
+    if (!bytes.length) throw notFound('Picture', id);
+    return { image: `data:image/jpeg;base64,${bytes.toString('base64')}` };
+  }
+
+  /** A picture character's JPEG bytes (a bundle, Telegram's profile picture); none for an outline or a lost file. */
+  photoBytes(id: string): Buffer | undefined {
+    if (!this.get(id)?.photo) return undefined;
+    try { return readFileSync(this.photoFile(id)); } catch { return undefined; }
+  }
+
   rename(id: string, name: string): Character {
     const prev = this.require(id);
     const next = { ...prev, name: cleanCharacterName(name, prev.name) };
@@ -96,6 +133,7 @@ export class CharactersService {
     this.require(id);
     this.items = this.items.filter((c) => c.id !== id);
     this.write();
+    rmSync(this.photoFile(id), { force: true });
     this.ctx.bus.emit('character.removed', { id });
     let bots = 0;
     for (const b of this.ctx.s.bots.list().filter((x) => x.characterId === id)) {

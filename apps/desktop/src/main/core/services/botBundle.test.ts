@@ -137,6 +137,22 @@ describe('a bot’s bundle', () => {
     expect(existsSync(bot.workspace)).toBe(false);
   });
 
+  it('carries a bot wearing a picture, the picture with it', async () => {
+    const sa = a.services, sb = b.services;
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 2, 0, 2, 0, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]);
+    const pic = sa.characters.savePhoto({ name: 'Grace', image: bytes.toString('base64') });
+    const bot = sa.bots.create({ name: 'Grace', providerId: 'claude-code', shape: 'circle' } as Parameters<typeof sa.bots.create>[0]);
+    sa.bots.update(bot.id, { characterId: pic.id });
+    const { file } = await sa.botBundle.export(bot.id);
+    const zip = new ZipReader(readFileSync(sa.files.getRecord(file.id)!.storedPath));
+    expect(Buffer.from(zip.read('character.jpg')!)).toEqual(bytes);
+    const up = sb.files.upload(readFileSync(sa.files.getRecord(file.id)!.storedPath), file.name, 'application/zip');
+    const r = await sb.botBundle.import({ fileId: up.id });
+    const worn = sb.characters.list().find((c) => c.id === r.bot.characterId);
+    expect(worn).toMatchObject({ name: 'Grace', photo: true });
+    expect(sb.characters.photoBytes(worn!.id)).toEqual(bytes);
+  });
+
   it('refuses what isn’t a bundle, and paths that would leave the bot’s folder', async () => {
     const sb = b.services;
     const up = sb.files.upload(new TextEncoder().encode('not a zip'), 'x.zip', 'application/zip');

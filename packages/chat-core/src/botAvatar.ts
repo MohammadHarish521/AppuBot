@@ -95,7 +95,7 @@ const FACE: Readonly<Record<BotShape, { x?: number; y: number; s: number }>> = {
   squircle: { y: 49, s: 1 },
   square: { y: 48, s: 1 },
   pill: { y: 50, s: 0.92 },
-  triangle: { y: 66, s: 0.74 },
+  triangle: { y: 65, s: 0.8 },
   hex: { y: 50, s: 0.98 },
   cloud: { y: 61, s: 0.92 },
   drop: { y: 63, s: 0.92 },
@@ -215,13 +215,21 @@ function figureGeometry(figure: BotFigure): { body: string; face: { x: number; y
   return { body: BOT_BODY[shape], face: { x: f.x ?? 50, y: f.y, s: f.s }, box: { x0: 6, y0: 6, x1: 94, y1: 94 }, base: BOT_BASE[shape] ?? 94 };
 }
 
+/**
+ * The face, in units of the round bot's (`s` 1): a visor VISOR.w × VISOR.h, two eyes EYE.w × EYE.h, EYE.dx either side
+ * of its middle, in EYE.mix of the way from the bot's colour to white. Sized so the eyes fill most of the visor's height
+ * and sit close: big, soft and friendly at every size (at 16 px each eye is still about 2 px wide), never a slit in a
+ * band. 2026-11-29: was 56 × 26 with 7.5 × 12 eyes 11 apart, which read as a mask.
+ */
+export const BOT_FACE = { visor: { w: 54, h: 30 }, eye: { w: 11.5, h: 16, dx: 10.5, mix: 0.9 } } as const;
+
 export function botAvatarLook(figure: BotFigure, color: string): BotAvatarLook {
   const { body, face, box, base } = figureGeometry(figure);
   const s = face.s;
-  const vw = 56 * s;
-  const vh = 26 * s;
-  const ew = 7.5 * s;
-  const eh = 12 * s;
+  const vw = BOT_FACE.visor.w * s;
+  const vh = BOT_FACE.visor.h * s;
+  const ew = BOT_FACE.eye.w * s;
+  const eh = BOT_FACE.eye.h * s;
   const eye = (dx: number): RoundRect => ({ x: face.x + dx * s - ew / 2, y: face.y - eh / 2, w: ew, h: eh, r: ew / 2 });
   // the highlight on the upper left: where the round bot has it, or the same place on a character's own box
   const custom = typeof figure === 'object' && body !== BOT_BODY.circle;
@@ -239,8 +247,8 @@ export function botAvatarLook(figure: BotFigure, color: string): BotAvatarLook {
     gloss,
     visor: { x: face.x - vw / 2, y: face.y - vh / 2, w: vw, h: vh, r: vh / 2 },
     glass: BOT_FLAT ? [FLAT_VISOR, FLAT_VISOR] : ['#2B2D34', '#0D0E11'],
-    eyes: [eye(-11), eye(11)],
-    eye: mixHex(color, '#ffffff', 0.62),
+    eyes: [eye(-BOT_FACE.eye.dx), eye(BOT_FACE.eye.dx)],
+    eye: mixHex(color, '#ffffff', BOT_FACE.eye.mix),
   };
 }
 
@@ -294,3 +302,15 @@ export function botAvatarSvg(figure: BotFigure, color: string, size = 640, chief
     + (chief ? chiefBadgeSvg(mixHex(bg[0], bg[1], (15 + 0.7 * CHIEF_BADGE.cy) / 100)) : '')
     + '</g></svg>';
 }
+
+
+/**
+ * A picture character as a standalone SVG (`size`px square), for a chief's Telegram profile photo: the photo (a JPEG
+ * data: URL) filling the square, the chief's badge where a round crop keeps it whole. Other bots' pictures go as they are.
+ */
+export function botPhotoSvg(image: string, size = 640): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">`
+    + `<image href="${image.replace(/[&"<>]/g, '')}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice"/>`
+    + `<g transform="translate(15 15) scale(0.7)">${chiefBadgeSvg('#ffffff')}</g></svg>`;
+}
+

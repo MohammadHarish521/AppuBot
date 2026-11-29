@@ -9,6 +9,31 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1129.1',
+    features: [
+      {
+        id: 'friendly-solid-bots',
+        title: 'Friendlier bots that move in 3D',
+        description: 'Every bot has the same friendly face, with bigger, brighter eyes, at every size. Bots turn like solid shapes and now and then blink or glance aside while they rest. They stay one flat colour.',
+      },
+      {
+        id: 'photo-avatars',
+        title: 'Use a photo as a bot’s picture',
+        description: 'In a bot’s look, Image now takes a photo (PNG, JPEG, WebP or HEIC). Drag and zoom it to crop it to a circle, and the bot shows it round everywhere, on Telegram too.',
+      },
+      {
+        id: 'generate-look',
+        title: 'A cleaner Generate',
+        description: 'Generate in a bot’s look matches the rest of the app, with ideas to start from, clearer progress while your agent draws and a plain message if something goes wrong.',
+      },
+      {
+        id: 'chief-star-sidebar',
+        title: 'The chief’s star stays in the sidebar',
+        description: 'Your chief bot wears its gold star only in the bot list on the left. Chats, the header, the side panel and the bot’s cursor show it without the star.',
+      },
+    ],
+  },
+  {
     version: '2026.1128.4',
     features: [
       {

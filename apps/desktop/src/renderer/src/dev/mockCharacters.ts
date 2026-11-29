@@ -1,17 +1,17 @@
 /**
  * Dev-only: custom characters for the mock gateway. The library starts with two; Generate "draws" three from a small
- * pool after a few seconds (the description picks which), Import and the rest work as on the computer.
+ * pool after a few seconds (the description picks which), a picture is kept in memory, and the rest work as on the computer.
  * `?characters=off` is a computer that predates characters (no `characters` in the snapshot, `unknown_method`),
  * `?characters=fail` makes Generate fail like an agent that isn't signed in, `?characters=worn` dresses Ledger in one,
  * `?characters=many` fills the library (the picker's rows scroll).
  */
 import { CharacterSchema, newId, type Character, type CharacterDraft } from '@appubot/protocol';
-import { cleanCharacterName, normalizeCharacter } from '@appubot/chat-core';
+import { CHARACTER_PHOTO_FIGURE, cleanCharacterName, normalizeCharacter } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
 
-type CharacterHandlers = Pick<Handlers, 'characters.list' | 'characters.generate' | 'characters.cancel' | 'characters.save' | 'characters.rename' | 'characters.delete'>;
+type CharacterHandlers = Pick<Handlers, 'characters.list' | 'characters.generate' | 'characters.cancel' | 'characters.save' | 'characters.savePhoto' | 'characters.photo' | 'characters.rename' | 'characters.delete'>;
 
 const option = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('characters'));
 export const mockCharactersOff = (): boolean => option() === 'off';
@@ -45,6 +45,7 @@ export function createCharacterHandlers(g: MockGateway): CharacterHandlers {
   const running = new Map<string, () => void>();
   const off = () => { if (mockCharactersOff()) throw new GatewayError('unknown_method', 'Unknown method'); };
   const list = (): Character[] => g.db.characters ?? (g.db.characters = []);
+  const photos = new Map<string, string>();
   return {
     'characters.list': () => { off(); return list(); },
     'characters.generate': (p) => {
@@ -73,6 +74,19 @@ export function createCharacterHandlers(g: MockGateway): CharacterHandlers {
       g.db.characters = [...list(), c];
       g.emit('character.updated', c);
       return c;
+    },
+    'characters.savePhoto': (p) => {
+      off();
+      const c = CharacterSchema.parse({ id: newId('chr'), name: cleanCharacterName(p.name, 'Picture'), ...CHARACTER_PHOTO_FIGURE, source: 'imported', photo: true, createdAt: Date.now() });
+      photos.set(c.id, p.image.startsWith('data:') ? p.image : `data:image/jpeg;base64,${p.image}`);
+      g.db.characters = [...list(), c];
+      g.emit('character.updated', c);
+      return c;
+    },
+    'characters.photo': (p) => {
+      const image = photos.get(p.id);
+      if (!image) throw new GatewayError('not_found', 'Picture not found');
+      return { image };
     },
     'characters.rename': (p) => {
       const c = list().find((x) => x.id === p.id);

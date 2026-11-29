@@ -52,7 +52,7 @@ function guardOf(path: string): { dir: string; check: () => boolean } | undefine
 }
 
 /** `mode` applies to the new file (0o600 keeps secrets readable by the user only). */
-export function writeFileAtomic(path: string, data: string, mode?: number): void {
+export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: number): void {
   const guard = guardOf(path);
   if (guard) {
     if (!guard.check()) throw new Error(`${guard.dir} is not available for writing`);

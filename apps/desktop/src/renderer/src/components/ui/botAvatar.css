@@ -22,9 +22,8 @@
   72% { transform: scale(0.98, 1.02); }
   86% { transform: scale(1.01, 0.99); }
 }
-.ab-bot :is(.ab-bot-look, .ab-bot-deep, .ab-bot-eye, .ab-bot-arc, .ab-bot-dot, .ab-bot-sweep) { transform-box: fill-box; transform-origin: center; }
-.ab-bot :is(.ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-head) { transform-box: view-box; transform-origin: 50px calc(var(--ab-cy, 50) * 1px); }
-.ab-bot .ab-bot-svg { transform-origin: 50% 100%; }
+.ab-bot :is(.ab-bot-look, .ab-bot-eye, .ab-bot-arc, .ab-bot-dot) { transform-box: fill-box; transform-origin: center; }
+.ab-bot :is(.ab-bot-joy, .ab-bot-body, .ab-bot-tilt) { transform-origin: 50px calc(var(--ab-cy, 50) * 1px); }
 /* pressed (itself, or the row/button it leads): squished down, springing back on release */
 .ab-bot { transform-origin: 50% 100%; transition: scale 0.5s cubic-bezier(0.34, 2.1, 0.55, 1); }
 :is(.ab-bot:active, :where(button, a, [role='button'], [role='option']):active > .ab-bot) {
@@ -43,16 +42,37 @@
   .ab-bot.ab-bot .ab-bot-dot-1 { opacity: 1; }
 }
 
-/* The solid face (BotAvatar.tsx solidFace): the drawing on a 100×100 stage (one viewBox unit a px) scaled to the
-   avatar's size; the visor's slices and the eyes on planes round a ball in CSS 3D. --ab-yaw and --ab-pitch (the head's
-   turn and nod, degrees) are animatable numbers, so poses ease them and loops key them like any other property. */
+/* The solid (botSolid.ts): the drawing on a 100×100 stage (one viewBox unit a px) scaled to the avatar's size.
+   --ab-yaw and --ab-pitch are the head's turn and nod in degrees, set by a pose (and eased between poses) or by looking
+   at the pointer; .ab-bot-turn works out their sines and cosines once, and the outline (.ab-bot-hull > i, the face's cut)
+   and the face (.ab-bot-ball) read them. The moods' loops don't animate those numbers: they key the same layers'
+   transforms directly (botAvatarMotion.ts), which the compositor runs without the main thread. */
 @property --ab-yaw { syntax: '<number>'; inherits: true; initial-value: 0; }
 @property --ab-pitch { syntax: '<number>'; inherits: true; initial-value: 0; }
 .ab-bot-stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
-.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-head, .ab-bot-shape, .ab-bot-clip, .ab-bot-solid, .ab-bot-ball, .ab-bot-layer) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
-.ab-bot-stage .ab-bot-layer { overflow: visible; }
-.ab-bot-ball { transform-style: preserve-3d; }
+.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-hull, .ab-bot-hull > i, .ab-bot-cut, .ab-bot-uncut, .ab-bot-lens, .ab-bot-solid, .ab-bot-ball, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
+.ab-bot-turn { --ab-y: calc(var(--ab-yaw) * 1deg); --ab-x: calc(var(--ab-pitch) * 1deg); --ab-c: cos(var(--ab-y)); --ab-s: sin(var(--ab-y)); --ab-cp: cos(var(--ab-x)); --ab-sp: sin(var(--ab-x)); }
+.ab-bot-shape {
+  /* the outline seen from the turn (botSolid.ts botOutline): a slab's front foreshortened plus its side (--ab-dw its
+     depth for its width), a pebble's ellipse, blended by how round it is (--ab-r) */
+  --ab-sx: calc((1 - var(--ab-r, 1)) * (max(var(--ab-c), -1 * var(--ab-c)) + var(--ab-dw, 1) * max(var(--ab-s), -1 * var(--ab-s))) + var(--ab-r, 1) * hypot(var(--ab-c), var(--ab-dw, 1) * var(--ab-s)));
+  --ab-sy: calc((1 - var(--ab-r, 1)) * (max(var(--ab-cp), -1 * var(--ab-cp)) + var(--ab-dw, 1) * max(var(--ab-sp), -1 * var(--ab-sp))) + var(--ab-r, 1) * hypot(var(--ab-cp), var(--ab-dw, 1) * var(--ab-sp)));
+}
+.ab-bot-hull > i, .ab-bot-cut, .ab-bot-uncut, .ab-bot-lens { transform-origin: var(--ab-mx) var(--ab-my); }
+.ab-bot-hull > i { background: var(--ab-fill); clip-path: var(--ab-path); scale: var(--ab-sx) var(--ab-sy); }
+/* the face is cut to the turned outline: the outline's own clip and scale, undone inside */
+.ab-bot-cut { clip-path: var(--ab-path); scale: var(--ab-sx) var(--ab-sy); }
+.ab-bot-uncut { scale: calc(1 / var(--ab-sx)) calc(1 / var(--ab-sy)); }
+/* the face facing you is exactly its flat drawing (the lens makes the ball's front bigger) */
+.ab-bot-lens { scale: var(--ab-k0); }
+/* a body too light for a light surface: a hairline round its outline */
+.ab-bot-hull.ab-bot-light { filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.4)); }
+.ab-bot-ball { transform-style: preserve-3d; transform: rotateX(var(--ab-x)) rotateY(var(--ab-y)); }
 .ab-bot-plane { position: absolute; display: block; overflow: hidden; backface-visibility: hidden; }
 .ab-bot-plane:has(svg) { overflow: visible; }
 .ab-bot-visor { position: absolute; top: 0; display: block; }
-
+.ab-bot-plane :is(.ab-bot-look, .ab-bot-gaze, .ab-bot-eye) { display: block; width: 100%; height: 100%; }
+.ab-bot-eye > svg { display: block; }
+.ab-bot-stage :is(.ab-bot-core, .ab-bot-side, .ab-bot-mid, .ab-bot-dot) { position: absolute; display: block; border-radius: 50%; }
+/* a picture: round, filling the round bot's place */
+.ab-bot-photo img { position: absolute; left: 6px; top: 6px; width: 88px; height: 88px; border-radius: 50%; object-fit: cover; display: block; }

@@ -1,7 +1,7 @@
 /**
  * The agent cursor's overlay page (shown by electron/agentCursor.ts; no `electron` import here, so a harness can build
  * it under plain Node). A small pointer in the bot's colours lands exactly on the target (its tip is the hotspot);
- * the bot's own avatar (chat-core botAvatarLook, moved by the app's botAvatar.css) rides beside it and reacts.
+ * the bot's own avatar (the app's solid, botSolid.ts, moved by the app's botAvatar.css) rides beside it and reacts.
  * `window.__cursor` is driven through executeJavaScript, in page coordinates (0,0 = the display's top-left).
  *
  * Layers, outside in. Cursor reactions sit on wrappers of their own (or another CSS property), so they never fight
@@ -13,15 +13,16 @@
  *     #pop            appear / hide                                                          transform, opacity
  *      #lean          tilt into travel and settle; scroll nudges; keystroke bounces          rotate, translate
  *       #squash       click squash (ab-bot-boing); grab lean-back; nod                       animation, rotate, scale, translate
- *        .ab-bot[data-mood] > svg > .ab-bot-joy > .ab-bot-body > .ab-bot-tilt > …            botAvatar.css + BOT_MOTION_CSS (mood loops)
- *         .cb-gaze    where the eyes look; squint, blink, widen                              translate, scale
- *          .ab-bot-look > .ab-bot-eye > .ab-bot-pill                                         BOT_MOTION_CSS (the pose's gaze and eyes)
+ *        .ab-bot[data-mood] > .ab-bot-stage > .ab-bot-fill > … > each eye's plane            botAvatar.css + BOT_MOTION_CSS (mood loops)
+ *         .cb-gaze    where the eyes look; squint, blink, widen (one per eye)                translate, scale
+ *          .ab-bot-look > .ab-bot-gaze > .ab-bot-eye                                         BOT_MOTION_CSS (the pose's gaze and eyes)
  *   #cur              the pointer's position (tip at 0,0), gliding on a curve; ripples       transform
  *    #tip             appear / hide around the tip; press and hold                            transform, opacity; scale
  * Reduce motion: no loops, wobble, squash or tilt; the glide (it carries information), the ripples and fades stay.
  */
-import { BOT_MOTION, botAvatarLook, botPointerInk, chiefBadgeSvg, characterKey, type BotAvatarLook, type BotFigure, type RoundRect } from '@appubot/chat-core';
-import { BOT_MOTION_CSS, BOT_MOTION_VARS } from '../../renderer/src/components/ui/botAvatarMotion';
+import { BOT_MIDDLE, BOT_MOTION, botAvatarLook, botPointerInk, characterKey, type BotFigure } from '@appubot/chat-core';
+import { BOT_MOTION_CSS, BOT_MOTION_VARS, botVariety } from '../../renderer/src/components/ui/botAvatarMotion';
+import { botSolidHtml } from '../../renderer/src/components/ui/botSolid';
 
 /** The avatar's size (px) and how far beside the tip it rides. */
 const SIZE = 30;
@@ -34,40 +35,25 @@ const LAG = 70;
  *  (px/ms) the step may change once under way. */
 const DODGE = { x: 7, y: 11, r: SIZE / 2 + 7, slew: 0.15 };
 
-const attr = (v: string | number) => String(v).replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`);
-const rect = (r: RoundRect, fill: string, cls = '') =>
-  `<rect${cls ? ` class="${cls}"` : ''} x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${r.r}" fill="${attr(fill)}"/>`;
-const stops = (c: readonly string[], at: readonly number[]) => c.map((s, i) => `<stop offset="${at[i]}" stop-color="${attr(s)}"/>`).join('');
-
-/** The avatar as SVG markup, the same drawing and layers as the app's BotAvatar.tsx (plus .cb-gaze round the eyes); a chief
- *  wears its badge (chat-core chiefBadgeSvg) outside the moving layers, ringed in white like the pointer's edge. */
-function avatarSvg(l: BotAvatarLook, chief: boolean): string {
-  const g = l.gloss;
-  const v = l.visor;
-  return `<svg viewBox="0 0 100 100" overflow="visible" class="ab-bot-svg" aria-hidden="true"><defs>`
-    + `<linearGradient id="cb-body" x1="0" y1="0" x2="0" y2="1">${stops(l.fill, [0, 0.55, 1])}</linearGradient>`
-    + `<linearGradient id="cb-glass" x1="0" y1="0" x2="0" y2="1">${stops(l.glass, [0, 1])}</linearGradient>`
-    + `<clipPath id="cb-clip"><path d="${attr(l.body)}"/></clipPath><clipPath id="cb-visor">${rect(v, '#000')}</clipPath></defs>`
-    + `<g class="ab-bot-joy"><g class="ab-bot-body"><g class="ab-bot-tilt">`
-    + (l.outline ? `<path d="${attr(l.body)}" fill="none" stroke="${attr(l.outline)}" stroke-width="3"/>` : '')
-    + `<path d="${attr(l.body)}" fill="url(#cb-body)"/>`
-    + `<g clip-path="url(#cb-clip)"><ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}" transform="rotate(${g.rotate} ${g.cx} ${g.cy})" fill="#fff" opacity="${g.opacity}"/></g>`
-    + rect(v, 'url(#cb-glass)')
-    + `<g class="cb-gaze"><g class="ab-bot-look">${l.eyes.map((e, i) => `<g class="ab-bot-eye ab-bot-eye${i ? 'R' : 'L'}">${rect(e, l.eye, 'ab-bot-pill').replace('/>', ` style="--ab-rx:${e.r};--ab-ry:${e.h / 2}"/>`)}</g>`).join('')}</g></g>`
-    + `<g clip-path="url(#cb-visor)"><rect class="ab-bot-sweep" x="${50 - v.h * 0.25}" y="${v.y - 2}" width="${v.h * 0.5}" height="${v.h + 4}" fill="#fff"/></g>`
-    + `</g></g></g>`
-    + (chief ? chiefBadgeSvg('#ffffff') : '')
-    + `</svg>`;
+/** The avatar's markup: the app's solid (botSolid.ts) on a stage zoomed to SIZE, each eye wrapped in a .cb-gaze for the
+ *  cursor's own looks and blinks. Scaled rather than zoomed: zoom misplaces the face's 3D planes at some sizes. A picture character is its photo, round. No chief's badge: only the sidebar wears it. */
+function avatarHtml(figure: BotFigure, color: string, photo?: string): string {
+  const drawn: BotFigure = photo ? 'circle' : figure;
+  const middle = photo || typeof drawn !== 'string' ? 50 : BOT_MIDDLE[drawn] ?? 50;
+  const solid = botSolidHtml({ look: botAvatarLook(drawn, color), figure: drawn, middle, photo })
+    .replaceAll('<span class="ab-bot-look">', '<span class="cb-gaze"><span class="ab-bot-look">')
+    .replaceAll('</svg></span></span></span>', '</svg></span></span></span></span>');
+  return `<span class="ab-bot-stage" style="transform:scale(${SIZE / 100});transform-origin:0 0">${solid}</span>`;
 }
 
-/** What the page needs to draw a bot: its avatar's markup, the pointer's gradient (the body's), edge and ripple. */
-export interface CursorLook { key: string; fill: readonly [string, string, string]; edge: string; ripple: string; svg: string; seed: number }
+/** What the page needs to draw a bot: its avatar's markup and motion variables, the pointer's gradient (the body's), edge and ripple. */
+export interface CursorLook { key: string; fill: readonly [string, string, string]; edge: string; ripple: string; html: string; vars: Record<string, number> }
 
-export function cursorLook(o: { figure: BotFigure; color: string; seed: number; chief?: boolean }): CursorLook {
+export function cursorLook(o: { figure: BotFigure; color: string; seed: number; photo?: string }): CursorLook {
   const l = botAvatarLook(o.figure, o.color);
   return {
-    key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed}${o.chief ? ' chief' : ''}`, fill: l.fill, ...botPointerInk(o.color),
-    svg: avatarSvg(l, !!o.chief), seed: o.seed,
+    key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed}${o.photo ? ' photo' : ''}`, fill: l.fill, ...botPointerInk(o.color),
+    html: avatarHtml(o.figure, o.color, o.photo), vars: botVariety(o.seed),
   };
 }
 
@@ -90,14 +76,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #side{position:absolute;left:0;top:0;width:${SIZE}px;height:${SIZE}px;transform:translate(${SIDE.x}px,${SIDE.y}px);transition:transform .34s cubic-bezier(.23,1,.32,1)}
 #pop,#lean,#squash,#bot{width:100%;height:100%;transform-origin:50% 100%}
 #pop{transform-origin:50% 50%}
-#bot{display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
-#bot svg{display:block;width:100%;height:100%}
+#bot{display:block;position:relative;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 #w:not(.on) :is(#tip,#pop){opacity:0}
 #squash.boing{animation:ab-bot-boing var(--ab-boing) cubic-bezier(.3,.7,.4,1)}
-.cb-gaze{transform-box:fill-box;transform-origin:center}
-#bot .ab-bot-sweep{opacity:0}
-#bot[data-mood='tool'] .ab-bot-sweep{opacity:.16}
-#bot[data-look] .ab-bot-sweep{opacity:.16;animation:ab-bot-sweep var(--ab-sweep) ease-in-out both}
+.cb-gaze{display:block;width:100%;height:100%;transform-origin:center}
 .r{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--col);pointer-events:none}
 </style></head><body><div id="w">
 <div id="pal"><div id="side"><div id="pop"><div id="lean"><div id="squash"><div id="bot" class="ab-bot" data-mood="rest"></div></div></div></div></div></div>
@@ -108,7 +90,9 @@ const w=$('w'),cur=$('cur'),tip=$('tip'),pal=$('pal'),side=$('side'),pop=$('pop'
 const M=${JSON.stringify(BOT_MOTION)},LAG=${LAG},EDGE=${EDGE},SIDE=${JSON.stringify(SIDE)},HALF=${SIZE / 2},DODGE=${JSON.stringify(DODGE)};
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 const soft='cubic-bezier(.45,0,.55,1)',Z='0px 0px';
-let ox=0,oy=0,on=false,key='',flipX=false,gaze=null,lookT=0;
+let ox=0,oy=0,on=false,key='',flipX=false,gaze=null;
+/* both eyes' .cb-gaze, moved as one: animate() returns something stop() can cancel; at() reads the first */
+const both=(els)=>({at:(p)=>now(els[0],p,Z),animate:(f,o)=>{const a=els.map((e)=>e.animate(f,o));return{cancel(){for(const x of a)x.cancel()}}}});
 /* running animations by owner: the glide (pointer, avatar, tilt, gaze), a held grab, the typing loop, the hide */
 let glide=[],held=[],loop=[],outro=[];
 const tr=(x,y)=>'translate('+x+'px,'+y+'px)',px=(x,y)=>x.toFixed(2)+'px '+y.toFixed(2)+'px',deg=(a)=>a.toFixed(2)+'deg';
@@ -140,7 +124,8 @@ const dodge=(pts,ms,ux,uy,s0,s1,d0)=>{const T=ms+LAG+120,t=(i)=>LAG+i/20*ms,R=DO
   if(k<2)return d0===Z?null:side.animate([{translate:d0},{translate:Z}],{duration:240,easing:soft});
   return side.animate([{translate:d0,easing:soft},...hull.map((_,i)=>{const m=Math.max(...hull.map((v,j)=>v-DODGE.slew*Math.abs(i-j)*ms/20));
     return{translate:px(n.x*m,n.y*m),offset:t(i)/T}}),{translate:Z}],{duration:T})};
-const render=(l)=>{key=l.key;bot.innerHTML=l.svg;gaze=bot.querySelector('.cb-gaze');bot.style.setProperty('--ab-seed',l.seed);
+const render=(l)=>{key=l.key;bot.innerHTML=l.html;const g=[...bot.querySelectorAll('.cb-gaze')];gaze=g.length?both(g):null;
+  for(const [k,v] of Object.entries(l.vars))bot.style.setProperty(k,String(v));
   $('g0').setAttribute('stop-color',l.fill[0]);$('g1').setAttribute('stop-color',l.fill[1]);$('g2').setAttribute('stop-color',l.fill[2]);
   $('edge').setAttribute('stroke',l.edge);cur.style.setProperty('--col',l.ripple)};
 const ripple=(n,dashed)=>{for(let i=0;i<n;i++){const r=document.createElement('div');r.className='r';
@@ -172,7 +157,7 @@ window.__cursor={
   /* glide on a curve from wherever the pointer is now (an interrupted glide goes on from there), the avatar LAG
      behind on the same path, leaning into the travel with its eyes ahead, then settling */
   moveTo(nx,ny,ms){return new Promise((res)=>{
-    const a=at(cur),b=at(pal),s0=at(side),d0=now(side,'translate',Z),r0=now(lean,'rotate','0deg'),t0=now(lean,'translate',Z),g0=gaze?now(gaze,'translate',Z):Z;
+    const a=at(cur),b=at(pal),s0=at(side),d0=now(side,'translate',Z),r0=now(lean,'rotate','0deg'),t0=now(lean,'translate',Z),g0=gaze?gaze.at('translate'):Z;
     stop(glide);put(cur,nx,ny);put(pal,nx,ny);const s1=ride(nx,ny,false);
     const dx=nx-a.x,dy=ny-a.y,d=Math.hypot(dx,dy);
     if(d<1||ms<=0)return res();
@@ -200,11 +185,10 @@ window.__cursor={
       glance(v[0]*4,v[1]*4,800);lean.animate([Z,n,Z,n,Z,n,Z].map((translate)=>({translate,easing:'ease-in-out'})),{duration:600});return}
     if(k==='key'){if(!still){nod();blink()}return}
     if(k==='look'){if(still)return;const s=String(M.eyeSwell);
-      eyes([{scale:'1'},{scale:s,offset:.2},{scale:s,offset:.7},{scale:'1'}],900);
-      delete bot.dataset.look;void bot.offsetWidth;bot.dataset.look='';clearTimeout(lookT);lookT=setTimeout(()=>{delete bot.dataset.look},M.sweep)}},
+      eyes([{scale:'1'},{scale:s,offset:.2},{scale:s,offset:.7},{scale:'1'}],900)}},
   /* typing: keystroke bounces (120ms each) while the eyes read along the line; it ends with a nod */
-  activity(k){const g0=gaze&&loop.length?now(gaze,'translate',Z):null;stop(loop);if(!on||!gaze||calm.matches)return;
-    if(k==='typing'){const from=now(gaze,'translate',Z);
+  activity(k){const g0=gaze&&loop.length?gaze.at('translate'):null;stop(loop);if(!on||!gaze||calm.matches)return;
+    if(k==='typing'){const from=gaze.at('translate');
       loop.push(lean.animate([0,-1.5,0,-1,0,-1.5,0,-.8,0].map((y)=>({translate:'0px '+y+'px'})),{duration:480,iterations:Infinity}),
         gaze.animate([{translate:from},{translate:'-4px 1px'}],{duration:160,easing:'ease-out',fill:'forwards'}),
         gaze.animate(eased([{translate:'-4px 1px'},{translate:'4px 1px',offset:.8},{translate:'-4px 1px'}],soft),{duration:1100,delay:160,iterations:Infinity}));return}

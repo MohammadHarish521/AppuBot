@@ -3,10 +3,10 @@
  * drawing new ones with the user's own agent in a hidden one-off session (no chat, retried, cancellable).
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CHARACTER_BODY_CHARS, type Bot } from '@appubot/protocol';
+import { CHARACTER_BODY_CHARS, CHARACTER_PHOTO_BYTES, type Bot } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -113,6 +113,47 @@ describe('the library', () => {
     // a chief's picture wears its badge: a new key, so its Telegram bot gets the new picture; other bots' keys stay
     expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: true })).toBe('v4:chief:v2:hex:#ff7a1f');
     expect(photoKey({ shape: 'hex', color: '#FF7A1F', chief: false })).toBe(plain);
+  });
+});
+
+/** A JPEG's first bytes, enough to read its size (start, a frame header w × h, end), padded to make it bigger. */
+const jpeg = (w: number, h: number, pad = 0) => Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, h >> 8, h & 255, w >> 8, w & 255, 0x03, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1]),
+  Buffer.alloc(pad), Buffer.from([0xff, 0xd9]),
+]);
+
+describe('pictures', () => {
+  it('keeps a cropped photo as its JPEG, gives it back, and removes the file with the character', () => {
+    const before = core.services.characters.list().length;
+    const bytes = jpeg(512, 512);
+    const c = core.services.characters.savePhoto({ name: 'Me at the beach', image: `data:image/jpeg;base64,${bytes.toString('base64')}` });
+    expect(c).toMatchObject({ name: 'Me at the beach', photo: true, source: 'imported' });
+    // what an app that can't show pictures draws: the round bot
+    expect(c.body).toMatch(CHARACTER_BODY_CHARS);
+    const file = join(root, 'data', 'character-photos', `${c.id}.jpg`);
+    expect(readFileSync(file)).toEqual(bytes);
+    expect(core.services.characters.photo(c.id).image).toBe(`data:image/jpeg;base64,${bytes.toString('base64')}`);
+    expect(core.services.characters.photoBytes(c.id)).toEqual(bytes);
+    expect(new CharactersService(core.ctx).list().find((x) => x.id === c.id)?.photo).toBe(true);
+    core.services.characters.delete(c.id);
+    expect(existsSync(file)).toBe(false);
+    expect(core.services.characters.list()).toHaveLength(before);
+  });
+
+  it('takes only a JPEG of a sensible size', () => {
+    const save = (b: Buffer) => () => core.services.characters.savePhoto({ name: 'x', image: b.toString('base64') });
+    expect(save(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toThrow(/couldn’t be read/);
+    expect(save(jpeg(32, 32))).toThrow(/wrong size/);
+    expect(save(jpeg(4000, 512))).toThrow(/wrong size/);
+    expect(save(jpeg(512, 512, CHARACTER_PHOTO_BYTES))).toThrow(/couldn’t be read/);
+  });
+
+  it('keys the Telegram photo by the picture itself', () => {
+    const c = core.services.characters.savePhoto({ name: 'Face', image: jpeg(512, 512).toString('base64') });
+    expect(photoKey({ shape: 'hex', color: '#FF7A1F', characterId: c.id }, c)).toBe(`v5p:${c.id}`);
+    expect(photoKey({ shape: 'hex', color: '#123456', characterId: c.id }, c)).toBe(`v5p:${c.id}`);
+    expect(photoKey({ shape: 'hex', color: '#FF7A1F', characterId: c.id, chief: true }, c)).toBe(`v4:chief:v5p:${c.id}`);
+    core.services.characters.delete(c.id);
   });
 });
 

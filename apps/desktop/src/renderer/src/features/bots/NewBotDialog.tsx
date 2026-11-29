@@ -4,7 +4,7 @@
  * chosen colour (LookTile), six to a row, and any characters saved before, under the side panel's own switcher
  * (2026-11-18, the owner's "Shapes, Generate and Image as three options in a switcher, here and wherever the avatar is
  * edited": `PanelTabs`, `LOOK_TABS`): Generate is the look picker's own (`GenerateTab`: describe it, pick one of three),
- * Image takes an SVG and wears its outline (`ImageTab`); a pick goes back to Shapes with it worn. Then the colours. (A Templates tab
+ * Image crops a photo round and wears it (`ImageTab`); a pick goes back to Shapes with it worn. Then the colours. (A Templates tab
  * beside it was taken out on 2026-11-18.)
  *
  * The bot starts on Settings' choices for new bots (agent, model, permissions; computer use on) and sets

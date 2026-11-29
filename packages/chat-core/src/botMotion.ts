@@ -62,7 +62,7 @@ export type BotMood = 'rest' | 'happy' | 'listening' | 'thinking' | 'tool' | 'ty
 export const BOT_WORK_MOODS: readonly BotMood[] = ['listening', 'thinking', 'tool', 'typing', 'working'];
 
 export type MotionEase = 'inOut' | 'in' | 'out' | 'linear';
-export type BotLayer = 'joy' | 'body' | 'tilt' | 'head' | 'turn' | 'face' | 'deepL' | 'deepR' | 'look' | 'eye' | 'eyeL' | 'eyeR' | 'dot';
+export type BotLayer = 'joy' | 'body' | 'tilt' | 'head' | 'turn' | 'face' | 'deepL' | 'deepR' | 'look' | 'gaze' | 'eye' | 'eyeL' | 'eyeR' | 'dot';
 export type MotionValue = number | readonly [number, number];
 /** [ms into the track, value, easing of the segment that starts here (default: the track's, else inOut)] */
 export type MotionKey = readonly [number, MotionValue, MotionEase?];
@@ -70,11 +70,11 @@ export type MotionKey = readonly [number, MotionValue, MotionEase?];
 /**
  * One property of one layer over `ms`. Values: `translate` [x, y] in viewBox units, `scale` [sx, sy], `rotate`
  * degrees, `opacity`; `yaw` and `pitch` the head's turn and nod in degrees (botHead's), for drawing it as a real
- * solid that turns.
+ * solid that turns; `idleYaw` and `idlePitch` a resting glance added to them (BOT_GLANCE).
  */
 export interface BotTrack {
   layer: BotLayer;
-  prop: 'translate' | 'scale' | 'rotate' | 'opacity' | 'yaw' | 'pitch';
+  prop: 'translate' | 'scale' | 'rotate' | 'opacity' | 'yaw' | 'pitch' | 'idleYaw' | 'idlePitch';
   ms: number;
   ease?: MotionEase;
   keys: readonly MotionKey[];
@@ -195,15 +195,15 @@ const pose = (p: Partial<BotPose>): BotPose => ({ rotate: 0, turn: 0, pitch: 0, 
 export const BOT_POSES: Readonly<Record<BotMood, BotPose>> = {
   // upright, facing you, eyes in the middle
   rest: pose({}),
-  // eyes 1.63× wide and 1.52× tall, upright, looking straight out
-  listening: pose({ eye: [1.63, 1.52] }),
+  // eyes a fifth bigger, upright, looking straight out (the reference's 1.6× filled the bigger visor and stared)
+  listening: pose({ eye: [1.22, 1.2] }),
   // the face's last look before it collapses: turned away to the right (its eyes 0.36 as far apart: 69°)
   thinking: pose({ turn: 69, form: 'dots' }),
   working: pose({ turn: 69, form: 'dots' }),
   // facing you, eyes as at rest: the routine (BOT_LOOPS.tool) shapes them itself
   tool: pose({}),
-  // turned 39° to the right (toward the text), looking up, eyes 1.53× (up only a little: bigger eyes would leave the visor)
-  typing: pose({ turn: 39, gaze: [0, -1.5], eye: [1.53, 1.53] }),
+  // turned 39° to the right (toward the text), looking up, eyes a little bigger (more would leave the visor)
+  typing: pose({ turn: 39, gaze: [0, -1.5], eye: [1.16, 1.16] }),
   happy: pose({ face: 'happy' }),
   'needs-you': pose({}),
 };
@@ -771,3 +771,37 @@ export function sampleTrack(tr: BotTrack, t: number, loop: boolean, c: 0 | 1 = 0
   const p = span > 0 ? motionEase(a[2] ?? tr.ease ?? 'inOut', Math.max(0, Math.min(1, (x - a[0]) / span))) : 1;
   return va + (vb - va) * p;
 }
+
+/*
+ * Resting moments. A resting avatar is calm but alive: now and then it blinks, or glances to one side (turning its head as a
+ * solid, 16° round and 5° up), holds, and looks back. They are moments, not loops: the app starts one on one avatar at a
+ * time (BOT_MOMENTS), so a screen of resting bots costs nothing between them. Each adds to whatever the head is doing
+ * (looking at the pointer included), so it never fights it.
+ */
+const GLANCE = 2000;
+/** One glance to the right as you look at it (the app mirrors it for the left): turn, hold, look back. */
+export const BOT_GLANCE: readonly BotTrack[] = [
+  { layer: 'turn', prop: 'idleYaw', ms: GLANCE, keys: [[0, 0], [520, 16], [1380, 16], [GLANCE, 0]] },
+  { layer: 'turn', prop: 'idlePitch', ms: GLANCE, keys: [[0, 0], [520, 5], [1380, 5], [GLANCE, 0]] },
+];
+/** One blink: the eyes close (to a tenth of their height) and open in 180 ms. */
+export const BOT_BLINK_ONCE: BotTrack = { layer: 'gaze', prop: 'scale', ms: 180, ease: 'inOut', keys: [[0, ONE], [90, [1, 0.1]], [180, ONE]] };
+/**
+ * How the app spaces resting moments: every `tick` ms each resting avatar on screen starts one with chance `chance`
+ * (so one alone has a moment about every tick / chance ms, 12 s), one at a time across the window with at least `gap`
+ * ms between them, so a screen full of bots costs no more than one; a moment is a blink `blink` of the time, else a
+ * glance.
+ */
+export const BOT_MOMENTS = { tick: 1000, chance: 0.08, gap: 1200, blink: 0.8 } as const;
+
+/* working: BLINK ms round, a blink near its end (two in a row every other time) */
+const BLINK = 4400;
+/** The blinks while it works and listens: every few seconds, twice in a row every other time. */
+export const BOT_BLINK: BotTrack = {
+  layer: 'gaze', prop: 'scale', ms: 2 * BLINK, ease: 'inOut', keys: [
+    [0, ONE], [BLINK - 160, ONE], [BLINK - 80, [1, 0.1]], [BLINK, ONE],
+    [2 * BLINK - 420, ONE], [2 * BLINK - 340, [1, 0.1]], [2 * BLINK - 260, ONE], [2 * BLINK - 160, ONE], [2 * BLINK - 80, [1, 0.1]], [2 * BLINK, ONE],
+  ],
+};
+/** The moods that blink as a loop (resting blinks are moments; the tool routine blinks itself; happy eyes are closed already). */
+export const BOT_BLINK_MOODS: readonly BotMood[] = ['listening', 'typing', 'needs-you'];

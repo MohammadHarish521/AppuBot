@@ -132,10 +132,10 @@ describe('bot motion: measured', () => {
     expect(botTurn(BOT_POSES.typing.turn).sx).toBeCloseTo(0.78, 2);
   });
 
-  it('gives each mood its pose: big eyes listening, the resting pose on a tool (its routine moves it), bigger eyes typing, ^ ^ happy', () => {
-    expect(BOT_POSES.listening).toMatchObject({ rotate: 0, gaze: [0, 0], eye: [1.63, 1.52], face: 'open', form: 'bot' });
+  it('gives each mood its pose: wider eyes listening, the resting pose on a tool (its routine moves it), wider eyes typing, ^ ^ happy', () => {
+    expect(BOT_POSES.listening).toMatchObject({ rotate: 0, gaze: [0, 0], eye: [1.22, 1.2], face: 'open', form: 'bot' });
     expect(BOT_POSES.tool).toEqual(BOT_POSES.rest);
-    expect(BOT_POSES.typing).toMatchObject({ rotate: 0, turn: 39, eye: [1.53, 1.53] });
+    expect(BOT_POSES.typing).toMatchObject({ rotate: 0, turn: 39, eye: [1.16, 1.16] });
     expect(BOT_POSES.typing.gaze[1]).toBeLessThan(0);
     expect(BOT_POSES.thinking.turn).toBe(69);
     expect(BOT_POSES.happy).toMatchObject({ rotate: 0, face: 'happy' });

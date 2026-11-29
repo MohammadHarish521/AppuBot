@@ -43,7 +43,7 @@ type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
 export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => MethodResult<M> | Promise<MethodResult<M>> };
 
 const LIMITED_ALLOWED = new Set<MethodName>([
-  'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
+  'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
   'threads.start', 'threads.warm', 'threads.goal',
   'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
@@ -197,6 +197,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'characters.generate': (p, cx) => s.characters.generate(p, cx.deviceId),
     'characters.cancel': (p, cx) => s.characters.cancel(cx.deviceId, p.requestId),
     'characters.save': (p) => s.characters.save(p),
+    'characters.savePhoto': (p) => s.characters.savePhoto(p),
+    'characters.photo': (p) => s.characters.photo(p.id),
     'characters.rename': (p) => s.characters.rename(p.id, p.name),
     'characters.delete': (p) => s.characters.delete(p.id),
 

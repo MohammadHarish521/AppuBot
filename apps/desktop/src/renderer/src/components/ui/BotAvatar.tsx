@@ -1,28 +1,30 @@
 /**
- * Bot avatar: a body in the bot's colour wearing a dark visor with two eyes. The geometry and colours are chat-core's
- * (botAvatarLook), the motion too (botMotion.ts, shared with the phone: its state machine, poses and tracks, as CSS
- * from botAvatarMotion.ts plus botAvatar.css; the agent cursor's overlay uses them as well), measured from a
- * reference recording, drawn as a solid (solidFace below: the round bot a ball, other shapes a volume, one flat colour with no shading, the visor and eyes
- * on its surface in CSS 3D, turned and nodded by the motion's yaw and pitch, going right round the back on a spin and
- * over the top on a flip): resting it sits still, upright and facing you, and when the pointer comes near it turns its head toward it and follows it with its eyes; a turn that starts makes its eyes big; thinking, it turns away and collapses into three
- * dots that light up in turn (in small places, `compact`, it stays itself, its eyes as at rest, and turns its head to
- * look up to one side, then the other); on a tool it runs
- * the reference's working routine (glances, blinks, flips, looks about, rolls, spins and wobbles, each eye its own size);
- * typing, it turns toward the text with big eyes; done, it grows back with happy eyes, wobbles like jelly and dances,
- * and stays happy a while. Every motion turns round the avatar's middle, so it stays centred. Needing you it hops for
- * attention. Pressed it squishes and springs back. `happy` draws the app icon's face (scripts/make-icon.mjs): both eyes closed in a smile, for
- * AppuBot itself. A bot wearing a custom character (`Bot.characterId`, chat-core characters.ts) is drawn as that
- * character, looked up in the store's library; a gone one draws its shape. A chief (`Bot.chief`) wears a gold star
- * badge on its bottom-right edge (chat-core chiefBadge.ts), still while the head moves, ringed in the surface behind it
- * (BADGE below).
+ * Bot avatar: a body in the bot's colour wearing a dark visor with two eyes, drawn as a solid that turns (botSolid.ts:
+ * one flat colour, no shading; the outline turns like a volume and the face wraps round it in CSS 3D). The geometry and
+ * colours are chat-core's (botAvatarLook), the motion too (botMotion.ts, shared with the phone: its state machine,
+ * poses and tracks, as CSS from botAvatarMotion.ts plus botAvatar.css; the agent cursor's overlay uses the same markup
+ * and CSS). Resting it faces you and now and then blinks or glances aside (moments, below); when the pointer comes near it turns its head
+ * toward it and follows it with its eyes; thinking, it turns away and collapses into three dots that light up in turn
+ * (in small places, compact, it stays itself and turns its head to look up to one side, then the other); on a tool it
+ * runs the working routine (glances, blinks, flips, looks about, rolls, spins and wobbles); typing, it turns toward the
+ * text; done, it grows back with happy eyes, wobbles like jelly and dances, and stays happy a while. Every motion turns
+ * round the avatar's middle, so it stays centred. Needing you it hops for attention. Pressed it squishes and springs
+ * back. Each bot has its own tempo and way round (botVariety). happy draws the app icon's face (scripts/make-icon.mjs):
+ * both eyes closed in a smile, for AppuBot itself. A bot wearing a custom character (Bot.characterId, chat-core
+ * characters.ts) is drawn as that character, looked up in the store's library: an outline gets the visor and the motion,
+ * a picture is shown round (characterPhotos.ts) and keeps the hops and the cheer; a gone one draws its shape. Where a
+ * place asks for it (`badge`: only the sidebar's bot list), a chief (Bot.chief) wears a gold star badge on its
+ * bottom-right edge (chat-core chiefBadge.ts), still while the head moves, ringed in the surface behind it (BADGE below).
  */
-import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import type { Bot, BotShape } from '@appubot/protocol';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import type { Bot, BotShape, Character } from '@appubot/protocol';
 import {
-  BOT_DOTS, BOT_MIDDLE, BOT_MOTION, CHIEF_BADGE, botAvatarLook, botGaze, botHandoff, botHead, botMood, botShown, chiefBadgeSvg, motionSeed, type BotFigure, type BotMood, type RoundRect,
+  BOT_BLINK_ONCE, BOT_GLANCE, BOT_MIDDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, botAvatarLook, botGaze, botHandoff, botMood, botShown, characterKey, chiefBadgeSvg, motionSeed, type BotFigure, type BotMood,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
-import { BOT_MOTION_CSS, BOT_MOTION_VARS } from './botAvatarMotion';
+import { useCharacterPhoto } from '../../lib/characterPhotos';
+import { BOT_MOTION_CSS, BOT_MOTION_VARS, botVariety } from './botAvatarMotion';
+import { botSolidHtml } from './botSolid';
 import { cn } from './cn';
 
 // the motion's keyframes, once per document
@@ -32,12 +34,6 @@ if (typeof document !== 'undefined' && !document.getElementById('ab-bot-motion')
   el.textContent = BOT_MOTION_CSS;
   document.head.append(el);
 }
-
-/** A closed, smiling eye in place of the open one `e`, sized like the app icon's (make-icon.mjs `EYES`). */
-const Smile = ({ e, ink, className }: { e: RoundRect; ink: string; className: string }) => {
-  const cx = e.x + e.w / 2, cy = e.y + e.h / 2 + e.w * 0.54, r = e.w * 0.87;
-  return <path d={`M${cx - r} ${cy}A${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke={ink} strokeWidth={e.w * 0.54} strokeLinecap="round" className={className} />;
-};
 
 /* Looking at the pointer: one listener for every resting avatar that can see it. Each frame the pointer moved, every
    one reads where it is (all reads, then all writes) and looks (botGaze) or stops looking. */
@@ -57,16 +53,8 @@ function look(): void {
   els.forEach((el, i) => {
     const g = gazes[i];
     if (!g) { delete el.dataset.look; return; }
-    const h = botHead(g.turn, g.pitch);
-    const vars: Record<string, number> = {
-      '--ab-lyaw': g.turn, '--ab-lpitch': g.pitch,
-      '--ab-hx': h.body[0], '--ab-hy': h.body[1], '--ab-fx': h.face.x, '--ab-fy': h.face.y, '--ab-fs': h.face.sx, '--ab-fsy': h.face.sy,
-      '--ab-dlx': h.eyes[0].x, '--ab-dls': h.eyes[0].s, '--ab-drx': h.eyes[1].x, '--ab-drs': h.eyes[1].s,
-    };
+    const vars: Record<string, number> = { '--ab-lyaw': g.turn, '--ab-lpitch': g.pitch, '--ab-gx': g.x, '--ab-gy': g.y, '--ab-lr': g.rotate };
     for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, String(v));
-    el.style.setProperty('--ab-gx', String(g.x));
-    el.style.setProperty('--ab-gy', String(g.y));
-    el.style.setProperty('--ab-lr', String(g.rotate));
     el.dataset.look = '';
   });
 }
@@ -90,6 +78,45 @@ function useLookAt(ref: RefObject<HTMLSpanElement | null>, on: boolean): void {
       if (lookers.size) return;
       window.removeEventListener('pointermove', onMove);
       document.documentElement.removeEventListener('pointerleave', onLeave);
+    };
+  }, [ref, on]);
+}
+
+/* Resting moments (chat-core BOT_MOMENTS): every tick each resting avatar on screen may blink or glance aside, one at a
+   time across the window (data-moment, botAvatarMotion.ts), so resting bots are alive and cost nothing between moments. */
+const resting = new Set<HTMLElement>();
+let ticker = 0;
+let freeAt = 0;
+
+function moment(): void {
+  if (document.hidden || calm?.matches || Date.now() < freeAt) return;
+  const els = [...resting];
+  const from = Math.floor(Math.random() * els.length);
+  for (let i = 0; i < els.length; i++) {
+    const el = els[(from + i) % els.length]!;
+    if (Math.random() >= BOT_MOMENTS.chance) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) continue;
+    const blink = Math.random() < BOT_MOMENTS.blink;
+    const ms = blink ? BOT_BLINK_ONCE.ms : BOT_GLANCE[0]!.ms;
+    el.dataset.moment = blink ? 'blink' : Math.random() < 0.5 ? 'glance-l' : 'glance-r';
+    freeAt = Date.now() + ms + BOT_MOMENTS.gap;
+    setTimeout(() => { delete el.dataset.moment; }, ms + 40);
+    return;
+  }
+}
+
+function useMoments(ref: RefObject<HTMLSpanElement | null>, on: boolean): void {
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el) return;
+    resting.add(el);
+    if (!ticker) ticker = window.setInterval(moment, BOT_MOMENTS.tick);
+    return () => {
+      resting.delete(el);
+      if (resting.size) return;
+      clearInterval(ticker);
+      ticker = 0;
     };
   }, [ref, on]);
 }
@@ -133,37 +160,6 @@ function useShownMood(mood: BotMood, live: boolean, cheerKey?: number): { shown:
   return { shown: state.shown, cheering: cheering && state.shown === 'happy', growing };
 }
 
-/* The face as a solid: the visor and eyes on the surface of a ball as big as the round bot (SOLID.r, its middle the
-   body's), drawn with CSS 3D (one composited plane per piece, no canvas or WebGL, so any number of avatars cost the
-   same as their pictures and nothing while still). The visor is SOLID.strips slices of itself, each on its own plane
-   tangent to the ball where it sits, so it wraps round; the eyes ride just above it. Turned (--ab-yaw, --ab-pitch: the
-   motion's `turn` tracks and poses), a slice facing away is hidden, so the face goes round the back. Seen through a
-   lens SOLID.lens away, scaled so the face facing you is exactly its flat drawing. */
-const SOLID = { r: 44, lens: 600, strips: 10, overlap: 1.2 } as const;
-/** the head turned and nodded, the face facing you as big as drawn flat (the lens magnifies the ball's front) */
-const LENS = +((SOLID.lens - SOLID.r) / SOLID.lens).toFixed(4);
-const TURN = `scale3d(${LENS}, ${LENS}, 1) rotateX(calc(var(--ab-pitch) * 1deg)) rotateY(calc(var(--ab-yaw) * 1deg))`;
-/** the box an eye is drawn in, on its plane (room for the look and the round eyes) */
-const EYE_BOX = 28;
-
-function solidFace(look: ReturnType<typeof botAvatarLook>, middle: number): { cx: number; strips: { w: number; from: number; at: string }[]; eyes: string[] } {
-  const { r, strips: n, overlap } = SOLID;
-  const v = look.visor;
-  const cx = v.x + v.w / 2;
-  const deg = (rad: number) => +((rad * 180) / Math.PI).toFixed(3);
-  const lat = Math.asin(Math.max(-0.9, Math.min(0.9, (middle - (v.y + v.h / 2)) / r)));
-  const ring = r * Math.cos(lat);
-  const on = (x: number, z: number) => `rotateY(${deg(x / ring)}deg) rotateX(${deg(lat)}deg) translateZ(${z}px)`;
-  const step = v.w / n;
-  return {
-    cx,
-    strips: Array.from({ length: n }, (_, i) => {
-      const from = -v.w / 2 + i * step;
-      return { w: step + overlap, from: -(from + v.w / 2) + overlap / 2, at: on(from + step / 2, r) };
-    }),
-    eyes: look.eyes.map((e) => on(e.x + e.w / 2 - cx, r + 0.5)),
-  };
-}
 
 /** the chief's badge, over everything and never moving with the head; its ring the surface behind the avatar (as the presence dot's) */
 const BADGE_RING = 'var(--ab-coat-solid,var(--ab-bg))';
@@ -171,17 +167,20 @@ const BADGE = chiefBadgeSvg('currentColor');
 
 export type BotPresence = 'working' | 'needs-you' | null;
 
-export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, still, compact, cheer = true, cheerKey, happy, chief: chiefProp, className }: {
+/** A picture character (a photo the user cropped): drawn round, no face. */
+const photoOf = (f: BotFigure): string | undefined => (typeof f === 'object' && (f as Partial<Character>).photo ? (f as Character).id : undefined);
+
+export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, className }: {
   bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { chief?: boolean }) | null;
   shape?: BotShape;
-  /** what to draw, over the bot's own: a shape or a character (the character picker's previews) */
+  /** what to draw, over the bot's own: a shape or a character (the look pickers' previews) */
   figure?: BotFigure;
   color?: string;
   /** the app icon's happy eyes: both closed in a smile (AppuBot itself, not a bot) */
   happy?: boolean;
   /** px */
   size?: number;
-  /** the corner badge; also sets the mood unless `mood` is given */
+  /** the corner badge; also sets the mood unless mood is given */
   presence?: BotPresence;
   /** what it is doing (chat-core BotMood; a live turn's: botWorkMood) */
   mood?: BotMood;
@@ -193,71 +192,29 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   cheer?: boolean;
   /** cheer once now, and again whenever this changes (the character picker's Happy) */
   cheerKey?: number;
-  /** wear the chief's badge (default: the bot's own `chief`); none under CHIEF_BADGE.min px. With it, `presence` sits top-right */
-  chief?: boolean;
+  /** a chief wears its badge here (only the sidebar's bot list asks); none under CHIEF_BADGE.min px. With it, presence sits top-right */
+  badge?: boolean;
   className?: string;
 }) {
   const uid = useId();
-  const id = `bot-${uid.replace(/[^\w-]/g, '')}`;
   const ref = useRef<HTMLSpanElement>(null);
   const worn = useStore((s) => (bot?.characterId && !figureProp && !shapeProp ? s.characters.find((c) => c.id === bot.characterId) : undefined));
   const figure = figureProp ?? shapeProp ?? worn ?? bot?.shape ?? 'circle';
-  const look = botAvatarLook(figure, colorProp ?? bot?.color ?? '#8E8E93');
-  const middle = typeof figure === 'string' ? BOT_MIDDLE[figure] ?? 50 : 50;
+  const color = colorProp ?? bot?.color ?? '#8E8E93';
+  const photoId = photoOf(figure);
+  const photo = useCharacterPhoto(photoId);
+  // a picture not loaded yet (or gone) shows the round bot in its colour meanwhile
+  const drawn: BotFigure = photoId ? 'circle' : figure;
+  const middle = photoId ? 50 : typeof drawn === 'string' ? BOT_MIDDLE[drawn] ?? 50 : 50;
+  const key = (typeof drawn === 'string' ? drawn : characterKey(drawn)) + ' ' + color + (happy ? ' happy' : '') + (photo ? ' ' + photo.length + photo.slice(-24) : '');
+  const html = useMemo(() => botSolidHtml({ look: botAvatarLook(drawn, color), figure: drawn, middle, happy, photo }), [key]);
   const { shown, cheering, growing } = useShownMood(moodProp ?? botMood(presence), cheer && !still, cheerKey);
   const calmed = !!className?.split(/\s+/).includes('ab-bot-calm');
-  useLookAt(ref, !still && !calmed && shown === 'rest' && size >= 16);
-  const g = look.gloss;
-  const v = look.visor;
-  const sphere = figure === 'circle';
-  const ball = solidFace(look, middle);
-  const badge = (chiefProp ?? !!bot?.chief) && size >= CHIEF_BADGE.min;
-  const at = (x: number, y: number): CSSProperties => ({ transformBox: 'view-box', transformOrigin: `${x}px ${y}px` });
+  useLookAt(ref, !still && !calmed && shown === 'rest' && size >= 16 && !photo);
+  useMoments(ref, !still && shown === 'rest' && size >= 16 && !photo);
+  const badge = !!badgeProp && !!bot?.chief && size >= CHIEF_BADGE.min;
   const dot = Math.max(7, Math.round(size * 0.24));
-  const style = { width: size, height: size, ...BOT_MOTION_VARS, '--ab-seed': motionSeed(uid), '--ab-cy': middle } as CSSProperties;
-  const eyeBox = (e: RoundRect) => `${e.x + e.w / 2 - EYE_BOX / 2} ${e.y + e.h / 2 - EYE_BOX / 2} ${EYE_BOX} ${EYE_BOX}`;
-  const surface = (
-    <span className="ab-bot-shape">
-      <svg viewBox="0 0 100 100" overflow="visible" className="ab-bot-layer" aria-hidden>
-        <defs><clipPath id={`${id}-clip`}><path d={look.body} /></clipPath></defs>
-        {look.outline ? <path d={look.body} fill="none" stroke={look.outline} strokeWidth="3" /> : null}
-        <path d={look.body} fill={look.fill[1]} />
-        {g.opacity > 0 ? (
-          <g clipPath={`url(#${id}-clip)`}>
-            <ellipse cx={g.cx} cy={g.cy} rx={g.rx} ry={g.ry} transform={`rotate(${g.rotate} ${g.cx} ${g.cy})`} fill="#fff" opacity={g.opacity} />
-          </g>
-        ) : null}
-      </svg>
-      <span className="ab-bot-clip" style={{ clipPath: `path('${look.body}')` }}>
-        <span className="ab-bot-solid" style={{ perspective: SOLID.lens, perspectiveOrigin: `${ball.cx}px ${middle}px` }}>
-          <span className="ab-bot-ball" style={{ transformOrigin: `${ball.cx}px ${middle}px`, transform: TURN }}>
-            {ball.strips.map((s, i) => (
-              <span key={i} className="ab-bot-plane" style={{ left: ball.cx - s.w / 2, top: middle - v.h / 2, width: s.w, height: v.h, transform: s.at }}>
-                <span className="ab-bot-visor" style={{ left: s.from, width: v.w, height: v.h, borderRadius: v.r, background: `linear-gradient(${look.glass[0]}, ${look.glass[1]})` }} />
-              </span>
-            ))}
-            {look.eyes.map((e, i) => (
-              <span key={i} className="ab-bot-plane" style={{ left: ball.cx - EYE_BOX / 2, top: middle - EYE_BOX / 2, width: EYE_BOX, height: EYE_BOX, transform: ball.eyes[i] }}>
-                <svg viewBox={eyeBox(e)} width={EYE_BOX} height={EYE_BOX} overflow="visible" className="block" aria-hidden>
-                  <g className="ab-bot-look">
-                    {happy ? <Smile e={e} ink={look.eye} className="ab-bot-smile" /> : (
-                      <g className={`ab-bot-eye ab-bot-eye${i ? 'R' : 'L'}`}>
-                        <rect
-                          x={e.x} y={e.y} width={e.w} height={e.h} rx={e.r} fill={look.eye} className="ab-bot-pill"
-                          style={{ '--ab-rx': e.r, '--ab-ry': e.h / 2 } as CSSProperties}
-                        />
-                        <Smile e={e} ink={look.eye} className="ab-bot-arc" />
-                      </g>
-                    )}
-                  </g>
-                </svg>
-              </span>
-            ))}
-          </span>
-        </span>
-      </span>
-    </span>
-  );
+  const style = { width: size, height: size, ...BOT_MOTION_VARS, ...botVariety(motionSeed(uid)), '--ab-cy': middle } as CSSProperties;
   return (
     <span
       ref={ref}
@@ -267,28 +224,10 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
       data-compact={compact || undefined}
       data-cheer={cheering || undefined}
       data-grow={growing || undefined}
-      data-solid
+      data-photo={photo ? '' : undefined}
       style={style}
     >
-      <span className="ab-bot-stage" style={{ zoom: size / 100 }} aria-hidden>
-        <span className="ab-bot-fill" style={{ translate: `0 ${50 - middle}px` }}><span className="ab-bot-joy"><span className="ab-bot-body"><span className="ab-bot-tilt">
-          <span className="ab-bot-morph" style={{ transformOrigin: `50px ${middle}px` }}>
-            <span className="ab-bot-turn">{sphere ? surface : <span className="ab-bot-head">{surface}</span>}</span>
-            <svg viewBox="0 0 100 100" overflow="visible" className="ab-bot-layer">
-              <circle className="ab-bot-core" cx={50} cy={middle} r={BOT_DOTS.r / BOT_DOTS.scale} fill={look.fill[1]} />
-            </svg>
-          </span>
-          <svg viewBox="0 0 100 100" overflow="visible" className="ab-bot-layer">
-            <g className="ab-bot-dots">
-              {[-1, 0, 1].map((k) => (
-                <g key={k} className={k ? 'ab-bot-side' : 'ab-bot-mid'} style={at(50 + k * BOT_DOTS.gap, middle)}>
-                  <circle className={`ab-bot-dot ab-bot-dot-${k + 1}`} cx={50 + k * BOT_DOTS.gap} cy={middle} r={BOT_DOTS.r} fill={look.fill[1]} />
-                </g>
-              ))}
-            </g>
-          </svg>
-        </span></span></span></span>
-      </span>
+      <span className="ab-bot-stage" style={{ transform: `scale(${size / 100})`, transformOrigin: '0 0' }} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
       {badge ? (
         <svg viewBox="0 0 100 100" overflow="visible" width={size} height={size} className="ab-bot-badge pointer-events-none absolute top-0 left-0" style={{ color: BADGE_RING }} aria-hidden dangerouslySetInnerHTML={{ __html: BADGE }} />
       ) : null}

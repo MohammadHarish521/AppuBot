@@ -95,6 +95,8 @@ export class BotBundleService {
       await zip.bytes('bot.json', Buffer.from(JSON.stringify(fields, null, 2)));
       const character = this.ctx.s.characters?.get(bot.characterId);
       if (character) await zip.bytes('character.json', Buffer.from(JSON.stringify(character, null, 2)));
+      const photo = character?.photo ? this.ctx.s.characters?.photoBytes(character.id) : undefined;
+      if (photo) await zip.bytes('character.jpg', photo);
       // its folder: memory, skills, inbox and outbox, the user's own files; scratch and generated instructions left out
       const ownSkills = new Set<string>();
       if (existsSync(bot.workspace)) {
@@ -317,10 +319,17 @@ export class BotBundleService {
       const character = json<Character>('character.json');
       if (character && this.ctx.s.characters) {
         const c = CharacterSchema.safeParse(character);
-        if (c.success) {
+        // a picture comes with its JPEG (none, or one this computer won't take: the bot keeps its shape)
+        const photo = c.success && c.data.photo ? zip.read('character.jpg') : undefined;
+        if (c.success && !c.data.photo) {
           const have = this.ctx.s.characters.list().find((x) => x.name === c.data.name && x.body === c.data.body)
             ?? this.ctx.s.characters.save({ name: c.data.name, body: c.data.body, face: c.data.face, source: c.data.source });
           this.ctx.s.bots.update(bot.id, { characterId: have.id });
+        } else if (c.success && photo) {
+          try {
+            const have = this.ctx.s.characters.savePhoto({ name: c.data.name, image: Buffer.from(photo).toString('base64') });
+            this.ctx.s.bots.update(bot.id, { characterId: have.id });
+          } catch (e) { this.ctx.log.warn('bundle: its picture could not be kept', errMsg(e)); }
         }
       }
       if (fields.pinned) this.ctx.s.bots.update(bot.id, { pinned: true });
