@@ -215,7 +215,7 @@ export function workCategory(t: ToolCallPart): WorkKind {
     if (bridge.startsWith('mac_files_')) return 'research';
     if (bridge === 'ask_user' || bridge === 'ask_form') return 'ask';
     if (SEND_BRIDGE.has(bridge)) return 'send';
-    if (bridge === 'remember' || bridge === 'update_memory' || bridge === 'forget' || bridge === 'read_memory') return 'memory';
+    if (bridge === 'remember' || bridge === 'update_memory' || bridge === 'forget' || bridge === 'read_memory' || bridge === 'recall') return 'memory';
     if (bridge.startsWith('computer_')) return 'computer';
     return 'other';
   }

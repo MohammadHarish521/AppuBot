@@ -2,7 +2,7 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
-import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
+import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify,
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
@@ -799,6 +799,7 @@ export function createHandlers(g: MockGateway): Handlers {
       g.memory[IDS.appu] = res.memory;
       return { ok: true, path: memPath(), removed: res.removed[0] ?? '', ...(res.added ? { added: res.added } : {}), chars: res.memory.length };
     },
+    'agent.memory.recall': (p) => ({ how: 'words' as const, results: keywordRecall(appuMemory(), p.query, p.limit).map((f) => ({ text: f.text, day: f.day, pinned: f.pinned })) }),
     'agent.memory.forget': (p) => {
       const res = forgetInMemory(appuMemory(), p.text);
       g.memory[IDS.appu] = res.memory;

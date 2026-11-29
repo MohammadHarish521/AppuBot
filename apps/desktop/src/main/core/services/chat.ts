@@ -703,7 +703,8 @@ export class ChatService {
         // none, and a turn of AppuBot's own has no message to put them before), and the bot's memory first of all
         convo = job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name });
         if (convo) blocks.unshift({ type: 'text', text: convo });
-        const memory = this.ctx.s.bots.memoryPreface(bot);
+        // a long memory is cut to what this first message needs (what it says, before anything is put in front of it)
+        const memory = await this.ctx.s.bots.memoryPreface(bot, job.userMsg ? job.text : undefined);
         if (memory) blocks.unshift({ type: 'text', text: memory });
       }
       // what it missed of its own chat: tasks handed to other bots there with @Name, and their answers (the recent

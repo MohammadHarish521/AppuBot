@@ -40,6 +40,8 @@ import type { AppUpdateService, AppUpdaterHost } from './services/appUpdate';
 import type { AnalyticsConfig, AnalyticsService } from './services/analytics';
 import type { InputWatchHost } from './services/inputRecorder';
 import type { VoiceEngine, VoiceRuntime, VoiceService } from './services/voice';
+import type { Embedder } from './services/memoryEmbedder';
+import type { MemorySearchService } from './services/memorySearch';
 import type { UsageService } from './services/usage';
 import type { LimitsService } from './services/limits';
 import type { LimitsFetch } from './services/limits/probes';
@@ -105,6 +107,11 @@ export interface CorePaths {
   helperPath?: string;
   /** absolute path of the voice host script (out/main/voiceHost.js): the process that runs the speech models (absent in tests) */
   voiceHostPath?: string;
+  /** the memory search worker (out/main/memoryWorker.js) and the wasm file it runs, beside it (absent in tests) */
+  memoryWorkerPath?: string;
+  memoryWasmPath?: string;
+  /** where the memory search model already is (the AppuBot Cloud image); else it downloads into the data folder */
+  memoryModelDir?: string;
 }
 
 /**
@@ -282,6 +289,8 @@ export interface CoreDeps {
   voiceRuntime?: VoiceRuntime;
   /** override what runs the speech models (tests) */
   voiceEngine?: VoiceEngine;
+  /** what turns memory facts into vectors (tests: a fake; else the worker on the downloaded model, memorySearch.ts) */
+  memoryEmbedder?: Embedder;
   /**
    * Decodes a compressed recording (WebM/Opus, MP3, M4A, WAV…) to 16 kHz mono PCM (Electron offscreen window; absent
    * in tests, where only PCM and OGG/Opus are read).
@@ -361,6 +370,8 @@ export interface Services {
   appUpdate: AppUpdateService;
   analytics: AnalyticsService;
   voice: VoiceService;
+  /** search in the bots' memories (`services/memorySearch.ts`) */
+  memory: MemorySearchService;
   usage: UsageService;
   /** the agents' plan limits: what's left of each subscription, per window and model (`providers.limits`) */
   limits: LimitsService;
