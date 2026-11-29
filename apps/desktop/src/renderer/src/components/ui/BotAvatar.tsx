@@ -82,39 +82,39 @@ function useLookAt(ref: RefObject<HTMLSpanElement | null>, on: boolean): void {
   }, [ref, on]);
 }
 
-/* Resting moments (chat-core BOT_MOMENTS): every tick each resting avatar on screen may blink or glance aside, one at a
-   time across the window (data-moment, botAvatarMotion.ts), so resting bots are alive and cost nothing between moments. */
-const resting = new Set<HTMLElement>();
+/* Resting moments (chat-core BOT_MOMENTS): one shared timer now and then has one resting avatar the window can show
+   blink or glance aside, a short animation that then stops (data-moment, botAvatarMotion.ts). None while the window is
+   hidden or motion is reduced, and none for an avatar scrolled out of sight (seen, kept by one IntersectionObserver), so
+   resting bots cost nothing between moments. */
+const seen = new Set<HTMLElement>();
+let watcher: IntersectionObserver | null = null;
+let watched = 0;
 let ticker = 0;
 let freeAt = 0;
 
 function moment(): void {
-  if (document.hidden || calm?.matches || Date.now() < freeAt) return;
-  const els = [...resting];
-  const from = Math.floor(Math.random() * els.length);
-  for (let i = 0; i < els.length; i++) {
-    const el = els[(from + i) % els.length]!;
-    if (Math.random() >= BOT_MOMENTS.chance) continue;
-    const r = el.getBoundingClientRect();
-    if (!r.width || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) continue;
-    const blink = Math.random() < BOT_MOMENTS.blink;
-    const ms = blink ? BOT_BLINK_ONCE.ms : BOT_GLANCE[0]!.ms;
-    el.dataset.moment = blink ? 'blink' : Math.random() < 0.5 ? 'glance-l' : 'glance-r';
-    freeAt = Date.now() + ms + BOT_MOMENTS.gap;
-    setTimeout(() => { delete el.dataset.moment; }, ms + 40);
-    return;
-  }
+  if (document.visibilityState !== 'visible' || calm?.matches || Date.now() < freeAt || !seen.size || Math.random() >= BOT_MOMENTS.chance) return;
+  const els = [...seen];
+  const el = els[Math.floor(Math.random() * els.length)]!;
+  const blink = Math.random() < BOT_MOMENTS.blink;
+  const ms = blink ? BOT_BLINK_ONCE.ms : BOT_GLANCE[0]!.ms;
+  el.dataset.moment = blink ? 'blink' : Math.random() < 0.5 ? 'glance-l' : 'glance-r';
+  freeAt = Date.now() + ms + BOT_MOMENTS.gap;
+  setTimeout(() => { delete el.dataset.moment; }, ms + 40);
 }
 
 function useMoments(ref: RefObject<HTMLSpanElement | null>, on: boolean): void {
   useEffect(() => {
     const el = ref.current;
-    if (!on || !el) return;
-    resting.add(el);
-    if (!ticker) ticker = window.setInterval(moment, BOT_MOMENTS.tick);
+    if (!on || !el || typeof IntersectionObserver === 'undefined') return;
+    watcher ??= new IntersectionObserver((entries) => { for (const e of entries) (e.isIntersecting ? seen.add(e.target as HTMLElement) : seen.delete(e.target as HTMLElement)); });
+    watcher.observe(el);
+    if (!watched++) ticker = window.setInterval(moment, BOT_MOMENTS.tick);
     return () => {
-      resting.delete(el);
-      if (resting.size) return;
+      watcher?.unobserve(el);
+      seen.delete(el);
+      delete el.dataset.moment;
+      if (--watched) return;
       clearInterval(ticker);
       ticker = 0;
     };

@@ -168,12 +168,33 @@ function moments(frames: string[]): string[] {
   const rules = [
     ...turnFrames(rest + "[data-moment='glance-r']", 'ab-bot-k-glance-r', BOT_GLANCE, frames, true, false, true),
     ...turnFrames(rest + "[data-moment='glance-l']", 'ab-bot-k-glance-l', left, frames, true, false, true),
+    ...flatGlance(rest + "[data-moment='glance-r']", 'ab-bot-k-glance-r', BOT_GLANCE, frames),
+    ...flatGlance(rest + "[data-moment='glance-l']", 'ab-bot-k-glance-l', left, frames),
   ];
   frames.push(keyframes('ab-bot-k-blink-once', BOT_BLINK_ONCE));
   rules.push(rest + "[data-moment='blink'] .ab-bot-gaze{animation:" + run('ab-bot-k-blink-once', BOT_BLINK_ONCE, false) + '}');
   frames.push(keyframes('ab-bot-k-blink', BOT_BLINK));
   rules.push(is(BOT_BLINK_MOODS) + ' .ab-bot-gaze{animation:' + run('ab-bot-k-blink', BOT_BLINK, true) + '}');
   return rules;
+}
+
+/**
+ * A glance on the flat face (a resting avatar has no 3D layers, botSolid.ts): the face slides round the body and narrows
+ * as the 3D face would, its front --ab-fr px from the turn's middle, in 2D transforms alone.
+ */
+function flatGlance(at: string, name: string, tracks: readonly BotTrack[], frames: string[]): string[] {
+  const yaw = tracks.find((t) => t.prop === 'idleYaw');
+  const pitch = tracks.find((t) => t.prop === 'idlePitch');
+  const lead = yaw ?? pitch;
+  if (!lead) return [];
+  const pct = (t: number) => n((t / lead.ms) * 100) + '%';
+  const face = sampleTimes(tracks).map((t) => {
+    const y = deg(yaw ? sampleTrack(yaw, t, false) : 0);
+    const p = deg(pitch ? sampleTrack(pitch, t, false) : 0);
+    return pct(t) + '{translate:calc(var(--ab-fr) * ' + n(Math.sin(y) * Math.cos(p)) + 'px) calc(var(--ab-fr) * ' + n(-Math.sin(p)) + 'px);scale:' + n(Math.cos(y)) + ' ' + n(Math.cos(p)) + '}';
+  });
+  frames.push('@keyframes ' + name + '-flat{' + face.join('') + '}');
+  return [at + ' .ab-bot-flat{animation:' + run(name + '-flat', lead, false) + '}'];
 }
 
 /** A track's value at every point it needs to be keyed at to be drawn straight between keys: its keys, and every 60 ms through an eased stretch. */

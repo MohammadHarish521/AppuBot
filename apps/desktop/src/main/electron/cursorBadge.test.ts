@@ -14,7 +14,8 @@ describe("the agent cursor's avatar", () => {
   it('wraps each eye in its own gaze, and draws a photo with no face', () => {
     const look = cursorLook({ figure: 'drop', color: '#FF7A1F', seed: 0.3 });
     expect(look.html).toContain('class="ab-bot-stage"');
-    expect(look.html.match(/class="cb-gaze"/g)).toHaveLength(2);
+    // the 3D face's eyes and the flat face's
+    expect(look.html.match(/class="cb-gaze"/g)).toHaveLength(4);
     expect(look.vars['--ab-tempo']).toBeGreaterThan(0);
     const photo = cursorLook({ figure: 'circle', color: '#FF7A1F', seed: 0.3, photo: 'data:image/jpeg;base64,AAAA' });
     expect(photo.html).toContain('<img src="data:image/jpeg;base64,AAAA"');

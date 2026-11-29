@@ -15,10 +15,15 @@
  * the near side bigger, and a piece facing away is hidden. It is cut to the turned outline, so nothing pokes past the
  * body's edge.
  *
+ * At rest it faces you and holds still, so it is drawn flat instead (.ab-bot-flat: the visor and eyes where the 3D face
+ * projects them, botAvatar.css swaps them): a resting avatar then has no 3D layers at all, which a compositor would
+ * otherwise redraw on every frame anything else on the screen moves.
+ *
  * Layers (each its own element, so the motion can move each with transforms alone, which the compositor runs off the
  * main thread): .ab-bot-fill › joy › body › tilt › morph › turn › .ab-bot-shape › (.ab-bot-hull › i: the outline) and
  * (.ab-bot-cut › .ab-bot-uncut › .ab-bot-lens › .ab-bot-solid › .ab-bot-ball › planes: the face), each eye's plane ›
- * .ab-bot-look › .ab-bot-gaze (blinks) › .ab-bot-eye (its shape) › the eye's drawing; then the plain dot and the three
+ * .ab-bot-look › .ab-bot-gaze (blinks) › .ab-bot-eye (its shape) › the eye's drawing; beside the cut, .ab-bot-flat with
+ * the same eyes (.ab-bot-fe › .ab-bot-look › .ab-bot-gaze › .ab-bot-eye); then the plain dot and the three
  * dots it collapses into while thinking. A picture (a photo character) is drawn as a round photo instead, with no face.
  */
 import { BOT_DOTS, type BotAvatarLook, type BotFigure, type RoundRect } from '@appubot/chat-core';
@@ -106,23 +111,36 @@ export function botSolidHtml(o: { look: BotAvatarLook; figure: BotFigure; middle
       return '<span class="ab-bot-plane" style="left:' + n(cx - w / 2) + 'px;top:' + n(middle - v.h / 2) + 'px;width:' + n(w) + 'px;height:' + n(v.h) + 'px;transform:' + on((from + step / 2) / curve.r, curve.r) + '">'
         + '<span class="ab-bot-visor" style="left:' + n(-(from + v.w / 2) + 0.6) + 'px;width:' + n(v.w) + 'px;height:' + n(v.h) + 'px;border-radius:' + n(v.r) + 'px;background:' + attr(look.glass[0]) + '"></span></span>';
     }).join('');
+    const { dw, r } = VOLUMES[vol];
+    const k0 = (LENS - (curve.z + curve.r)) / LENS;
+    // how big a point on the face's curve a radians round (rr from its centre) shows facing you: 1 in the middle
+    const seen = (a: number, rr: number) => (LENS / (LENS - curve.z - rr * Math.cos(a))) * k0;
+    const flatEyes: string[] = [];
     const eyes = look.eyes.map((e, i) => {
       const ecx = e.x + e.w / 2;
       const ecy = e.y + e.h / 2;
       const box = n(ecx - EYE_BOX / 2) + ' ' + n(ecy - EYE_BOX / 2) + ' ' + EYE_BOX + ' ' + EYE_BOX;
       const pill = '<rect class="ab-bot-pill" x="' + n(e.x) + '" y="' + n(e.y) + '" width="' + n(e.w) + '" height="' + n(e.h) + '" rx="' + n(e.r) + '" fill="' + attr(look.eye) + '" style="--ab-rx:' + n(e.r) + ';--ab-ry:' + n(e.h / 2) + '"/>';
       const drawn = o.happy ? smile(e, look.eye, 'ab-bot-smile') : pill + smile(e, look.eye, 'ab-bot-arc');
-      return '<span class="ab-bot-plane" style="left:' + n(cx - EYE_BOX / 2) + 'px;top:' + n(middle - EYE_BOX / 2) + 'px;width:' + EYE_BOX + 'px;height:' + EYE_BOX + 'px;transform:' + on((ecx - cx) / curve.r, curve.r + 0.4) + '">'
-        + '<span class="ab-bot-look"><span class="ab-bot-gaze"><span class="ab-bot-eye ab-bot-eye' + (i ? 'R' : 'L') + '">'
-        + '<svg viewBox="' + box + '" width="' + EYE_BOX + '" height="' + EYE_BOX + '" overflow="visible" aria-hidden="true">' + drawn + '</svg></span></span></span></span>';
+      const svg = (w: number, h: number) => '<svg viewBox="' + box + '" width="' + n(w) + '" height="' + n(h) + '" preserveAspectRatio="none" overflow="visible" aria-hidden="true">' + drawn + '</svg>';
+      const inner = (w: number, h: number) => '<span class="ab-bot-look"><span class="ab-bot-gaze"><span class="ab-bot-eye ab-bot-eye' + (i ? 'R' : 'L') + '">' + svg(w, h) + '</span></span></span>';
+      const a = (ecx - cx) / curve.r;
+      const k = seen(a, curve.r + 0.4);
+      const fw = EYE_BOX * k * Math.cos(a);
+      const fx = cx + (curve.r + 0.4) * Math.sin(a) * k;
+      const fy = middle + faceDy * k;
+      flatEyes.push('<span class="ab-bot-fe" style="left:' + n(fx - fw / 2) + 'px;top:' + n(fy - (EYE_BOX * k) / 2) + 'px;width:' + n(fw) + 'px;height:' + n(EYE_BOX * k) + 'px">' + inner(fw, EYE_BOX * k) + '</span>');
+      return '<span class="ab-bot-plane" style="left:' + n(cx - EYE_BOX / 2) + 'px;top:' + n(middle - EYE_BOX / 2) + 'px;width:' + EYE_BOX + 'px;height:' + EYE_BOX + 'px;transform:' + on(a, curve.r + 0.4) + '">' + inner(EYE_BOX, EYE_BOX) + '</span>';
     }).join('');
-    const { dw, r } = VOLUMES[vol];
-    const k0 = (LENS - (curve.z + curve.r)) / LENS;
+    // the visor facing you: as wide as its ends project, its middle as tall as drawn
+    const half = v.w / 2 / curve.r;
+    const vw = 2 * curve.r * Math.sin(half) * seen(half, curve.r);
+    const flat = '<span class="ab-bot-flat" style="--ab-fr:' + n(curve.z + curve.r) + ';transform-origin:' + n(cx) + 'px ' + n(v.y + v.h / 2) + 'px"><span class="ab-bot-visor" style="left:' + n(cx - vw / 2) + 'px;top:' + n(v.y) + 'px;width:' + n(vw) + 'px;height:' + n(v.h) + 'px;border-radius:' + n(v.r) + 'px;background:' + attr(look.glass[0]) + '"></span>' + flatEyes.join('') + '</span>';
     const vars = "--ab-path:path('" + look.body + "');--ab-fill:" + attr(fill) + ';--ab-dw:' + dw + ';--ab-r:' + r + ';--ab-mx:' + n(cx) + 'px;--ab-my:' + n(middle) + 'px;--ab-k0:' + n(k0);
     shape = '<span class="ab-bot-shape" data-vol="' + vol + '" style="' + vars + '">'
       + '<span class="ab-bot-hull' + (look.outline ? ' ab-bot-light' : '') + '"><i></i></span>'
       + '<span class="ab-bot-cut"><span class="ab-bot-uncut"><span class="ab-bot-lens"><span class="ab-bot-solid" style="perspective:' + LENS + 'px;perspective-origin:' + n(cx) + 'px ' + n(middle) + 'px">'
-      + '<span class="ab-bot-ball" style="transform-origin:' + n(cx) + 'px ' + n(middle) + 'px">' + strips + eyes + '</span></span></span></span></span></span>';
+      + '<span class="ab-bot-ball" style="transform-origin:' + n(cx) + 'px ' + n(middle) + 'px">' + strips + eyes + '</span></span></span></span></span>' + flat + '</span>';
   }
   const dots = [-1, 0, 1].map((k) => {
     const x = 50 + k * BOT_DOTS.gap;

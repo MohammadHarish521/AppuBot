@@ -48,6 +48,21 @@ describe('bot avatar motion CSS', () => {
     for (const side of ['l', 'r']) expect(rule(`.ab-bot[data-mood='rest'][data-moment='glance-${side}'] .ab-bot-ball`)).toBe(`animation:ab-bot-k-glance-${side}-face ${BOT_GLANCE[0]!.ms}ms linear both`);
     // glancing right turns the face the other way round from glancing left
     expect(keyframes('ab-bot-k-glance-r-face')).not.toBe(keyframes('ab-bot-k-glance-l-face').replace('glance-l', 'glance-r'));
+    // at rest the face is flat, so the glance slides and narrows it round the body in 2D, right one way, left the other
+    for (const side of ['l', 'r']) expect(rule(`.ab-bot[data-mood='rest'][data-moment='glance-${side}'] .ab-bot-flat`)).toBe(`animation:ab-bot-k-glance-${side}-flat ${BOT_GLANCE[0]!.ms}ms linear both`);
+    const r = keyframes('ab-bot-k-glance-r-flat');
+    expect(r).toMatch(/^@keyframes ab-bot-k-glance-r-flat\{0%\{translate:calc\(var\(--ab-fr\) \* 0px\) calc\(var\(--ab-fr\) \* 0px\);scale:1 1\}/);
+    const peak = (k: string) => Math.max(...[...k.matchAll(/translate:calc\(var\(--ab-fr\) \* (-?[\d.]+)px\)/g)].map((m) => Math.abs(Number(m[1]))));
+    expect(peak(r)).toBeCloseTo(Math.sin((16 * Math.PI) / 180) * Math.cos((5 * Math.PI) / 180), 2);
+    expect(keyframes('ab-bot-k-glance-l-flat')).toMatch(/translate:calc\(var\(--ab-fr\) \* -0\.\d+px\)/);
+  });
+
+  it('swaps in the flat face when the head faces you and holds still, after it has eased back', () => {
+    const resting = ".ab-bot:is([data-mood='rest'], [data-still]:is([data-mood='listening'], [data-mood='tool'], [data-mood='needs-you'])):not([data-look])";
+    expect(avatarCss).toContain('.ab-bot-flat { position: absolute; inset: 0; width: 100px; height: 100px; display: block; visibility: hidden; }');
+    expect(avatarCss).toContain(`${resting} .ab-bot-flat { visibility: visible; transition: visibility 0s 520ms; }`);
+    expect(avatarCss).toContain(`${resting} .ab-bot-cut { display: none; transition: display 0s 520ms allow-discrete; }`);
+    expect(520).toBeGreaterThan(4 * BOT_MOTION.settle);
   });
 
   it('blinks on its own only while listening, typing or needing you, each bot at its own point in the loop', () => {
@@ -58,7 +73,7 @@ describe('bot avatar motion CSS', () => {
 
   it('runs every loop on transforms alone, so the compositor plays it off the main thread', () => {
     for (const block of BOT_MOTION_CSS.match(/@keyframes [^{]+\{(?:[^{}]*\{[^}]*\})*\}/g)!) {
-      expect(block, block.slice(0, 60)).not.toMatch(/--ab-|clip-path|width|height|left|top/);
+      expect(block, block.slice(0, 60)).not.toMatch(/[{;]--ab-|clip-path|width|height|left|top/);
     }
     expect(keyframes('ab-bot-k-tool-turn-face')).toMatch(/rotate:0 1 0 0deg/);
   });

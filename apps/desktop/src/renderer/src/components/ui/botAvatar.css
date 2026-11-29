@@ -73,6 +73,15 @@
 .ab-bot-visor { position: absolute; top: 0; display: block; }
 .ab-bot-plane :is(.ab-bot-look, .ab-bot-gaze, .ab-bot-eye) { display: block; width: 100%; height: 100%; }
 .ab-bot-eye > svg { display: block; }
+/* Facing you and holding still (at rest, or a still avatar in a pose that faces you), the flat face (botSolid.ts) stands
+   in for the 3D one, so the avatar has no 3D layers for the compositor to redraw whenever anything else moves. It takes
+   over once the head has eased back to face you (the turn's 500 ms), and gives way at once when the head turns again.
+   A resting glance moves the flat face (botAvatarMotion.ts flatGlance). */
+.ab-bot-flat { position: absolute; inset: 0; width: 100px; height: 100px; display: block; visibility: hidden; }
+.ab-bot-fe { position: absolute; display: block; }
+.ab-bot-fe :is(.ab-bot-look, .ab-bot-gaze, .ab-bot-eye) { display: block; width: 100%; height: 100%; }
+.ab-bot:is([data-mood='rest'], [data-still]:is([data-mood='listening'], [data-mood='tool'], [data-mood='needs-you'])):not([data-look]) .ab-bot-flat { visibility: visible; transition: visibility 0s 520ms; }
+.ab-bot:is([data-mood='rest'], [data-still]:is([data-mood='listening'], [data-mood='tool'], [data-mood='needs-you'])):not([data-look]) .ab-bot-cut { display: none; transition: display 0s 520ms allow-discrete; }
 .ab-bot-stage :is(.ab-bot-core, .ab-bot-side, .ab-bot-mid, .ab-bot-dot) { position: absolute; display: block; border-radius: 50%; }
 /* a picture: round, filling the round bot's place */
 .ab-bot-photo img { position: absolute; left: 6px; top: 6px; width: 88px; height: 88px; border-radius: 50%; object-fit: cover; display: block; }

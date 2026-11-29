@@ -787,12 +787,12 @@ export const BOT_GLANCE: readonly BotTrack[] = [
 /** One blink: the eyes close (to a tenth of their height) and open in 180 ms. */
 export const BOT_BLINK_ONCE: BotTrack = { layer: 'gaze', prop: 'scale', ms: 180, ease: 'inOut', keys: [[0, ONE], [90, [1, 0.1]], [180, ONE]] };
 /**
- * How the app spaces resting moments: every `tick` ms each resting avatar on screen starts one with chance `chance`
- * (so one alone has a moment about every tick / chance ms, 12 s), one at a time across the window with at least `gap`
- * ms between them, so a screen full of bots costs no more than one; a moment is a blink `blink` of the time, else a
- * glance.
+ * How the app spaces resting moments, for the whole window at once: every `tick` ms, with chance `chance`, one resting
+ * avatar on screen (picked at random) has one, at least `gap` ms after the last one ended. So there is a moment about
+ * every gap + tick / chance ms (8.5 s) however many bots are showing, and a screen full of them costs no more than one;
+ * a moment is a blink `blink` of the time, else a glance.
  */
-export const BOT_MOMENTS = { tick: 1000, chance: 0.08, gap: 1200, blink: 0.8 } as const;
+export const BOT_MOMENTS = { tick: 1000, chance: 0.2, gap: 3500, blink: 0.8 } as const;
 
 /* working: BLINK ms round, a blink near its end (two in a row every other time) */
 const BLINK = 4400;

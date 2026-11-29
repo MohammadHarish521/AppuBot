@@ -31,9 +31,17 @@ describe('the solid', () => {
     for (const shape of ['circle', 'drop', 'hex', 'triangle'] as const) {
       const look = botAvatarLook(shape, '#FF7A1F');
       const html = botSolidHtml({ look, figure: shape, middle: 50 });
-      expect(html.match(/class="ab-bot-visor"/g), shape).toHaveLength(14);
-      expect(html.match(/ab-bot-eye ab-bot-eye[LR]/g), shape).toHaveLength(2);
+      const solid = html.slice(0, html.indexOf('class="ab-bot-flat"'));
+      expect(solid.match(/class="ab-bot-visor"/g), shape).toHaveLength(14);
+      expect(solid.match(/ab-bot-eye ab-bot-eye[LR]/g), shape).toHaveLength(2);
       expect(html).toContain(`data-vol="${botVolume(shape)}"`);
+      // and flat, facing you: the visor once, the same two eyes, where the 3D face projects them
+      const flat = html.slice(html.indexOf('class="ab-bot-flat"'));
+      expect(flat.match(/class="ab-bot-visor"/g), shape).toHaveLength(1);
+      expect(flat.match(/class="ab-bot-fe"/g), shape).toHaveLength(2);
+      const vw = Number(/class="ab-bot-visor" style="left:[\d.]+px;top:[\d.]+px;width:([\d.]+)px/.exec(flat)![1]);
+      expect(vw).toBeLessThanOrEqual(look.visor.w);
+      expect(vw).toBeGreaterThan(look.visor.w * 0.85);
       expect(html).not.toContain('<img');
       // the visor and eyes keep the face's proportions, scaled to the figure's spot
       const k = look.visor.w / BOT_FACE.visor.w;
@@ -45,7 +53,8 @@ describe('the solid', () => {
   it('closes the eyes in a smile for AppuBot itself', () => {
     const look = botAvatarLook('circle', '#FF7A1F');
     const html = botSolidHtml({ look, figure: 'circle', middle: 50, happy: true });
-    expect(html.match(/class="ab-bot-smile"/g)).toHaveLength(2);
+    // on the 3D face and the flat one
+    expect(html.match(/class="ab-bot-smile"/g)).toHaveLength(4);
     expect(html).not.toContain('ab-bot-pill');
   });
 
