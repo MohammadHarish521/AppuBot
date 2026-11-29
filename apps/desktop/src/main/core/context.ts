@@ -267,6 +267,11 @@ export interface CoreDeps {
    * watch, so nothing runs until a device watches; null where the screen can't be read.
    */
   liveScreen?: () => ScreenSource | null;
+  /**
+   * Live view's pictures of a bot's own screen (`botScreens`: the host's display for that bot, read through its VNC),
+   * asked for once the screen is up; null where it can't be read. Absent: devices watch the computer's own screen only.
+   */
+  botLiveScreen?: (botId: string) => ScreenSource | null;
   /** override the native helper transport factory (tests) */
   helperTransport?: () => HelperTransport | null;
   /** override tailscale CLI lookup (tests) */

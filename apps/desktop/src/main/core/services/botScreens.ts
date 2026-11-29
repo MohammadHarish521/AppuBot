@@ -15,12 +15,17 @@
  *   starts it again.
  * - A deleted bot's screen goes for good, its own files with it.
  *
+ * - A device's live view may watch a bot's own screen (`computer.watch {screen}`, where the host can read the screen:
+ *   `CoreDeps.botLiveScreen`): a live view of that screen alone, its input and Take control that screen's. Watching
+ *   starts a sleeping screen, and a watched screen doesn't sleep.
+ *
  * Without a host (a Mac, a PC) every bot uses `s.computer`, as before.
  */
 import type { BotScreen } from '@appubot/protocol';
 import type { CoreCtx, CoreDeps } from '../context';
-import { errMsg } from '../util';
+import { RpcError, errMsg } from '../util';
 import { ComputerService } from './computer';
+import { LiveViewService, controlKey, type Watcher } from './liveView';
 
 export interface BotScreenHost {
   /** starts the bot's display (again) and says how its computer use loads Cua there */
@@ -51,12 +56,67 @@ export class BotScreens {
   private offs: (() => void)[] = [];
   /** overrides SCREEN_SLEEP_MS (tests) */
   sleepMs: number | null = null;
+  /** live views of bots' own screens, by bot */
+  private views = new Map<string, LiveViewService>();
+  /** which bot's screen each watching device (its connection's id) watches */
+  private watching = new Map<number, string>();
 
   constructor(private ctx: CoreCtx) {}
 
   private get host(): BotScreenHost | undefined { return this.ctx.deps.botScreens; }
   /** bots have screens of their own here */
   get enabled(): boolean { return !!this.host; }
+
+  /** a device's live view can watch a bot's own screen here */
+  get watchable(): boolean { return !!this.host && !!this.ctx.deps.botLiveScreen; }
+
+  /**
+   * A device watches a bot's own screen: started when it sleeps, refused (`unavailable`, its words for the device)
+   * when it can't be had. It stops watching any other bot's screen first. The answer names the bot (`screenBot`), so
+   * the device knows it got that screen and not the computer's own.
+   */
+  async watch(w: Watcher, botId: string): Promise<{ ok: true; live: boolean; screen?: { width: number; height: number }; screenBot: string }> {
+    this.dropWatcher(w.id);
+    const source = this.ctx.deps.botLiveScreen;
+    if (!this.host || !source) throw new RpcError('unavailable', 'Bots don’t have screens of their own on this computer');
+    if (!this.ctx.s.bots.get(botId)) throw new RpcError('not_found', 'That bot isn’t on this computer');
+    const own = await this.open(botId);
+    if (!own) throw new RpcError('unavailable', 'This bot’s screen couldn’t start. Try again in a moment.');
+    let view = this.views.get(botId);
+    if (!view) {
+      view = new LiveViewService(this.ctx, { source: () => source(botId), computer: () => this.get(botId) ?? own });
+      this.views.set(botId, view);
+    }
+    this.watching.set(w.id, botId);
+    const r = await view.watch(w, true);
+    return { ...r, screenBot: botId };
+  }
+
+  /** The bot's screen a device watches, its live view and its computer (undefined: it watches the computer's own). */
+  watchedBy(watcherId: number): { botId: string; view: LiveViewService; computer: ComputerService | undefined } | undefined {
+    const botId = this.watching.get(watcherId);
+    const view = botId ? this.views.get(botId) : undefined;
+    return botId && view ? { botId, view, computer: this.get(botId) } : undefined;
+  }
+
+  /** A device stops watching a bot's screen (it left live view, or its connection closed): control goes back too. */
+  dropWatcher(watcherId: number): void {
+    const botId = this.watching.get(watcherId);
+    if (!botId) return;
+    this.watching.delete(watcherId);
+    this.views.get(botId)?.drop(watcherId);
+    this.get(botId)?.releaseControl(controlKey(watcherId));
+  }
+
+  /** devices watching bots' own screens (the cloud computer stays awake for them) */
+  watcherCount(): number { return this.watching.size; }
+
+  /** a screen's live view and its watchers go (it sleeps or its bot is gone) */
+  private endView(botId: string): void {
+    this.views.get(botId)?.shutdown();
+    this.views.delete(botId);
+    for (const [id, b] of [...this.watching]) if (b === botId) this.watching.delete(id);
+  }
 
   start(): void {
     if (!this.host || this.timer) return;
@@ -147,7 +207,7 @@ export class BotScreens {
   private idle(e: Entry): boolean {
     if (e.state !== 'on' || e.opening || !e.computer) return false;
     const st = e.computer.status();
-    return !st.busy && !st.activeThreadId && !st.control && !st.waits?.length && !this.host?.watched?.(e.botId);
+    return !st.busy && !st.activeThreadId && !st.control && !st.waits?.length && !this.host?.watched?.(e.botId) && !this.views.get(e.botId)?.watcherCount();
   }
 
   /** A bot's screen stops (its display and the apps on it); its next use starts it again. */
@@ -156,6 +216,7 @@ export class BotScreens {
     if (!e || e.state === 'asleep') return;
     e.state = 'asleep';
     this.ctx.log.info(`bot screens: ${botId}'s screen sleeps (${why})`);
+    this.endView(botId);
     await e.computer?.sleep().catch(() => undefined);
     await this.host?.close(botId, { forget: false }).catch((err) => this.ctx.log.warn('bot screens: stopping a screen failed', errMsg(err)));
     this.changed();
@@ -166,6 +227,7 @@ export class BotScreens {
     const e = this.screens.get(botId);
     await e?.opening?.catch(() => null);
     this.screens.delete(botId);
+    this.endView(botId);
     await e?.computer?.shutdown().catch(() => undefined);
     if (this.host) await this.host.close(botId, { forget: true }).catch((err) => this.ctx.log.warn('bot screens: removing a screen failed', errMsg(err)));
     if (e) this.changed();
@@ -187,6 +249,7 @@ export class BotScreens {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     for (const off of this.offs.splice(0)) off();
+    for (const botId of [...this.views.keys()]) this.endView(botId);
     for (const e of [...this.screens.values()]) {
       await e.opening?.catch(() => null);
       await e.computer?.shutdown().catch(() => undefined);
