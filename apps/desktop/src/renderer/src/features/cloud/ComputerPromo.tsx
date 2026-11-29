@@ -2,13 +2,13 @@
  * The side panel's Computer tab on This Mac (2026-11-18, the owner's "show the Computer tab in normal too, and in it the
  * cloud's promo"): there is no remote screen to watch here, so the tab says what a cloud computer gives. For someone
  * without one, the sidebar card's picture (the person's own bots riding a cloud at night, `Scene`), the three things it
- * gives (chat-core `CLOUD_ONBOARDING.points`, as setup's card has them) and one button to the plan cards ("Try free for
- * 3 days" while a first plan starts with the free trial), the price under it. For someone who has one (theirs, or a
+ * gives (chat-core `CLOUD_ONBOARDING.points`, as setup's card has them) and one button to the plan cards ("Try 3 days for
+ * $1" while a first plan starts with the trial, "Try free for 3 days" where it is free), the price under it. For someone who has one (theirs, or a
  * team's), a line and Open it, which puts that computer on screen. Nothing is snoozed here: the tab is only opened on
  * purpose.
  */
 import { useState } from 'react';
-import { CLOUD_ONBOARDING, CLOUD_PROMO, cloudPromoCta, setupFrom, trialDaysOf, withMachine } from '@appubot/chat-core';
+import { CLOUD_ONBOARDING, CLOUD_PROMO, cloudPromoCta, setupFrom, trialDaysOf, trialPriceOf, withMachine } from '@appubot/chat-core';
 import { ArrowRight, Clock, Cloud, Monitor, type IconComponent } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
@@ -71,7 +71,7 @@ export function ComputerPromo() {
             })}
           </ul>
           <Button variant="primary" size="lg" className="mt-5 w-full justify-center" iconRight={ArrowRight} onClick={() => ui.openSettings('billing')}>
-            {cloudPromoCta(trialDays)}
+            {cloudPromoCta(trialDays, trialPriceOf(view?.catalog))}
           </Button>
           {cheapest ? <p className="mt-2 text-center text-note text-muted">{setupFrom(trialDays, cheapest)}</p> : null}
         </div>

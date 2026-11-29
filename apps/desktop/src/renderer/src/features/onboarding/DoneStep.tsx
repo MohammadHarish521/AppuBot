@@ -22,12 +22,14 @@ const TRY: { icon: IconComponent; title: string; prompt: string }[] = [
  * Start chatting, which finishes setup so the bot says hello by itself (the computer greets on `onboarded`). For
  * someone with no cloud computer, one quiet line under the three offers it once more (`onCloud`: on to the plans).
  */
-export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }: {
+export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0, trialPrice }: {
   onBack: () => void;
   onFinish: () => Promise<boolean>;
   finishing: boolean;
   onCloud?: () => void;
   trialDays?: number;
+  /** what the trial's days cost ("$1"), absent while they are free */
+  trialPrice?: string | undefined;
 }) {
   const bot = useStore((s) => s.bots[0]);
   const [sending, setSending] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0 }
         >
           <Icon icon={Cloud} size={16} className="shrink-0 text-accent" />
           <span className="min-w-0">{withMachine(SETUP_LATER.line, MACHINE)}</span>
-          <span className="shrink-0 font-medium text-accent">{cloudPromoCta(trialDays)}</span>
+          <span className="shrink-0 font-medium text-accent">{cloudPromoCta(trialDays, trialPrice)}</span>
           <Icon icon={ArrowRight} size={14} className="shrink-0 text-accent transition-[translate] duration-150 group-hover:translate-x-0.5" />
         </motion.button>
       ) : null}

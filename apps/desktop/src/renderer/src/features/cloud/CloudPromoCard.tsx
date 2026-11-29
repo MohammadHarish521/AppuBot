@@ -5,8 +5,8 @@
  * river in purples and pinks, had nothing of the app in it): the person's own bots, as the roster draws them, riding a
  * cloud at night (`Scene`: ink tints over the sidebar's tone, the bots the only colour, so it follows the colour scheme
  * and the chosen background; they bob, the stars twinkle, and the bots cheer when the pointer comes onto the card). Under
- * it the roster's type and the offer as a small filled pill. It opens Settings › Billing's plan cards ("Try free for 3
- * days" while a first plan starts with the free trial). It comes back for them (the owner's calls, 2026-11-17): its ✕
+ * it the roster's type and the offer as a small filled pill. It opens Settings › Billing's plan cards ("Try 3 days for
+ * $1" while a first plan starts with the trial, "Try free for 3 days" where it is free). It comes back for them (the owner's calls, 2026-11-17): its ✕
  * (under the pointer) puts it away for a day, `CLOUD_PROMO_SNOOZE_MS` (localStorage `appubot.cloudPromoSnoozedUntil`),
  * and a dismissal for good saved by an older version (`appubot.cloudPromoDismissed`) is ignored. Mock:
  * `?cloud=signed-out` (or any state without a plan of one's own).
@@ -14,7 +14,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Bot } from '@appubot/protocol';
-import { CLOUD_PROMO, CLOUD_PROMO_SNOOZE_MS, cloudPromoCta, cloudPromoFrom, cloudPromoShows, trialDaysOf } from '@appubot/chat-core';
+import { CLOUD_PROMO, CLOUD_PROMO_SNOOZE_MS, cloudPromoCta, cloudPromoFrom, cloudPromoShows, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
 import { ArrowRight, X } from '../../components/ui/icons';
 import { BotAvatar, Icon } from '../../components/ui';
 import { ui, useStore } from '../../lib/store';
@@ -82,9 +82,10 @@ export function CloudPromoCard() {
     .map((p) => p.monthly)
     .filter((p): p is NonNullable<typeof p> => !!p)
     .sort((a, b) => a.amount - b.amount)[0]?.display);
-  // a first plan starts with the free trial: the link says so
+  // a first plan starts with the trial: the link says so, and what its days cost
   const trialDays = useCloud((s) => trialDaysOf(s.view?.catalog, s.view?.signedIn ? (s.view.account ?? {}) : null));
-  const cta = cloudPromoCta(trialDays);
+  const trialPrice = useCloud((s) => trialPriceOf(s.view?.catalog));
+  const cta = cloudPromoCta(trialDays, trialPrice);
   const [snoozedUntil, setSnoozedUntil] = useState(snoozedUntilSaved);
   const [now, setNow] = useState(() => Date.now());
   // put away for a day: back by itself when the day is over, the app left open or not

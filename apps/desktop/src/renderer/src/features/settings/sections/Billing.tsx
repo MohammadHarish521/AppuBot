@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { CloudAccountView, CloudInterval, CloudPlanChangePreview, CloudTeamView } from '@appubot/protocol';
-import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName } from '@appubot/chat-core';
+import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName, trialPriceOf } from '@appubot/chat-core';
 import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
@@ -62,7 +62,7 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 }
 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
-function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean }, now: number) {
+function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its trial until then */ trialEndsAt?: number; /** what the trial's days cost ("$1"), absent while they are free */ trialPrice?: string; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean }, now: number) {
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
   const whose = opts.team ? 'the team’s computer' : 'your computer';
   let band: ReactNode = null;
@@ -87,8 +87,8 @@ function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number;
       if (opts.scheduled?.length) {
         band = <Band tone="neutral" action={opts.onKeep ? <Button size="xs" variant="outline" loading={opts.keepLoading} onClick={opts.onKeep}>Keep {opts.plan}</Button> : undefined}>{opts.scheduled.join('. ')}.</Band>;
       }
-      // on its free trial: nothing charged yet, the first charge the day it ends
-      fact = opts.trialEndsAt ? { label: 'First charge', value: shortDate(opts.trialEndsAt, now), sub: 'Free until then. Cancel before and you pay nothing' }
+      // on its trial: the plan's first charge the day it ends (a priced trial's days are paid already)
+      fact = opts.trialEndsAt ? { label: 'First charge', value: shortDate(opts.trialEndsAt, now), sub: opts.trialPrice ? 'Your plan starts then. Cancel before and nothing more is charged' : 'Free until then. Cancel before and you pay nothing' }
         : opts.periodEnd ? { label: 'Next charge', value: shortDate(opts.periodEnd, now), sub: 'Renews by itself' } : null;
   }
   return { band, fact };
@@ -104,10 +104,11 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   const ended = phase === 'export-only' || phase === 'suspended';
   const price = view.computer?.plan?.price;
   const save = sub.interval === 'monthly' && phase !== 'ending' && !card.attention ? yearlySaving(view, sub.plan) : '';
-  const status = planStatus(phase, !!sub.trialEndsAt);
+  const trialPrice = trialPriceOf(view.catalog);
+  const status = planStatus(phase, !!sub.trialEndsAt, trialPrice);
   const credit = view.computer?.credit;
   const { band, fact } = phaseParts(phase, {
-    plan: name, periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
+    plan: name, periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(trialPrice ? { trialPrice } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
     scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal,
   }, now);
   const facts: Fact[] = ended ? [] : [
@@ -173,12 +174,13 @@ function TeamPlanCard({ view, t, onChange, onSeats }: { view: CloudAccountView; 
   const tv = teamAsView(view, t);
   const phase = cloudPhase(tv);
   const sub = team.subscription;
-  const status = planStatus(phase, !!sub?.trialEndsAt);
+  const trialPrice = trialPriceOf(view.catalog);
+  const status = planStatus(phase, !!sub?.trialEndsAt, trialPrice);
   const free = seatsFree(team);
   const work = team.plan ? view.catalog?.work?.plans.find((p) => p.id === team.plan) : undefined;
   const credit = t.computer?.credit;
   const { band, fact } = phaseParts(phase, {
-    plan: plan || 'team', team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}),
+    plan: plan || 'team', team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(trialPrice ? { trialPrice } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}),
     scheduled: card.scheduled, onKeep: () => void cancelPlanChange(team.id), keepLoading: !!busy[busyKey('cancelPlanChange', team.id)], portalLoading: !!busy[busyKey('portal', team.id)],
   }, now);
   const price = card.price.replace(/ a (month|year)$/, ' / $1');

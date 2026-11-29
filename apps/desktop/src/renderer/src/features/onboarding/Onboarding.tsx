@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { cloudCacheKey, trialDaysOf } from '@appubot/chat-core';
+import { cloudCacheKey, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
 import { Logo, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { activeComputer, localGateway } from '../../lib/gateway';
@@ -115,8 +115,9 @@ export function Onboarding() {
     .map((p) => p.monthly)
     .filter((p): p is NonNullable<typeof p> => !!p)
     .sort((a, b) => a.amount - b.amount)[0]?.display, [view]);
-  // a first plan starts with the free trial: the buttons and the lines under them say so
+  // a first plan starts with the trial: the buttons and the lines under them say so, and what its days cost
   const trialDays = trialDaysOf(view?.catalog, view?.signedIn ? (view.account ?? {}) : null);
+  const trialPrice = trialPriceOf(view?.catalog);
   const onPath = pathOf(step) !== null;
 
   return (
@@ -137,7 +138,7 @@ export function Onboarding() {
           {step === 'welcome' ? <Welcome onNext={next} /> : null}
           {step === 'computer' ? (
             <ComputerStep
-              stage={stage} trialDays={trialDays} cheapest={cheapest}
+              stage={stage} trialDays={trialDays} trialPrice={trialPrice} cheapest={cheapest}
               onCloud={cloud} onOwn={own} onBack={back}
               onHave={stage.kind === 'sign-in' ? () => { void signInToCloud(); goTo('cloud'); } : undefined}
             />
@@ -145,7 +146,7 @@ export function Onboarding() {
           {step === 'plans' ? <PlansStep stage={stage} onPicked={(p) => { setPick(p); goTo('cloud'); }} onOwn={own} onBack={back} /> : null}
           {step === 'cloud' ? (
             <CloudSetupStep
-              stage={stage} pick={pick} trialDays={trialDays} opening={opening}
+              stage={stage} pick={pick} trialDays={trialDays} trialPrice={trialPrice} opening={opening}
               onOpen={(team) => void openCloud(team)} onPlans={() => goTo('plans')} onOwn={own}
               // back to the plans a plan was picked on; anything else was reached from the choice (a computer that is
               // there already, "I already have one")
@@ -161,7 +162,7 @@ export function Onboarding() {
               onBack={back} onFinish={finish} finishing={finishing}
               // the cloud computer once more, in a line, for someone who has none
               onCloud={offer && (stage.kind === 'sign-in' || stage.kind === 'plans' || stage.kind === 'loading') ? cloud : undefined}
-              trialDays={trialDays}
+              trialDays={trialDays} trialPrice={trialPrice}
             />
           ) : null}
         </motion.div>

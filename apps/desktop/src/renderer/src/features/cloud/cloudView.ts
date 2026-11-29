@@ -10,7 +10,7 @@ import {
   CLOUD_ENDED_KEEP_DAYS, keepDaysText, inviteStatusText, moneyText, planTitle, priceText, scheduledChangeText,
   scheduledSeatsText, seatsText, shapeText, shortDate, computerDisplayName, teamRoleText, workPrice,
   personalPaywall as cardsPersonal, workPaywall as cardsWork, paywallIntervals as intervalsOf,
-  type PaywallCard, type PaywallKind, TRIAL_BADGE,
+  type PaywallCard, type PaywallKind, trialBadge,
   cloudPhase, hasComputer, teamAsView, type CloudPhase,
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
@@ -275,7 +275,7 @@ export function targetName(v: CloudAccountView | null | undefined, team: string 
 // computer's plan is a card with its tile, a status badge, one action and a strip of facts with meters.
 
 /** The status badge on a plan card ("Active", "Payment failed", "Ending"…). */
-export function planStatus(p: CloudPhase, trial = false): { label: string; tone: BadgeTone } {
+export function planStatus(p: CloudPhase, trial = false, trialCost?: string): { label: string; tone: BadgeTone } {
   switch (p) {
     case 'past-due': return { label: 'Payment failed', tone: 'danger' };
     case 'on-hold': return { label: 'On hold', tone: 'danger' };
@@ -284,8 +284,8 @@ export function planStatus(p: CloudPhase, trial = false): { label: string; tone:
     case 'suspended': return { label: 'Suspended', tone: 'danger' };
     case 'provisioning': return { label: 'Setting up', tone: 'accent' };
     case 'failed': return { label: 'Setup failed', tone: 'danger' };
-    // on its free trial (`CloudSubscription.trialEndsAt`): nothing charged yet
-    default: return trial ? { label: TRIAL_BADGE, tone: 'accent' } : { label: 'Active', tone: 'success' };
+    // on its trial (`CloudSubscription.trialEndsAt`): "Trial" where its days cost `trialCost`, "Free trial" where they don't
+    default: return trial ? { label: trialBadge(trialCost), tone: 'accent' } : { label: 'Active', tone: 'success' };
   }
 }
 

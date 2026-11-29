@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_PROMO_SNOOZE_MS, cloudPromoShows } from './cloudPromo';
+import { CLOUD_PROMO_SNOOZE_MS, cloudOnboardingCta, cloudOnboardingNote, cloudPromoCta, cloudPromoShows, setupTrialTerms } from './cloudPromo';
 
 describe('the sidebar’s cloud card', () => {
   const on = { eligible: true, loaded: true };
@@ -18,5 +18,27 @@ describe('the sidebar’s cloud card', () => {
     expect(cloudPromoShows({ ...on, snoozedUntil, now: snoozedUntil - 1 })).toBe(false);
     expect(cloudPromoShows({ ...on, snoozedUntil, now: snoozedUntil })).toBe(true);
     expect(cloudPromoShows({ ...on, snoozedUntil: 0, now })).toBe(true);
+  });
+});
+
+describe('the trial’s wording', () => {
+  it('says what a priced trial costs and never calls it free', () => {
+    const priced = [cloudPromoCta(3, '$1'), cloudOnboardingCta(3, '$1'), cloudOnboardingNote(3, '$19', '$1'), setupTrialTerms(3, '$1')];
+    expect(priced).toEqual([
+      'Try 3 days for $1',
+      'Start your 3-day trial for $1',
+      '3 days for $1, then plans from $19/mo. Cancel anytime.',
+      '$1 today; your plan starts after 3 days. Cancel anytime.',
+    ]);
+    for (const s of priced) expect(s.toLowerCase()).not.toContain('free');
+    expect(setupTrialTerms(1, '$1')).toBe('$1 today; your plan starts after 1 day. Cancel anytime.');
+  });
+  it('keeps the free wording for a catalog with no price, and none without a trial', () => {
+    expect(cloudPromoCta(3)).toBe('Try free for 3 days');
+    expect(cloudOnboardingCta(3)).toBe('Start your 3-day free trial');
+    expect(cloudOnboardingNote(3, '$19')).toBe('3 days free, then plans from $19/mo. Cancel anytime.');
+    expect(setupTrialTerms(3)).toBe('Nothing is charged for 3 days. Cancel anytime.');
+    expect(setupTrialTerms(1)).toBe('Nothing is charged for 1 day. Cancel anytime.');
+    expect([cloudPromoCta(0, '$1'), cloudOnboardingCta(0, '$1'), cloudOnboardingNote(0, '$19', '$1'), setupTrialTerms(0, '$1')]).toEqual(['See plans', 'See plans', 'Plans from $19/mo', 'Cancel anytime.']);
   });
 });

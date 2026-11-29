@@ -61,7 +61,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   /** a checkout's discount code, kept by the caller and sent with the next pick */
   code?: { value: string; onChange: (code: string) => void };
 }) {
-  // a first plan starts with the trial: a signed-in person's own (none once they've had a plan), else the catalog's; its days cost what the catalog says ("$1"), free without
+  // a first plan starts with the trial: a signed-in person's own (none once they've had a plan), else the catalog's; its days cost what the catalog says ("$1")
   const trialDays = trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
   const trialPrice = trialPriceOf(view.catalog);
   const v = paywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays, ...(trialPrice ? { trialPrice } : {}) });
@@ -131,14 +131,14 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
         </div>
       </div>
 
-      {code && !soldOut ? <CodeField value={code.value} onChange={code.onChange} trial={v.trialDays ? (v.trialPrice ?? 'free') : undefined} /> : null}
+      {code && !soldOut ? <CodeField value={code.value} onChange={code.onChange} trial={v.trialDays ? (v.trialPrice ?? '') : undefined} /> : null}
       {v.free ? <FreeCard onPick={onFree} label={freeLabel} /> : null}
       {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{SOLD_OUT_TEXT}</p> : null}
     </div>
   );
 }
 
-/** "Have a code?", then one field: what's typed goes with the next pick. `trial`: the trial on offer ("$1", "free"), which a code replaces. */
+/** "Have a code?", then one field: what's typed goes with the next pick. `trial`: the trial on offer, by its price ("$1"; "" when free), which a code replaces. */
 function CodeField({ value, onChange, trial }: { value: string; onChange: (code: string) => void; trial?: string }) {
   const [open, setOpen] = useState(!!value);
   return (
@@ -154,7 +154,7 @@ function CodeField({ value, onChange, trial }: { value: string; onChange: (code:
           Have a code?
         </button>
       )}
-      {open && trial && value.trim() ? <p className="text-note text-muted">A code replaces the {trial} trial.</p> : null}
+      {open && trial !== undefined && value.trim() ? <p className="text-note text-muted">{trial ? `A code replaces the ${trial} trial.` : 'A code replaces the trial.'}</p> : null}
     </div>
   );
 }

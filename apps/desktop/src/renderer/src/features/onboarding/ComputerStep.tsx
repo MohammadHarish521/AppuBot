@@ -12,14 +12,14 @@ import { EASE_OUT } from '../../lib/motion';
 const GIVE_ICONS: Partial<Record<(typeof CLOUD_ONBOARDING.points)[number]['id'], IconComponent>> = { always: Clock, screen: Monitor };
 
 /** what the card's button does and says, from where the person stands with a cloud computer */
-function cardAction(stage: CloudStage, trialDays: number, cheapest?: string): { label: string; terms: string } {
+function cardAction(stage: CloudStage, trialDays: number, trialPrice?: string, cheapest?: string): { label: string; terms: string } {
   switch (stage.kind) {
     case 'ready': return { label: `Open ${stage.name}`, terms: 'It is ready, and your bots are there.' };
     case 'making': return { label: 'See how it is going', terms: 'Your cloud computer is being set up.' };
     case 'held': return { label: 'See what it needs', terms: stage.label };
     default: {
       const from = cheapest ? ` ${setupFrom(trialDays, cheapest)}.` : '';
-      return { label: trialDays > 0 ? trialCta(trialDays) : CLOUD_ONBOARDING.cta, terms: `${setupTrialTerms(trialDays)}${from}` };
+      return { label: trialDays > 0 ? trialCta(trialDays, trialPrice) : CLOUD_ONBOARDING.cta, terms: `${setupTrialTerms(trialDays, trialPrice)}${from}` };
     }
   }
 }
@@ -30,9 +30,11 @@ function cardAction(stage: CloudStage, trialDays: number, cheapest?: string): { 
  * a subscription app lays such a choice out, and how the phone app's Home does. Someone who has a cloud computer
  * already gets it as the card's button; signed out, "I already have a cloud computer" signs in.
  */
-export function ComputerStep({ stage, trialDays, cheapest, onCloud, onOwn, onHave, onBack }: {
+export function ComputerStep({ stage, trialDays, trialPrice, cheapest, onCloud, onOwn, onHave, onBack }: {
   stage: CloudStage;
   trialDays: number;
+  /** what the trial's days cost ("$1"), absent while they are free */
+  trialPrice?: string | undefined;
   /** the cheapest plan's monthly price, once the catalog has come */
   cheapest?: string;
   onCloud: () => void;
@@ -42,7 +44,7 @@ export function ComputerStep({ stage, trialDays, cheapest, onCloud, onOwn, onHav
   onBack: () => void;
 }) {
   const c = SETUP_COMPUTER;
-  const action = cardAction(stage, trialDays, cheapest);
+  const action = cardAction(stage, trialDays, trialPrice, cheapest);
   return (
     <StepShell title={c.title} body={c.body} width="md" onBack={onBack}>
       <div className="mx-auto flex w-full max-w-[660px] flex-col items-center">

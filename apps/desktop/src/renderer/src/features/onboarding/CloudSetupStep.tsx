@@ -35,11 +35,13 @@ interface Screen { mark: ReactNode; title: string; body: ReactNode; note?: strin
  * `cloudAccount.updated`, plus a read every few seconds while it waits), with the way to open the browser's page
  * again and, always, the way on with this computer instead.
  */
-export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlans, onOwn, onBack }: {
+export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, onOpen, onPlans, onOwn, onBack }: {
   stage: CloudStage;
   /** the plan picked on the screen before (none after a relaunch, or for someone who came to sign in) */
   pick: PlanPick | null;
   trialDays: number;
+  /** what the trial's days cost ("$1"), absent while they are free */
+  trialPrice?: string | undefined;
   opening: boolean;
   onOpen: (team?: string) => void;
   onPlans: () => void;
@@ -85,7 +87,7 @@ export function CloudSetupStep({ stage, pick, trialDays, opening, onOpen, onPlan
           title: 'Finish in your browser',
           body: 'The checkout is open in your browser. Once it is done, your cloud computer is set up and this screen carries on by itself.',
           // a code takes the trial's place: no trial terms to read
-          ...(pick.code ? {} : { note: setupTrialTerms(trialDays) }),
+          ...(pick.code ? {} : { note: setupTrialTerms(trialDays, trialPrice) }),
           primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members, pick.code)}>Open the checkout again</Button>,
           second: <Button size="lg" variant="ghost" onClick={onPlans}>Pick another plan</Button>,
           quiet: true,

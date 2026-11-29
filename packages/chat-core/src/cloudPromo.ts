@@ -15,10 +15,11 @@ export const CLOUD_PROMO = {
 } as const;
 
 /**
- * What the card's link says: "Try free for 3 days" while this person's first plan starts with a free trial
- * (`trialDaysOf`), else "See plans"; and the price beside it ("· then from $19/mo" / "· from $19/mo").
+ * What the card's link says: "Try 3 days for $1" while this person's first plan starts with a trial (`trialDaysOf`)
+ * that costs `cost` (`trialPriceOf`), "Try free for 3 days" where it is free, else "See plans"; and the price beside it
+ * ("· then from $19/mo" / "· from $19/mo").
  */
-export const cloudPromoCta = (trialDays: number): string => (trialDays > 0 ? trialTry(trialDays) : CLOUD_PROMO.cta);
+export const cloudPromoCta = (trialDays: number, cost?: string): string => (trialDays > 0 ? trialTry(trialDays, cost) : CLOUD_PROMO.cta);
 export const cloudPromoFrom = (trialDays: number, cheapest: string): string => `${trialDays > 0 ? 'then ' : ''}from ${cheapest}/mo`;
 
 /** how long the card's ✕ puts it away: a day */
@@ -47,10 +48,10 @@ export const CLOUD_ONBOARDING = {
   later: 'Maybe later',
 } as const;
 
-/** the step's button: "Start your 3-day free trial" while a trial is on offer, else "See plans" (either opens the plan cards) */
-export const cloudOnboardingCta = (trialDays: number): string => (trialDays > 0 ? trialCtaYour(trialDays) : CLOUD_ONBOARDING.cta);
-/** the line under the step: "3 days free, then plans from $19/mo. Cancel anytime." / "Plans from $19/mo" */
-export const cloudOnboardingNote = (trialDays: number, cheapest: string): string => (trialDays > 0 ? `${trialFree(trialDays)}, then plans from ${cheapest}/mo. Cancel anytime.` : `Plans from ${cheapest}/mo`);
+/** the step's button: "Start your 3-day trial for $1" (free: "Start your 3-day free trial") while a trial is on offer, else "See plans" (either opens the plan cards) */
+export const cloudOnboardingCta = (trialDays: number, cost?: string): string => (trialDays > 0 ? trialCtaYour(trialDays, cost) : CLOUD_ONBOARDING.cta);
+/** the line under the step: "3 days for $1, then plans from $19/mo. Cancel anytime." (free: "3 days free, …") / "Plans from $19/mo" */
+export const cloudOnboardingNote = (trialDays: number, cheapest: string, cost?: string): string => (trialDays > 0 ? `${trialFree(trialDays, cost)}, then plans from ${cheapest}/mo. Cancel anytime.` : `Plans from ${cheapest}/mo`);
 
 /** "{machine}" filled in */
 export const withMachine = (text: string, machine: string): string => text.replaceAll('{machine}', machine);
@@ -72,8 +73,15 @@ export const SETUP_COMPUTER = {
   have: 'I already have a cloud computer',
 } as const;
 
-/** under the card's button: "Nothing is charged for 3 days. Cancel anytime." / "Cancel anytime." */
-export const setupTrialTerms = (trialDays: number): string => (trialDays > 0 ? `Nothing is charged for ${trialDays} day${trialDays === 1 ? '' : 's'}. Cancel anytime.` : 'Cancel anytime.');
+/**
+ * under the card's button: "$1 today; your plan starts after 3 days. Cancel anytime." where the trial costs `cost`,
+ * "Nothing is charged for 3 days. Cancel anytime." where it is free, else "Cancel anytime."
+ */
+export const setupTrialTerms = (trialDays: number, cost?: string): string => {
+  if (trialDays <= 0) return 'Cancel anytime.';
+  const days = `${trialDays} day${trialDays === 1 ? '' : 's'}`;
+  return cost ? `${cost} today; your plan starts after ${days}. Cancel anytime.` : `Nothing is charged for ${days}. Cancel anytime.`;
+};
 /** beside it, the price: "Then plans from $19/mo" / "Plans from $19/mo" */
 export const setupFrom = (trialDays: number, cheapest: string): string => `${trialDays > 0 ? 'Then plans' : 'Plans'} from ${cheapest}/mo`;
 
