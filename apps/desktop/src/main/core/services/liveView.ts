@@ -29,6 +29,7 @@
 import type { ComputerAction, LiveFrame, LiveInput, LiveQuality, LiveVideo, NetRoute } from '@appubot/protocol';
 import type { CoreCtx, ScreenFrame, ScreenSource } from '../context';
 import type { HelperTransport } from './nativeHelper';
+import type { ComputerService } from './computer';
 import { RpcError, errMsg } from '../util';
 
 export interface LiveTier { maxDim: number; quality: number }
@@ -293,6 +294,15 @@ export function cursorOn(b: Bounds, p: { x: number; y: number } | undefined): { 
   return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 } : undefined;
 }
 
+/**
+ * A bot's own screen on your AppuBot computer (`botScreens.ts`): its pictures come from that screen's source, and a
+ * watcher's hand and Take control are that screen's `ComputerService`'s. Never the Mac's helper.
+ */
+export interface OwnScreen {
+  source: () => ScreenSource | null;
+  computer: () => ComputerService;
+}
+
 export class LiveViewService {
   private watchers = new Map<number, WatchState>();
   private running = false;
@@ -322,9 +332,14 @@ export class LiveViewService {
   /** something other than a watcher keeps the source up (teach mode, for its click pictures) */
   private holds = 0;
 
-  constructor(private ctx: CoreCtx) {}
+  /** `own`: this live view shows a bot's own screen; absent: the computer's own screen */
+  constructor(private ctx: CoreCtx, private own?: OwnScreen) {}
+
+  /** whose hand a watcher's input is, and whose Take control it needs */
+  private computer(): ComputerService { return this.own ? this.own.computer() : this.ctx.s.computer; }
 
   private helper(): HelperTransport | null {
+    if (this.own) return null;
     return process.platform === 'darwin' ? this.ctx.s.computer.helper() : null;
   }
 
@@ -332,12 +347,12 @@ export class LiveViewService {
   private source(): ScreenSource | null {
     const h = this.helper();
     if (h) return helperSource(h);
-    if (!this.screen) this.screen = this.ctx.deps?.liveScreen?.() ?? null;
+    if (!this.screen) this.screen = (this.own ? this.own.source() : this.ctx.deps?.liveScreen?.()) ?? null;
     return this.screen;
   }
 
   /** Whether this computer can stream its screen (the native helper on macOS, a screen source elsewhere). */
-  get supported(): boolean { return !!this.helper() || !!this.ctx.deps?.liveScreen; }
+  get supported(): boolean { return !!this.own || !!this.helper() || !!this.ctx.deps?.liveScreen; }
 
   /** How many devices watch right now (the cloud computer stays awake for them). */
   watcherCount(): number { return this.watchers.size; }
@@ -790,7 +805,7 @@ export class LiveViewService {
    */
   async input(i: LiveInput, watcherId?: number, legacy?: { name: string }): Promise<{ ok: true; text?: string }> {
     // view-only until this viewer takes control (computer.control): then its input goes, and renews the hold
-    const computer = this.ctx.s.computer;
+    const computer = this.computer();
     if (watcherId === undefined || !computer.touchControl(controlKey(watcherId))) {
       const c = computer.control.current();
       // a phone from before Take control (`legacy`: its connection never called computer.control, so it has no pill)
@@ -862,7 +877,8 @@ export class LiveViewService {
     const b = this.bounds ?? (await this.readBounds());
     if (!b && 'x' in i) throw new RpcError('unavailable', 'The screen is not available right now');
     const at = (fx: number, fy: number) => toPoint(b!, fx, fy);
-    const run = async (a: ComputerAction) => this.ctx.s.computer.userAct(a);
+    const computer = this.computer();
+    const run = async (a: ComputerAction) => computer.userAct(a);
     switch (i.kind) {
       case 'click': {
         const p = at(i.x, i.y);

@@ -756,6 +756,7 @@ export class Gateway {
       clearTimeout(connectTimer);
       this.dropOutbox(conn);
       this.ctx.s.liveView.drop(watcher.id);
+      this.ctx.s.screens.dropWatcher(watcher.id);
       // its live view closed: control (if it had it) goes back to the bots
       this.ctx.s.computer.releaseControl(controlKey(watcher.id));
       if (this.conns.delete(conn) && conn.isPairedDevice) this.ctx.s.devices.setOnline(conn.deviceId, false);

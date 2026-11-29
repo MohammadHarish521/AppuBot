@@ -623,12 +623,16 @@ export const Methods = {
    * `video`: the codecs this device decodes (LIVE_VIDEO_CODECS); a computer that can stream one answers `video`
    * with the codec and sends `computer.liveVideo` frames instead of pictures. Otherwise (it can't, or it predates
    * video and drops the field) pictures come as before, and a device shows whichever arrives.
+   * `screen` (your AppuBot computer): a bot's id, to watch that bot's own screen instead (`ComputerStatus.screens`);
+   * started when it sleeps, refused (`unavailable`) when it can't be had. The answer's `screenBot` names the bot when
+   * that is what it shows; a computer whose bots share one screen, or one from before, leaves it out and shows its
+   * own screen. Acks, keys, input and `computer.control` then apply to the screen being watched.
    */
   'computer.watch': {
-    params: z.object({ on: z.boolean(), video: z.object({ codecs: z.array(z.string().max(16)).max(8) }).optional() }),
+    params: z.object({ on: z.boolean(), video: z.object({ codecs: z.array(z.string().max(16)).max(8) }).optional(), screen: Id.optional() }),
     result: z.object({
       ok: z.literal(true), live: z.boolean(), screen: z.object({ width: z.number(), height: z.number() }).optional(),
-      video: z.object({ codec: z.string() }).optional(),
+      video: z.object({ codec: z.string() }).optional(), screenBot: Id.optional(),
     }),
   },
   /** this device has shown live picture (or video frame) `seq`, and every one before it */

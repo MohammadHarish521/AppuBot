@@ -14,6 +14,16 @@ describe('live video on the wire', () => {
     expect(before.parse({ on: true, video: { codecs: ['h264'] } })).toEqual({ on: true });
   });
 
+  it("a watch may name a bot's own screen, which an older computer drops (and its answer then names no bot)", () => {
+    const watch = Methods['computer.watch'].params;
+    expect(watch.parse({ on: true, screen: 'bot_ada' })).toEqual({ on: true, screen: 'bot_ada' });
+    const before = z.object({ on: z.boolean(), video: z.object({ codecs: z.array(z.string()) }).optional() });
+    expect(before.parse({ on: true, screen: 'bot_ada' })).toEqual({ on: true });
+    const res = Methods['computer.watch'].result;
+    expect(res.parse({ ok: true, live: true, screenBot: 'bot_ada' }).screenBot).toBe('bot_ada');
+    expect(res.parse({ ok: true, live: true }).screenBot).toBeUndefined();
+  });
+
   it("the watch's answer says which codec, when it streams one", () => {
     const res = Methods['computer.watch'].result;
     expect(res.parse({ ok: true, live: true })).toEqual({ ok: true, live: true });

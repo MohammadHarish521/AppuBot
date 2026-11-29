@@ -9,11 +9,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import WebSocket from 'ws';
+import { GatewayClient } from '@appubot/client';
 import type { ComputerAction } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import type { BotScreenHost } from './botScreens';
+import type { CoreDeps, ScreenSource } from '../context';
+import { controlKey } from './liveView';
 import type { ComputerBackend } from './computer';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -71,7 +75,7 @@ afterEach(async () => {
   core = undefined;
 });
 
-async function start(world: World, host?: BotScreenHost): Promise<Core> {
+async function start(world: World, host?: BotScreenHost, extra: Partial<CoreDeps> = {}): Promise<Core> {
   root = mkdtempSync(join(tmpdir(), 'appubot-screens-'));
   core = createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
@@ -81,6 +85,7 @@ async function start(world: World, host?: BotScreenHost): Promise<Core> {
     computerBackends: (screen) => [backend(world, screen ?? 'shared')], helperTransport: () => null,
     cloud: { publicUrl: 'https://ab12cd34ef.agent37.app', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 1 },
     ...(host ? { botScreens: host } : {}),
+    ...extra,
   });
   await core.start();
   core.services.computer.settleMs = 0;
@@ -211,5 +216,128 @@ describe('bots’ own screens', () => {
     await act(c, ada.threadId, 'a');
     expect(world.acts.map((x) => x.screen)).toEqual(['shared']);
     expect(c.services.computer.status().screens).toBeUndefined();
+  });
+});
+
+/** a bot's screen as live view reads it: a new picture per `change()`, named for its bot */
+function botScreenSource(botId: string): ScreenSource & { change: () => void; stopped: number } {
+  let seq = 0;
+  const src = {
+    stopped: 0,
+    change: () => { seq += 1; },
+    frame: async (o: { after: number }) => (seq <= o.after
+      ? { unchanged: true, seq, bounds: { x: 0, y: 0, width: 1440, height: 900 } }
+      : { seq, image_base64: `${botId}-pic${seq}`, width: 1024, height: 640, bounds: { x: 0, y: 0, width: 1440, height: 900 } }),
+    stop: () => { src.stopped += 1; },
+  };
+  return src;
+}
+
+describe('watching a bot’s own screen (live view)', () => {
+  function watcher(id: number, got: string[]) {
+    return { id, route: 'cloud' as const, send: (e: string, f: unknown) => { if (e === 'computer.live') got.push((f as { data: string }).data); } };
+  }
+
+  it('shows that screen alone, and the watcher’s hand and Take control are that screen’s', async () => {
+    const world: World = { acts: [], inFlight: 0, most: 0, hold: 0 };
+    const sources = new Map<string, ReturnType<typeof botScreenSource>>();
+    const c = await start(world, fakeHost(), { botLiveScreen: (botId) => { const s = botScreenSource(botId); s.change(); sources.set(botId, s); return s; } });
+    const ada = botWithThread(c, 'Ada');
+    const screens = c.services.screens;
+    expect(screens.watchable).toBe(true);
+    const got: string[] = [];
+    const r = await screens.watch(watcher(1, got), ada.botId);
+    expect(r).toMatchObject({ ok: true, live: true, screenBot: ada.botId, screen: { width: 1440, height: 900 } });
+    await until(() => got.length > 0);
+    expect(got[0]).toBe(`${ada.botId}-pic1`);
+    const own = screens.watchedBy(1)!;
+    expect(own.botId).toBe(ada.botId);
+    // view-only until it takes control of that screen
+    await expect(own.view.input({ kind: 'type', text: 'hi' } as never, 1)).rejects.toThrow(/take control/);
+    own.computer!.takeControl({ key: controlKey(1), name: 'Sam’s iPhone', via: 'live' });
+    await own.view.input({ kind: 'type', text: 'hi' } as never, 1);
+    expect(world.acts.at(-1)).toEqual({ screen: ada.botId, a: { type: 'type', text: 'hi' } });
+    // the computer's own screen is nobody's
+    expect(c.services.computer.control.current()).toBeNull();
+    // watched, it doesn't sleep
+    screens.sleepMs = 1;
+    own.computer!.releaseControl(controlKey(1));
+    await screens.sweep(Date.now() + 5000);
+    expect(screens.get(ada.botId)).toBeDefined();
+    // leaving lets go of its control and its pictures
+    own.computer!.takeControl({ key: controlKey(1), name: 'Sam’s iPhone', via: 'live' });
+    screens.dropWatcher(1);
+    expect(screens.watchedBy(1)).toBeUndefined();
+    expect(own.computer!.control.current()).toBeNull();
+    await until(() => sources.get(ada.botId)!.stopped === 1);
+    expect(screens.watcherCount()).toBe(0);
+  });
+
+  it('moving to another bot’s screen leaves the first, and a sleeping screen starts for its watcher', async () => {
+    const world: World = { acts: [], inFlight: 0, most: 0, hold: 0 };
+    const host = fakeHost();
+    const sources = new Map<string, ReturnType<typeof botScreenSource>>();
+    const c = await start(world, host, { botLiveScreen: (botId) => { const s = botScreenSource(botId); s.change(); sources.set(botId, s); return s; } });
+    const ada = botWithThread(c, 'Ada');
+    const bo = botWithThread(c, 'Bo');
+    const screens = c.services.screens;
+    const got: string[] = [];
+    await screens.watch(watcher(1, got), ada.botId);
+    await screens.watch(watcher(1, got), bo.botId);
+    await until(() => got.some((g) => g.startsWith(bo.botId)));
+    expect(screens.watchedBy(1)!.botId).toBe(bo.botId);
+    await until(() => sources.get(ada.botId)!.stopped === 1);
+    // nobody had used Bo's screen: watching started it
+    expect(host.opened).toEqual([ada.botId, bo.botId]);
+  });
+
+  it('refuses a screen that can’t start, in words for the device', async () => {
+    const world: World = { acts: [], inFlight: 0, most: 0, hold: 0 };
+    const host = fakeHost();
+    const c = await start(world, host, { botLiveScreen: () => botScreenSource('x') });
+    const ada = botWithThread(c, 'Ada');
+    host.failing.add(ada.botId);
+    await expect(c.services.screens.watch(watcher(1, []), ada.botId)).rejects.toThrow(/couldn’t start/);
+    expect(c.services.screens.watchedBy(1)).toBeUndefined();
+  });
+
+  it('a device asks for it over the wire: pictures, Take control and input reach that screen, and leaving lets go', async () => {
+    const world: World = { acts: [], inFlight: 0, most: 0, hold: 0 };
+    const c = await start(world, fakeHost(), { botLiveScreen: (botId) => { const s = botScreenSource(botId); s.change(); return s; } });
+    const ada = botWithThread(c, 'Ada');
+    const phone = new GatewayClient({ baseUrl: `http://127.0.0.1:${c.gateway.port}`, token: c.ownerToken, device: { id: 'phone', name: 'Sam’s iPhone', platform: 'ios' }, WebSocketImpl: WebSocket as unknown as typeof globalThis.WebSocket, callTimeoutMs: 10_000 });
+    await new Promise<void>((resolve) => { const off = phone.onState((s) => { if (s === 'connected') { off(); resolve(); } }); phone.connect(); });
+    try {
+      const pics: string[] = [];
+      phone.on('computer.live', (f) => { pics.push(f.data); });
+      const r = await phone.call('computer.watch', { on: true, screen: ada.botId });
+      expect(r.screenBot).toBe(ada.botId);
+      await until(() => pics.length > 0);
+      expect(pics[0]).toBe(`${ada.botId}-pic1`);
+      const ctl = await phone.call('computer.control', { on: true });
+      expect(ctl.mine).toBe(true);
+      expect(c.services.screens.get(ada.botId)!.control.current()).toMatchObject({ via: 'live' });
+      expect(c.services.computer.control.current()).toBeNull();
+      await phone.call('computer.liveInput', { kind: 'type', text: 'hello' } as never);
+      expect(world.acts.at(-1)).toEqual({ screen: ada.botId, a: { type: 'type', text: 'hello' } });
+      await phone.call('computer.watch', { on: false });
+      expect(c.services.screens.get(ada.botId)!.control.current()).toBeNull();
+      expect(c.services.screens.watcherCount()).toBe(0);
+      // a watch with no bot named is the computer's own screen, as ever
+      const plain = await phone.call('computer.watch', { on: true });
+      expect(plain.screenBot).toBeUndefined();
+    } finally {
+      phone.close();
+    }
+  });
+
+  it('can’t be watched where the host can’t read bots’ screens, or bots have none', async () => {
+    const world: World = { acts: [], inFlight: 0, most: 0, hold: 0 };
+    const c = await start(world, fakeHost());
+    expect(c.services.screens.watchable).toBe(false);
+    await c.stop();
+    core = undefined;
+    const mac = await start(world, undefined, { botLiveScreen: () => botScreenSource('x') });
+    expect(mac.services.screens.watchable).toBe(false);
   });
 });

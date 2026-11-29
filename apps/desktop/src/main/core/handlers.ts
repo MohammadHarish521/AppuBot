@@ -327,29 +327,47 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'computer.setLiveView': (p) => s.computer.setLiveView(p.enabled),
     'computer.watch': async (p, cx) => {
       if (!cx.conn) throw new RpcError('unavailable', 'Live view needs a connection of its own');
+      const key = controlKey(cx.conn.id);
       // leaving the view hands control back to the bots
-      if (!p.on) s.computer.releaseControl(controlKey(cx.conn.id));
+      if (!p.on) {
+        s.computer.releaseControl(key);
+        s.screens.dropWatcher(cx.conn.id);
+        return s.liveView.watch(cx.conn, false);
+      }
+      // a bot's own screen (your AppuBot computer); where bots have none, the computer's own screen (no `screenBot`)
+      if (p.screen && s.screens.watchable) {
+        s.liveView.drop(cx.conn.id);
+        s.computer.releaseControl(key);
+        return s.screens.watch(cx.conn, p.screen);
+      }
+      s.screens.dropWatcher(cx.conn.id);
       return s.liveView.watch(cx.conn, p.on, p.video);
     },
-    'computer.liveAck': (p, cx) => { if (cx.conn) s.liveView.ack(cx.conn.id, p.seq); return { ok: true as const }; },
-    'computer.liveKey': (_p, cx) => { if (cx.conn) s.liveView.needKey(cx.conn.id); return { ok: true as const }; },
+    // the live view a connection watches: a bot's own screen's, else the computer's
+    'computer.liveAck': (p, cx) => { if (cx.conn) (s.screens.watchedBy(cx.conn.id)?.view ?? s.liveView).ack(cx.conn.id, p.seq); return { ok: true as const }; },
+    'computer.liveKey': (_p, cx) => { if (cx.conn) (s.screens.watchedBy(cx.conn.id)?.view ?? s.liveView).needKey(cx.conn.id); return { ok: true as const }; },
     'computer.control': (p, cx) => {
       if (!cx.conn) throw new RpcError('unavailable', 'Taking control needs a connection of its own');
       controlAware.add(cx.conn);
       const key = controlKey(cx.conn.id);
+      // the screen it watches: a bot's own screen's control is that screen's alone
+      const own = s.screens.watchedBy(cx.conn.id);
+      const computer = own ? own.computer : s.computer;
+      if (!computer) throw new RpcError('unavailable', 'This bot’s screen is asleep. Open it again to take control.');
       if (!p.on) {
-        s.computer.releaseControl(key);
-        return { ok: true as const, control: s.computer.control.current(), mine: false };
+        computer.releaseControl(key);
+        return { ok: true as const, control: computer.control.current(), mine: false };
       }
       const device = cx.deviceId ? s.devices.get(cx.deviceId) : undefined;
-      const control = s.computer.takeControl({ key, name: device?.name || ctx.deps.hostName || 'Someone', via: 'live' });
+      const control = computer.takeControl({ key, name: device?.name || ctx.deps.hostName || 'Someone', via: 'live' });
       return { ok: true as const, control, mine: true };
     },
     'computer.liveInput': (p, cx) => {
       // a connection that never used Take control is a phone from before it (store builds up to 2026.11.01): its input
       // takes control while nobody holds it, as it did before control existed
       const legacy = cx.conn && !controlAware.has(cx.conn) ? { name: (cx.deviceId ? s.devices.get(cx.deviceId)?.name : undefined) || 'A phone' } : undefined;
-      return s.liveView.input(p, cx.conn?.id, legacy);
+      const view = cx.conn ? s.screens.watchedBy(cx.conn.id)?.view : undefined;
+      return (view ?? s.liveView).input(p, cx.conn?.id, legacy);
     },
     'computer.requestPermissions': () => s.computer.requestPermissions(),
     'computer.openSettings': (p) => s.computer.openSettings(p.pane),
