@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MEMORY_LOAD_MAX, appendMemory, capMemory, entryKey, forgetInMemory, memoryIsEmpty, memoryPreface, memoryTemplate,
   keywordRecall, memoryFacts, parseMemoryChanges, pickMemory, replaceInMemory, searchWords,
-  applyMemoryChanges, memoryOpsText, relatedFacts, undoMemoryOps,
+  applyMemoryChanges, memoryOpsText, relatedFacts, undoMemoryOps, aboutIsEmpty, aboutPreface, aboutTemplate, ABOUT_MAX,
 } from './memory';
 
 const DAY = '2026-10-15';
@@ -136,7 +136,7 @@ describe('memory', () => {
     expect(parseMemoryChanges(' none. ')).toEqual([]);
     expect(parseMemoryChanges([
       'Here you go:', 'ADD Works from Bengaluru', '- PIN: Allergic to peanuts', 'REPLACE 3 Eats eggs now; still no meat',
-      '**DROP #5**', 'drop 5', 'replace 2: Prefers INR', 'not a change', '* Ships on Fridays',
+      '**DROP #5**', 'drop 5', 'replace 2: Prefers INR', 'not a change', '* Ships on Fridays', 'ABOUT Has a daughter, Meera (7)',
     ].join('\n'))).toEqual([
       { kind: 'add', text: 'Works from Bengaluru' },
       { kind: 'pin', text: 'Allergic to peanuts' },
@@ -144,6 +144,7 @@ describe('memory', () => {
       { kind: 'drop', n: 5 },
       { kind: 'replace', n: 2, text: 'Prefers INR' },
       { kind: 'add', text: 'Ships on Fridays' },
+      { kind: 'about', text: 'Has a daughter, Meera (7)' },
     ]);
     expect(parseMemoryChanges(Array.from({ length: 12 }, (_, i) => `ADD f${i}`).join('\n'))).toHaveLength(8);
     expect(parseMemoryChanges(`ADD ${'z'.repeat(600)}\nADD ok`)).toEqual([{ kind: 'add', text: 'ok' }]);
@@ -186,6 +187,21 @@ describe('memory', () => {
     const edited = after.replace('- [2026-01-03] Lives in Pune.', '- [2026-01-03] Lives in Pune (Baner).');
     const undone = undoMemoryOps(edited, before, after, ops);
     expect(memoryFacts(undone).map((f) => f.text).sort()).toEqual(['Is vegetarian; no eggs.', 'Lives in Pune (Baner).', 'Uses Zoho Books.']);
+  });
+
+  it('leaves About you changes to About you', () => {
+    const m = '# M\n\n- [2026-01-02] Lives in Pune.\n';
+    expect(applyMemoryChanges(m, [{ kind: 'about', text: 'Has a daughter' }], [], DAY)).toEqual({ memory: m, ops: [] });
+  });
+
+  it('carries About you first in a new thread, short, and nothing while it is only the template', () => {
+    expect(aboutIsEmpty(aboutTemplate())).toBe(true);
+    expect(aboutPreface(aboutTemplate())).toBeNull();
+    const about = `${aboutTemplate()}- [2026-11-01] Name is Rohan; lives in Pune\n`;
+    expect(aboutPreface(about)).toMatch(/^<about-you>\n[^\n]+\n\n# About you\n[\s\S]*- \[2026-11-01\] Name is Rohan; lives in Pune\n<\/about-you>$/);
+    const long = aboutTemplate() + Array.from({ length: 200 }, (_, i) => `- fact ${i} about the user and what they like`).join('\n');
+    expect(aboutPreface(long)!.length).toBeLessThan(ABOUT_MAX + 300);
+    expect(aboutPreface(long)).toContain('fact 199 ');
   });
 
   it('leaves a line alone when it changed since the capture saw it', () => {

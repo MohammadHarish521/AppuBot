@@ -1,7 +1,7 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsBlocks, SettingsCard, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
-  SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
+  SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
@@ -78,6 +78,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('providers', SettingsBlocks),
   page('usage', SettingsChart),
   page('instructions', SettingsFileText),
+  page('about-you', SettingsUserRound),
   page('apps', AppsAdd),
   page('vault', SettingsVault),
   page('voice', SettingsMic),
@@ -112,6 +113,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('ai', 'providers'),
   row('ai', 'usage'),
   row('ai', 'instructions'),
+  row('ai', 'about-you'),
   row('ai', 'voice'),
   // what bots reach and what reaches them: apps and the Vault's saved logins beside them first
   row('connections', 'apps'),
@@ -260,6 +262,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   tr('general', 'general.openAtLogin', 'startup login launch boot autostart start automatically'),
   { section: 'providers', title: 'Agents', keywords: 'providers acp refresh install' },
   tr('instructions', 'instructions.title', 'global custom instructions every bot all agents shared rules system prompt preferences behaviour behavior'),
+  tr('about-you', 'settings.page.about-you', 'about me profile personal facts name family memory what bots know who i am'),
   ...(ACP_REGISTRY ? [{ section: 'providers' as const, title: 'More agents', keywords: 'acp registry add install gemini goose amp cline qwen kimi droid junie agents subscription' }] : []),
   { section: 'providers', title: 'Tailscale', keywords: 'tailnet network ip dns phone integrations' },
   { section: 'apps', title: DISCONNECT_APPS_TITLE, keywords: 'apps account sign out log out disconnect remove access integrations' },

@@ -43,7 +43,7 @@ type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
 export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => MethodResult<M> | Promise<MethodResult<M>> };
 
 const LIMITED_ALLOWED = new Set<MethodName>([
-  'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
+  'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
   'threads.start', 'threads.warm', 'threads.goal',
   'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
@@ -191,6 +191,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'bots.memory.get': (p) => s.bots.getMemory(p.id),
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
     'bots.memory.undo': (p) => s.bots.undoCapture(p.id, p.changeId),
+    'user.about.get': () => s.bots.getAbout(),
+    'user.about.set': (p) => s.bots.setAbout(p.about),
     'bots.history': (p) => s.threads.history(p.id, p),
 
     'characters.list': () => s.characters.list(),

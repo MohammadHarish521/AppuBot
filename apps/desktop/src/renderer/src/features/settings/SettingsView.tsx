@@ -22,6 +22,7 @@ import { ComputerUseSection } from './sections/ComputerUse';
 import { DevicesSection } from './sections/Devices';
 import { GeneralSection } from './sections/General';
 import { InstructionsSection } from './sections/Instructions';
+import { AboutYouSection } from './sections/AboutYou';
 import { usePermissionsNeeded } from './sections/Permissions';
 import { ProvidersSection } from './sections/Providers';
 import { VoiceSection } from './sections/Voice';
@@ -52,6 +53,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   appearance: AppearanceSection,
   providers: ProvidersSection,
   instructions: InstructionsSection,
+  'about-you': AboutYouSection,
   apps: AppsSection,
   devices: DevicesSection,
   computer: ComputerUseSection,
