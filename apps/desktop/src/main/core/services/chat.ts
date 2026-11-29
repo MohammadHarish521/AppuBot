@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, memoryOpsText, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, memoryOpsText, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -25,7 +25,7 @@ import type { FileRecord } from '../store';
 import { writeFileAtomic } from '../store';
 import { errMsg, RpcError, notFound, type Logger } from '../util';
 import { agentKind } from './analytics';
-import { readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
+import { readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderCleanupPrompt, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
 import { buildBridgeServer } from './bridgeEnv';
 import { actsInAccounts, isOwnTool, isSetupTool, pickAllowOnce, pickReject } from './policy';
 import { inputCard } from './agentInput';
@@ -604,9 +604,9 @@ export class ChatService {
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!thread || !bot || !sid || run.inflight || run.queue.length || this.ctx.s.appUpdate?.stopped) return;
     if (run.userTurns < (why === 'idle' ? IDLE_SAVE_MIN_TURNS : 1)) return;
+    run.userTurns = 0;
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
-    run.userTurns = 0;
     const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), HIDDEN_TURN_MS);
     try {
       const said = this.ctx.s.threads.messages(thread.id, { limit: 30 }).filter((m) => m.role === 'user').slice(-6)
@@ -622,12 +622,47 @@ export class ChatService {
     } catch (e) {
       this.ctx.log.info(`thread ${thread.id}: asking ${bot.name} what to remember failed`, errMsg(e));
     } finally {
-      clearTimeout(timer);
-      run.hidden = undefined;
-      run.inflight = false;
-      const next = this.closing ? undefined : run.queue.shift();
-      if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      this.endHiddenTurn(run, timer);
     }
+  }
+
+  /**
+   * At most once a week (`BotsService.cleanupDue`), after a quiet thread's capture: saved facts that look alike (memory
+   * search's groups, no model needed to find them) go to the thread's idle agent, which says which still hold, and
+   * what it proposes waits in the bot's Memory tab for the user to apply or dismiss. Nothing is changed on its own.
+   */
+  private async tidyMemoryFrom(run: ThreadRun): Promise<void> {
+    const thread = this.ctx.s.threads.get(run.threadId);
+    const bot = thread && this.ctx.s.bots.get(thread.botId);
+    if (!thread || !bot || !this.ctx.s.bots.cleanupDue(bot.id)) return;
+    const groups = await this.ctx.s.bots.memoryGroups(bot.id);
+    // memory search can't run yet: another time
+    if (!groups) return;
+    if (!groups.length) { this.ctx.s.bots.saveSuggestions(bot.id, []); return; }
+    const sid = this.liveSession(run.threadId);
+    if (!sid || run.inflight || run.queue.length || this.ctx.s.appUpdate?.stopped || this.closing) return;
+    run.inflight = true;
+    run.hidden = { text: '', part: -1 };
+    const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), HIDDEN_TURN_MS);
+    try {
+      const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: renderCleanupPrompt(bot, groups) }]);
+      if (result.stopReason === 'cancelled') return;
+      const found = this.ctx.s.bots.saveSuggestions(bot.id, parseCleanup(splitFollowUps(run.hidden.text).text, groups));
+      if (found) this.appendPart(thread.id, { type: 'system', text: `${bot.name} has ${found} suggestion${found === 1 ? '' : 's'} to tidy its memory: they're in its Memory tab`, level: 'info' });
+    } catch (e) {
+      this.ctx.log.info(`thread ${thread.id}: asking ${bot.name} to tidy its memory failed`, errMsg(e));
+    } finally {
+      this.endHiddenTurn(run, timer);
+    }
+  }
+
+  /** A hidden turn about the memory is over: the thread takes the message that came meanwhile, if any. */
+  private endHiddenTurn(run: ThreadRun, timer: NodeJS.Timeout): void {
+    clearTimeout(timer);
+    run.hidden = undefined;
+    run.inflight = false;
+    const next = this.closing ? undefined : run.queue.shift();
+    if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
   }
 
   /** Once the thread has been quiet `IDLE_SAVE_MS`, its agent is asked what to remember (a new turn calls it off). */
@@ -636,7 +671,7 @@ export class ChatService {
     if (run.userTurns < IDLE_SAVE_MIN_TURNS || this.closing) return;
     run.idleSave = setTimeout(() => {
       run.idleSave = undefined;
-      if (!this.closing) void this.saveMemoryFrom(run, 'idle');
+      if (!this.closing) void this.saveMemoryFrom(run, 'idle').then(() => this.tidyMemoryFrom(run));
     }, this.ctx.deps.memoryIdleSaveMs ?? IDLE_SAVE_MS);
     run.idleSave.unref?.();
   }

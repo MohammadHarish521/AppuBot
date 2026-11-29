@@ -9,7 +9,7 @@ import { BOT_COLORS, BotSchema, BotShape, computerUseSupported, creditModelAllow
 import {
   ABOUT_FILE, ABOUT_MAX, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutIsEmpty, aboutPreface, aboutTemplate, appendMemory, capMemory, applyMemoryChanges, cleanEntry, forgetInMemory, keywordRecall, memoryFacts,
   FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, relatedFacts, replaceInMemory, undoMemoryOps,
-  type MemoryChange, type MemoryFact, type MemoryOp,
+  applySuggestion, groupLabel, type MemoryChange, type MemoryFact, type MemoryOp, type MemorySuggestion,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError, todayStamp } from '../util';
@@ -268,12 +268,34 @@ If nothing needs saving or changing, reply with only: NONE
 Don't use any tools: AppuBot makes the changes.${about === null ? '' : `\n\nAbout you, which every bot of the user's reads:\n<about-you>\n${aboutIsEmpty(about) ? '(empty)' : capMemory(about, ABOUT_MAX).text}\n</about-you>`}`;
 }
 
+/**
+ * The prompt of a hidden turn asking a bot about saved facts that look alike (`ChatService.tidyMemoryFrom`): groups
+ * A, B, … found by memory search. Its answers (chat-core `parseCleanup`) only become suggestions the user applies or
+ * dismisses in the bot's Memory tab; nothing changes on its own.
+ */
+export function renderCleanupPrompt(bot: Bot, groups: readonly (readonly MemoryFact[])[]): string {
+  const shown = groups.map((g, i) => g.map((f, j) => `${groupLabel(i)}${j + 1}. ${f.day ? `[${f.day}] ` : ''}${f.text}`).join('\n')).join('\n\n');
+  return `[This message is from AppuBot, not from the user. The user doesn't see it or your reply.]
+
+These saved facts in your memory, ${bot.name}, look alike. For each group, say what is true now, using what you know from this thread and the dates:
+
+${shown}
+
+Reply with one line per group:
+KEEP A: they are different facts, or all still true
+MERGE A: <one fact>: they say the same thing, or one replaces another; this one line says what is true now
+DROP A2: that one is out of date or wrong (the others stay)
+The user decides whether to make each change. Don't use any tools.`;
+}
+
 /** How many saved facts a capture turn is shown (the ones closest to its conversation, and the newest). */
 const CAPTURE_FACTS = 12;
 /** How long a capture waits for memory search to find them (nobody is waiting on it). */
 const CAPTURE_SEARCH_WAIT_MS = 15_000;
 /** How many captures a bot keeps, to undo them (each with the memory as it was before). */
 const CAPTURES_KEPT = 30;
+/** How often a bot's memory is looked over for facts that say the same thing (a clean-up). */
+const CLEANUP_EVERY_MS = 7 * 24 * 60 * 60_000;
 
 /** A capture as kept on disk: the memory before and after it, and what it changed. */
 interface MemoryCapture {
@@ -497,9 +519,12 @@ export class BotsService {
     return existsSync(path) ? readFileSync(path, 'utf8') : '';
   }
 
-  getMemory(id: string): { memory: string; path: string } {
+  getMemory(id: string): MethodResult<'bots.memory.get'> {
     const bot = this.require(id);
-    return { memory: this.readMemory(bot), path: join(bot.workspace, MEMORY_FILE) };
+    const memory = this.readMemory(bot);
+    const lines = new Set(memory.split('\n'));
+    const suggestions = this.readSuggestions(bot.id).items.filter((s) => s.lines.every((l) => lines.has(l)));
+    return { memory, path: join(bot.workspace, MEMORY_FILE), ...(suggestions.length ? { suggestions } : {}) };
   }
 
   /** The whole memory (the bot editors); blank clears it to a fresh file. Running sessions keep what they have. */
@@ -675,6 +700,58 @@ export class BotsService {
     return { ok: true };
   }
 
+  /* ------------------------------------------------------------- clean-up */
+
+  /** A week since the bot's memory was last looked over for facts that say the same thing. */
+  cleanupDue(id: string): boolean { return Date.now() - this.readSuggestions(id).checkedAt >= CLEANUP_EVERY_MS; }
+
+  /** Groups of the bot's facts that look alike (memory search); null while search can't run. */
+  async memoryGroups(id: string): Promise<MemoryFact[][] | null> {
+    const bot = this.require(id);
+    return (await this.ctx.s.memory?.alike(bot.id, this.readMemory(bot))) ?? null;
+  }
+
+  /** What a clean-up proposed, beside what's still waiting (a repeat of one isn't added twice); how many are new. */
+  saveSuggestions(id: string, found: readonly Omit<MemorySuggestion, 'id'>[]): number {
+    const kept = this.readSuggestions(id).items;
+    const has = new Set(kept.map((s) => `${s.kind}\n${s.lines.join('\n')}`));
+    const added = found.filter((s) => !has.has(`${s.kind}\n${s.lines.join('\n')}`)).map((s) => ({ ...s, id: newId('mms') }));
+    this.writeSuggestions(id, { checkedAt: Date.now(), items: [...kept, ...added] });
+    return added.length;
+  }
+
+  /** The user's answer to a suggestion (`bots.memory.suggestion`): applied (the memory as it was kept, like a capture's) or dismissed. */
+  answerSuggestion(id: string, suggestionId: string, apply: boolean): MethodResult<'bots.memory.suggestion'> {
+    const bot = this.require(id);
+    const all = this.readSuggestions(bot.id);
+    const s = all.items.find((x) => x.id === suggestionId);
+    if (!s) throw notFound('Suggestion', suggestionId);
+    this.writeSuggestions(bot.id, { ...all, items: all.items.filter((x) => x.id !== suggestionId) });
+    if (!apply) return { ok: true, applied: false };
+    const before = this.readMemory(bot) || memoryTemplate(bot.name);
+    const after = applySuggestion(before, s, todayStamp());
+    if (after === null) return { ok: true, applied: false };
+    const ops: MemoryOp[] = s.kind === 'drop' ? [{ kind: 'drop', old: s.lines[0]! }] : [];
+    this.saveCapture({ id: newId('mch'), botId: bot.id, threadId: '', at: Date.now(), before, after, ops });
+    this.writeMemory(bot, after);
+    return { ok: true, applied: true };
+  }
+
+  private suggestionsPath(botId: string): string { return join(this.capturesDir(botId), 'suggestions.json'); }
+
+  private readSuggestions(botId: string): { checkedAt: number; items: MemorySuggestion[] } {
+    try {
+      const path = this.suggestionsPath(botId);
+      if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8')) as { checkedAt: number; items: MemorySuggestion[] };
+    } catch { /* unreadable: looked over again */ }
+    return { checkedAt: 0, items: [] };
+  }
+
+  private writeSuggestions(botId: string, s: { checkedAt: number; items: MemorySuggestion[] }): void {
+    mkdirSync(this.capturesDir(botId), { recursive: true });
+    writeFileAtomic(this.suggestionsPath(botId), JSON.stringify(s));
+  }
+
   private capturesDir(botId: string): string { return join(this.ctx.paths.dataDir, 'memory-backups', botId); }
 
   private readCapture(botId: string, changeId: string): MemoryCapture | null {
@@ -688,7 +765,7 @@ export class BotsService {
     const dir = this.capturesDir(change.botId);
     mkdirSync(dir, { recursive: true });
     writeFileAtomic(join(dir, `${change.id}.json`), JSON.stringify(change));
-    const old = readdirSync(dir).filter((f) => f.endsWith('.json'))
+    const old = readdirSync(dir).filter((f) => f.startsWith('mch') && f.endsWith('.json'))
       .map((f) => ({ f, at: statSync(join(dir, f)).mtimeMs })).sort((a, b) => b.at - a.at).slice(CAPTURES_KEPT);
     for (const { f } of old) rmSync(join(dir, f), { force: true });
   }

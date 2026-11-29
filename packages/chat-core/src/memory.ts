@@ -439,3 +439,53 @@ export function aboutPreface(about: string): string | null {
   if (aboutIsEmpty(about)) return null;
   return ['<about-you>', 'About the user, for every one of their bots (ABOUT-YOU.md, which they edit in Settings).', '', capMemory(about, ABOUT_MAX).text, '</about-you>'].join('\n');
 }
+
+/** A way to tidy the memory a clean-up turn proposed, which the user applies or dismisses: several lines that say the same thing (or an older and a newer version of it) become one, or a line that is no longer true goes. */
+export interface MemorySuggestion { id: string; kind: 'merge' | 'drop'; lines: string[]; text?: string }
+
+/** The label of the `i`th group in a clean-up prompt: A, B, … Z, then AA, AB, … */
+export function groupLabel(i: number): string {
+  return i < 26 ? String.fromCharCode(65 + i) : groupLabel(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26));
+}
+
+/**
+ * What a reply to AppuBot's clean-up turn proposes for the `groups` it was shown (A1, A2, … B1, …): `MERGE A: <fact>`
+ * (all of group A becomes that one line), `DROP A2` (that line goes), `KEEP A` (nothing). One proposal per group at
+ * most for MERGE, which wins over DROPs in the same group.
+ */
+export function parseCleanup(reply: string, groups: readonly (readonly MemoryFact[])[]): Omit<MemorySuggestion, 'id'>[] {
+  const labels = new Map(groups.map((g, i) => [groupLabel(i), g]));
+  const merged = new Map<string, Omit<MemorySuggestion, 'id'>>();
+  const dropped = new Map<string, Omit<MemorySuggestion, 'id'>[]>();
+  for (const raw of reply.split('\n')) {
+    const line = raw.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '').replace(/\*\*/g, '').trim();
+    let m: RegExpExecArray | null;
+    if ((m = /^MERGE\s+([A-Z]+)\b\s*[:\-–—]?\s*(.+)$/i.exec(line))) {
+      const label = m[1]!.toUpperCase();
+      const g = labels.get(label);
+      const text = cleanEntry(m[2]!);
+      if (g && text && text.length <= MEMORY_ENTRY_MAX && !merged.has(label)) merged.set(label, { kind: 'merge', lines: g.map((f) => f.line), text });
+    } else if ((m = /^DROP\s+([A-Z]+)(\d+)\b/i.exec(line))) {
+      const label = m[1]!.toUpperCase();
+      const f = labels.get(label)?.[Number(m[2]) - 1];
+      const list = dropped.get(label) ?? [];
+      // never a whole group: that's a merge, or nothing
+      if (f && !list.some((d) => d.lines[0] === f.line) && list.length < (labels.get(label)!.length - 1)) dropped.set(label, [...list, { kind: 'drop', lines: [f.line] }]);
+    }
+  }
+  return [...labels.keys()].flatMap((label) => (merged.has(label) ? [merged.get(label)!] : dropped.get(label) ?? []));
+}
+
+/** The memory with a suggestion applied, or null when its lines aren't all there any more (edited since). */
+export function applySuggestion(memory: string, s: Pick<MemorySuggestion, 'kind' | 'lines' | 'text'>, day: string): string | null {
+  const lines = memory.split('\n');
+  const at = s.lines.map((l) => lines.indexOf(l));
+  if (!s.lines.length || at.some((i) => i < 0)) return null;
+  const gone = new Set(at);
+  if (s.kind === 'merge') {
+    if (!s.text) return null;
+    gone.delete(at[0]!);
+    lines[at[0]!] = `${/^\s*/.exec(s.lines[0]!)![0]}${memoryEntry(s.text, day)}`;
+  }
+  return lines.filter((_, i) => !gone.has(i)).join('\n');
+}

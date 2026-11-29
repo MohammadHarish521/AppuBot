@@ -7,6 +7,7 @@
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import type { MemoryFact } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { MEMORY_MODEL_ID, MEMORY_MODEL_SPEC, MEMORY_MODEL_TAG, memoryModelStore, type MemoryModelId } from './memoryModel';
 import { WorkerEmbedder, type Embedder } from './memoryEmbedder';
@@ -82,6 +83,16 @@ export class MemorySearchService {
     if (!index || !query.trim()) return null;
     try { return await index.search(botId, memory, query, limit); } catch (e) {
       this.ctx.log.warn('memory: search failed', errMsg(e));
+      return null;
+    }
+  }
+
+  /** groups of facts that look alike, for a clean-up; null when search can't run */
+  async alike(botId: string, memory: string): Promise<MemoryFact[][] | null> {
+    const index = this.index();
+    if (!index) return null;
+    try { return await index.alike(botId, memory); } catch (e) {
+      this.ctx.log.warn('memory: grouping failed', errMsg(e));
       return null;
     }
   }

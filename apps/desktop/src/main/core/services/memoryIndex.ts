@@ -17,6 +17,13 @@ import { errMsg, silentLogger, type Logger } from '../util';
 const CHUNK = 8;
 /** how much a fact gains per share of the search's words it contains (names and places the vectors blur) */
 const WORD_WEIGHT = 0.15;
+/**
+ * facts at least this close are shown to a clean-up as saying the same thing: with e5-small, versions of one fact
+ * ("burn is 38 lakh" / "burn is now 52 lakh") measured 0.88-0.95 and unrelated facts of one person at most 0.83
+ */
+const ALIKE = 0.86;
+/** a group of alike facts is kept this small (a long chain is more likely a run of loosely related ones) */
+const GROUP_MAX = 5;
 
 export interface MemoryHit { fact: MemoryFact; score: number }
 
@@ -98,6 +105,48 @@ export class MemoryIndex {
       hits.push({ fact, score });
     }
     return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+  }
+
+  /**
+   * Groups of the bot's facts that look alike (each at least `ALIKE` to another in its group), closest first, at most
+   * `limit`: what a clean-up asks about. Facts whose text is the same are one fact.
+   */
+  async alike(botId: string, memory: string, limit = 8): Promise<MemoryFact[][]> {
+    await this.sync(botId, memory);
+    const vecs = new Map(this.db.prepare('SELECT key, vec FROM facts WHERE bot = ? AND model = ?').all(botId, this.embedder.tag).map((r) => [String(r.key), fromBlob(r.vec as Uint8Array)]));
+    const facts: MemoryFact[] = [];
+    const vs: Float32Array[] = [];
+    const seen = new Set<string>();
+    for (const f of memoryFacts(memory)) {
+      const k = keyOf(f.line);
+      const v = vecs.get(k);
+      if (!v || seen.has(k)) continue;
+      seen.add(k);
+      facts.push(f);
+      vs.push(v);
+    }
+    const parent = facts.map((_, i) => i);
+    const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i]!)));
+    const best = new Map<number, number>();
+    for (let i = 0; i < vs.length; i++) {
+      for (let j = i + 1; j < vs.length; j++) {
+        let s = 0;
+        const a = vs[i]!, b = vs[j]!;
+        for (let d = 0; d < a.length; d++) s += a[d]! * b[d]!;
+        if (s < ALIKE) continue;
+        parent[root(j)] = root(i);
+        best.set(i, Math.max(best.get(i) ?? 0, s));
+        best.set(j, Math.max(best.get(j) ?? 0, s));
+      }
+    }
+    const groups = new Map<number, number[]>();
+    for (const i of best.keys()) groups.set(root(i), [...(groups.get(root(i)) ?? []), i]);
+    return [...groups.values()]
+      .filter((g) => g.length <= GROUP_MAX)
+      .map((g) => ({ facts: g.sort((a, b) => a - b).map((i) => facts[i]!), top: Math.max(...g.map((i) => best.get(i)!)) }))
+      .sort((a, b) => b.top - a.top)
+      .slice(0, limit)
+      .map((g) => g.facts);
   }
 
   /** a deleted bot's rows */

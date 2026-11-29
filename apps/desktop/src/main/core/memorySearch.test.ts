@@ -139,7 +139,7 @@ describe('a bot searching its memory', () => {
       runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
       openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
       version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
-      computerBackends: () => [], helperTransport: () => null, memoryEmbedder: embedder,
+      computerBackends: () => [], helperTransport: () => null, memoryEmbedder: embedder, memoryIdleSaveMs: 300,
     });
     await core.start();
     await core.services.providers.refresh();
@@ -194,5 +194,37 @@ describe('a bot searching its memory', () => {
     expect(left).toBeGreaterThan(0);
     expect(prompt.match(/Filler fact number/g)?.length).toBe(300 - left);
     expect(readFileSync(join(bot.workspace, 'MEMORY.md'), 'utf8')).toBe(long);
+  });
+
+  it('a weekly clean-up asks the bot about facts that look alike, and only suggests: the user applies or dismisses', async () => {
+    const memory = [memoryTemplate(bot.name).trimEnd(), '- [2026-03-01] Team calls happen on Google Meet.', '- [2026-10-01] Team calls happen on Google Meet now.', '- [2026-05-01] Accountant is Suresh Iyer.', '- [2026-06-01] Allergic to peanuts.', ''].join('\n');
+    await owner.call('bots.memory.set', { id: bot.id, memory });
+    const asked: string[] = [];
+    runtime.reply = (text) => {
+      if (text.includes('look alike')) { asked.push(text); return 'MERGE A: Team calls happen on Zoom\nDROP Q1'; }
+      return text.includes('has gone quiet') ? 'NONE' : undefined;
+    };
+    const { threadId } = await firstPrompt('set up a call with the team');
+    const done = new Set<string>();
+    const off = owner.on('message.completed', (p) => { done.add(p.messageId); });
+    const sent = await owner.call('chat.send', { threadId, text: 'on Thursday' });
+    await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true), { timeout: 8000 });
+    off();
+    await vi.waitFor(async () => expect((await owner.call('bots.memory.get', { id: bot.id })).suggestions).toHaveLength(1), { timeout: 5000 });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain('A1. [2026-03-01] Team calls happen on Google Meet.\nA2. [2026-10-01] Team calls happen on Google Meet now.');
+    expect(asked[0]).not.toContain('Suresh');
+    // nothing changed on its own
+    expect(readFileSync(join(bot.workspace, 'MEMORY.md'), 'utf8')).toBe(memory);
+    const [s] = (await owner.call('bots.memory.get', { id: bot.id })).suggestions!;
+    expect(s).toMatchObject({ kind: 'merge', text: 'Team calls happen on Zoom', lines: ['- [2026-03-01] Team calls happen on Google Meet.', '- [2026-10-01] Team calls happen on Google Meet now.'] });
+    const history = (await owner.call('threads.history', { id: threadId, limit: 5 })).messages;
+    expect(history.at(-1)!.parts[0]).toMatchObject({ type: 'system', text: `${bot.name} has 1 suggestion to tidy its memory: they're in its Memory tab` });
+    expect(await owner.call('bots.memory.suggestion', { id: bot.id, suggestionId: s!.id, apply: true })).toEqual({ ok: true, applied: true });
+    const after = readFileSync(join(bot.workspace, 'MEMORY.md'), 'utf8');
+    expect(after).toMatch(/- \[\d{4}-\d{2}-\d{2}\] Team calls happen on Zoom\n- \[2026-05-01\] Accountant/);
+    expect(after).not.toContain('Google Meet');
+    expect((await owner.call('bots.memory.get', { id: bot.id })).suggestions).toBeUndefined();
+    await expect(owner.call('bots.memory.suggestion', { id: bot.id, suggestionId: s!.id, apply: true })).rejects.toMatchObject({ code: 'not_found' });
   });
 });

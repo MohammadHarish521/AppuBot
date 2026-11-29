@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MEMORY_LOAD_MAX, appendMemory, capMemory, entryKey, forgetInMemory, memoryIsEmpty, memoryPreface, memoryTemplate,
   keywordRecall, memoryFacts, parseMemoryChanges, pickMemory, replaceInMemory, searchWords,
-  applyMemoryChanges, memoryOpsText, relatedFacts, undoMemoryOps, aboutIsEmpty, aboutPreface, aboutTemplate, ABOUT_MAX,
+  applyMemoryChanges, memoryOpsText, relatedFacts, undoMemoryOps, aboutIsEmpty, aboutPreface, aboutTemplate, ABOUT_MAX, applySuggestion, groupLabel, parseCleanup,
 } from './memory';
 
 const DAY = '2026-10-15';
@@ -202,6 +202,24 @@ describe('memory', () => {
     const long = aboutTemplate() + Array.from({ length: 200 }, (_, i) => `- fact ${i} about the user and what they like`).join('\n');
     expect(aboutPreface(long)!.length).toBeLessThan(ABOUT_MAX + 300);
     expect(aboutPreface(long)).toContain('fact 199 ');
+  });
+
+  it('reads a clean-up reply into suggestions and applies them while their lines are still there', () => {
+    const m = ['# M', '', '- [2026-04-01] Monthly burn is about 38 lakh rupees.', '- [2026-09-01] Monthly burn is now about 52 lakh rupees.', '- [2026-03-01] Team calls happen on Google Meet.', '- [2026-10-01] Team calls moved from Google Meet to Zoom.', '- [2026-01-01] Runway is 14 months.', '- [2026-02-01] Runway is 14 months as of April.', ''].join('\n');
+    const f = memoryFacts(m);
+    const groups = [[f[0]!, f[1]!], [f[2]!, f[3]!], [f[4]!, f[5]!]];
+    expect(groupLabel(0)).toBe('A');
+    expect(groupLabel(27)).toBe('AB');
+    const found = parseCleanup('Here:\nMERGE A: Monthly burn is about 52 lakh rupees\n- DROP B1\nDROP B2\nKEEP C\nDROP Z1\nMERGE A: again', groups);
+    expect(found).toEqual([
+      { kind: 'merge', lines: [f[0]!.line, f[1]!.line], text: 'Monthly burn is about 52 lakh rupees' },
+      { kind: 'drop', lines: [f[2]!.line] },
+    ]);
+    const merged = applySuggestion(m, found[0]!, DAY)!;
+    expect(memoryFacts(merged).map((x) => x.text)).toEqual(['Monthly burn is about 52 lakh rupees', 'Team calls happen on Google Meet.', 'Team calls moved from Google Meet to Zoom.', 'Runway is 14 months.', 'Runway is 14 months as of April.']);
+    expect(memoryFacts(applySuggestion(merged, found[1]!, DAY)!).map((x) => x.text)).not.toContain('Team calls happen on Google Meet.');
+    // edited since: not applied
+    expect(applySuggestion(m.replace('38 lakh', '40 lakh'), found[0]!, DAY)).toBeNull();
   });
 
   it('leaves a line alone when it changed since the capture saw it', () => {
