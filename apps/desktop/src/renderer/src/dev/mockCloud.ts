@@ -187,9 +187,9 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
 
 function catalog(): CloudCatalog | undefined {
   if (q().get('catalog') === '0') return undefined;
-  return { ...CATALOG, asOf: Date.now(), trialDays: mockTrialDays() };
+  return { ...CATALOG, asOf: Date.now(), trialDays: mockTrialDays(), ...(q().get('trialprice') === '1' ? { trialPrice: { amount: 100, currency: 'USD', display: '$1', interval: 'once' as const, taxInclusive: false } } : {}) };
 }
-/** the free trial a first plan starts with in the mock: 3 days; `&trial=0` none, `&trial=on` the plan shown is on it */
+/** the free trial a first plan starts with in the mock: 3 days; `&trial=0` none, `&trial=on` the plan shown is on it; `&trialprice=1` its days cost $1 */
 const mockTrialDays = (): number => (q().get('trial') === '0' ? 0 : 3);
 
 export function mockCloudView(state: MockCloudState): CloudAccountView {

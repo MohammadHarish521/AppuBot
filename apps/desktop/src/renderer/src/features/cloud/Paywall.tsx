@@ -19,7 +19,7 @@ import { SOLD_OUT_TEXT } from './names';
  * at the left; "− 1 person +", whose steps across 1 and 2 switch Personal and Work, and Monthly | Yearly "2 months
  * free" at the right), then one bordered grid of cells: Free first, Pro's or Scale's accent top edge, Custom last on
  * Work, the launch-bonus line under it. Every price is the backend's catalog. A first plan's buttons read
- * "Start 3-day free trial" (chat-core `trialDaysOf`), with the trial's terms said once under the cards. Someone changing a plan sees theirs
+ * "Start 3-day free trial", or "Start 3-day trial for $1" where the catalog prices it (chat-core `trialDaysOf`, `trialPriceOf`), with the trial's terms said once under the cards. Someone changing a plan sees theirs
  * marked "Current plan" and the others labelled Upgrade / Downgrade / Switch to yearly; what a pick does is the
  * caller's (`onPick`). A checkout's cards take a discount code too (`code`): "Have a code?" under the grid.
  */
@@ -61,9 +61,10 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   /** a checkout's discount code, kept by the caller and sent with the next pick */
   code?: { value: string; onChange: (code: string) => void };
 }) {
-  // a first plan starts with the free trial: a signed-in person's own (none once they've had a plan), else the catalog's
+  // a first plan starts with the trial: a signed-in person's own (none once they've had a plan), else the catalog's; its days cost what the catalog says ("$1"), free without
   const trialDays = trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
-  const v = paywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays });
+  const trialPrice = trialPriceOf(view.catalog);
+  const v = paywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays, ...(trialPrice ? { trialPrice } : {}) });
   const bounds = view.catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
   const setPeople = (n: number) => {
     const next = stepPeople(mode, v.kind, n, bounds);
@@ -130,7 +131,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
         </div>
       </div>
 
-      {code && !soldOut ? <CodeField value={code.value} onChange={code.onChange} trial={v.trialDays ? (trialPriceOf(view.catalog) ?? 'free') : undefined} /> : null}
+      {code && !soldOut ? <CodeField value={code.value} onChange={code.onChange} trial={v.trialDays ? (v.trialPrice ?? 'free') : undefined} /> : null}
       {v.free ? <FreeCard onPick={onFree} label={freeLabel} /> : null}
       {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{SOLD_OUT_TEXT}</p> : null}
     </div>
