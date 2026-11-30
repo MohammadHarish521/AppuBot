@@ -1,22 +1,25 @@
 /**
- * First-run setup's shape (pure): which steps there are, in which order, on which path, and where the person stands
- * with the cloud computer. Setup asks one thing early, where the bots work: a cloud computer (the main choice: plans,
- * the browser's sign-in and checkout, then the computer itself) or this one (the agents its bots run on, permissions,
- * a phone, and done). The phone app lays the same choice out the same way (Home › "Give your bots a computer").
+ * First-run setup's shape (pure): which steps there are, in which order, on which path, which stage dot each lights,
+ * and where the person stands with the cloud computer. Setup shows what AppuBot does before it asks anything: the
+ * welcome (what is free and what is paid), three slides and a demo bot. Then it asks one thing, where the bots work: a
+ * cloud computer (the plans, the browser's sign-in and checkout, then the computer itself) or this one, free (the AI
+ * its bots run on, permissions, a phone, and done).
  */
 import type { CloudAccountView } from '@appubot/protocol';
 import { computerDisplayName } from '@appubot/chat-core';
 import { canWork, cloudPhase, hasComputer, ownComputerName, phaseWords, teamAsView } from '../cloud/cloudView';
 
-export type OnboardingStep = 'welcome' | 'computer' | 'plans' | 'cloud' | 'agents' | 'permissions' | 'pair' | 'follow' | 'done';
+export type OnboardingStep = 'welcome' | 'tour' | 'demo' | 'computer' | 'plans' | 'cloud' | 'agents' | 'permissions' | 'pair' | 'follow' | 'done';
 /** the two ways through setup after the choice */
 export type SetupPath = 'cloud' | 'local';
 
+/** what AppuBot does, before anything is asked */
+const INTRO_STEPS: readonly OnboardingStep[] = ['welcome', 'tour', 'demo'];
 const CLOUD_STEPS: readonly OnboardingStep[] = ['plans', 'cloud'];
 
 /** The path a step belongs to (none: the steps before the choice). */
 export function pathOf(step: OnboardingStep): SetupPath | null {
-  if (step === 'welcome' || step === 'computer') return null;
+  if (INTRO_STEPS.includes(step) || step === 'computer') return null;
   return CLOUD_STEPS.includes(step) ? 'cloud' : 'local';
 }
 
@@ -26,8 +29,23 @@ export function pathOf(step: OnboardingStep): SetupPath | null {
  */
 export function stepsFor(path: SetupPath | null, o: { offer: boolean; permissions: boolean }): OnboardingStep[] {
   const local: OnboardingStep[] = ['agents', ...(o.permissions ? ['permissions' as const] : []), 'pair', 'follow', 'done'];
-  if (!o.offer) return ['welcome', ...local];
-  return ['welcome', 'computer', ...(path === 'cloud' ? CLOUD_STEPS : local)];
+  if (!o.offer) return [...INTRO_STEPS, ...local];
+  return [...INTRO_STEPS, 'computer', ...(path === 'cloud' ? CLOUD_STEPS : local)];
+}
+
+/** The stage dots at the top of a step: what AppuBot does, where the bots work, setting it up, a phone, done. */
+export const PHASES = ['intro', 'computer', 'setup', 'phone', 'done'] as const;
+export type Phase = (typeof PHASES)[number];
+
+/** The dot a step lights (the cloud path ends on its setup: the app opens on the cloud computer from there). */
+export function phaseOf(step: OnboardingStep): Phase {
+  switch (step) {
+    case 'welcome': case 'tour': case 'demo': return 'intro';
+    case 'computer': return 'computer';
+    case 'plans': case 'cloud': case 'agents': case 'permissions': return 'setup';
+    case 'pair': return 'phone';
+    case 'follow': case 'done': return 'done';
+  }
 }
 
 /** A step saved from before (a relaunch mid-setup, an older version's `cloud` pitch) that still exists on some path. */

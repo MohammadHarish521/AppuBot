@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { AccessibilityPerson, ArrowRight, Bell, Check, Mic, MonitorUp, ShieldCheck } from '../../components/ui/icons';
+import { AccessibilityPerson, Bell, Check, Mic, MonitorUp, ShieldCheck } from '../../components/ui/icons';
 import { Badge, Button, Card, Icon, cn, type ButtonVariant } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
@@ -123,12 +123,8 @@ function MacPermissions({ onNext, onBack }: Nav) {
       body="Allow a few things so bots can see and use your apps. macOS asks once; you can change them any time."
       width="lg"
       onBack={onBack}
-      actions={
-        <>
-          {!required ? <Button size="lg" variant="ghost" onClick={onNext}>Skip for now</Button> : null}
-          <Button size="lg" variant="primary" iconRight={ArrowRight} disabled={!required} onClick={onNext}>Continue</Button>
-        </>
-      }
+      primary={{ title: 'Continue', disabled: !required, onClick: onNext }}
+      secondary={!required ? { title: 'Skip for now', onClick: onNext } : undefined}
     >
       <div className="grid grid-cols-1 items-start gap-5 min-[880px]:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
@@ -226,7 +222,7 @@ function OtherPermissions({ onNext, onBack }: Nav) {
       title="Let your bots help"
       body={PLATFORM === 'win32' ? 'Windows needs no extra permissions. Here’s what bots use.' : 'Nothing to grant here. Here’s what bots use.'}
       onBack={onBack}
-      actions={<Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext}>Continue</Button>}
+      primary={{ title: 'Continue', onClick: onNext }}
     >
       <div className="mx-auto flex max-w-[560px] flex-col gap-2.5">
         <PermissionRows />

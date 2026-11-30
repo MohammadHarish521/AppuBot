@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Provider } from '@appubot/protocol';
 import { providerLogin } from '@appubot/chat-core';
-import { ArrowRight, ChevronDown, RefreshCw } from '../../components/ui/icons';
-import { Button, Icon, cn } from '../../components/ui';
+import { ChevronDown, RefreshCw } from '../../components/ui/icons';
+import { Icon, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { THIS_MACHINE } from '../../lib/platform';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
@@ -96,12 +96,8 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
       title="Choose your AI"
       body="Your bots run on an AI app you already use, with your own plan. Nothing extra to pay."
       onBack={onBack}
-      actions={
-        <>
-          {!selected ? <Button size="lg" variant="ghost" onClick={onNext}>Skip for now</Button> : null}
-          <Button size="lg" variant="primary" iconRight={ArrowRight} loading={saving} disabled={!selected} onClick={() => void proceed()}>Continue</Button>
-        </>
-      }
+      primary={{ title: 'Continue', loading: saving, disabled: !selected, onClick: () => void proceed() }}
+      secondary={!selected ? { title: 'Skip for now', onClick: onNext } : undefined}
     >
       <div className="grid grid-cols-1 gap-2.5 min-[760px]:grid-cols-2">
         {shown.map((p) => (

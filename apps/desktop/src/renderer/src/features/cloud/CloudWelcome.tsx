@@ -28,7 +28,7 @@ import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, Cloud, 
 import { localGateway } from '../../lib/gateway';
 import { IS_MAC, MACHINE } from '../../lib/platform';
 import { ui, useStore, type Modal } from '../../lib/store';
-import { StepShell } from '../onboarding/StepShell';
+import { WelcomeShell } from './WelcomeShell';
 import { PhoneAppCodes } from '../settings/PhoneApps';
 import { STEP_WORDS, estimateBytes, findClash, listNames, summaryText, trimmedText, worthBringing, type ItemState, type PlanItem } from '../transfer/transferPlan';
 import { GroupMembers } from '../transfer/GroupMembers';
@@ -176,7 +176,7 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
   );
   if (!choose) {
     return (
-      <StepShell
+      <WelcomeShell
         width="sm" title={title} actions={action}
         hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? null} /></div>}
         body={looking ? undefined : teamName ? 'Your team’s bots work here day and night.' : `Your bots work here day and night, even with your ${MACHINE} shut.`}
@@ -184,7 +184,7 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
     );
   }
   return (
-    <StepShell width="md" title={title} body="Where should your bots work?" actions={action}>
+    <WelcomeShell width="md" title={title} body="Where should your bots work?" actions={action}>
       <div role="radiogroup" aria-label="Where your bots work" className="mx-auto grid w-full max-w-[640px] grid-cols-2 gap-3">
         <Choice
           on={mode === 'cloud'} onPick={() => onMode('cloud')} tag="Most people pick this"
@@ -198,7 +198,7 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
         />
       </div>
       <p className="mt-5 text-center text-ui text-muted">Nothing is deleted from your {MACHINE}.</p>
-    </StepShell>
+    </WelcomeShell>
   );
 }
 
@@ -280,7 +280,7 @@ function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; on
     if (move) await pauseMacRoutines(items, ended);
   };
   return (
-    <StepShell
+    <WelcomeShell
       width="md" onBack={locked ? undefined : onBack}
       title={move ? 'Move your bots' : 'Copy your bots'}
       body="They come with everything they know."
@@ -375,7 +375,7 @@ function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; on
           </p>
         )}
       </div>
-    </StepShell>
+    </WelcomeShell>
   );
 }
 
@@ -427,7 +427,7 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
   // the computer's agent list not read yet (or an older one without them): Settings › Agents instead
   const listsAi = useStore((s) => s.providers.some((p) => p.id === 'claude-code' || p.id === 'codex'));
   return (
-    <StepShell
+    <WelcomeShell
       width="md" onBack={onBack}
       hero={bots.length ? (
         <div className="mb-6 flex items-end justify-center gap-2 [@media(max-height:760px)]:mb-3">
@@ -459,7 +459,7 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
           <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('channels'))}>Set up</Button>
         </NextRow>
       </div>
-    </StepShell>
+    </WelcomeShell>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Check, RefreshCw, ShieldCheck, Smartphone } from '../../components/ui/icons';
+import { Check, RefreshCw, ShieldCheck, Smartphone } from '../../components/ui/icons';
 import { Button, Card, Icon, Spinner, cn } from '../../components/ui';
 import { PhoneAppCodes } from '../settings/PhoneApps';
 import { MACHINE } from '../../lib/platform';
@@ -30,10 +30,9 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
       title="Take your bots with you"
       body="Chat, approve and watch them work from your phone."
       onBack={onBack}
-      note={connected ? undefined : 'Pair any time in Settings › Devices'}
-      actions={connected
-        ? <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onNext} autoFocus>Continue</Button>
-        : <Button size="lg" variant="secondary" onClick={onNext}>Later</Button>}
+      primary={connected ? { title: 'Continue', onClick: onNext, autoFocus: true } : undefined}
+      secondary={connected ? undefined : { title: 'Skip for now', onClick: onNext }}
+      footnote={connected ? undefined : 'Pair any time in Settings › Devices'}
     >
       {needsSignIn ? <PairSignIn className="mx-auto max-w-[560px] text-left" /> : (
       <div className="mx-auto grid max-w-[680px] grid-cols-1 items-center gap-10 min-[760px]:grid-cols-[272px_minmax(0,1fr)]">

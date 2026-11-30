@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { cloudCacheKey, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
-import { Logo, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { activeComputer, localGateway } from '../../lib/gateway';
-import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
+import { COMPUTER_USE, MACHINE } from '../../lib/platform';
 import { setState } from '../../lib/store';
 import { signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { switchComputer } from '../cloud/cloudClient';
@@ -13,19 +12,23 @@ import { markWhatsNewSeen } from '../whatsNew/WhatsNew';
 import { AgentsStep } from './AgentsStep';
 import { CloudSetupStep } from './CloudSetupStep';
 import { ComputerStep } from './ComputerStep';
+import { DemoStep } from './DemoStep';
 import { DoneStep } from './DoneStep';
 import { FollowStep } from './FollowStep';
 import { PairStep } from './PairStep';
 import { PermissionsStep } from './PermissionsStep';
 import { PlansStep, type PlanPick } from './PlansStep';
 import { cloudOffered, cloudStage, knownStep, pathOf, stepsFor, type OnboardingStep } from './setupFlow';
+import { TourStep } from './TourStep';
+import { StepContext } from './ui';
 import { Welcome } from './Welcome';
+import { cheapestMonthly, cloudPriceLine, promiseLine } from './offer';
 import { EASE_OUT } from '../../lib/motion';
 
 export type { OnboardingStep };
 
 /** every step in one order, for which way a move slides */
-const ORDER: readonly OnboardingStep[] = ['welcome', 'computer', 'plans', 'cloud', 'agents', 'permissions', 'pair', 'follow', 'done'];
+const ORDER: readonly OnboardingStep[] = ['welcome', 'tour', 'demo', 'computer', 'plans', 'cloud', 'agents', 'permissions', 'pair', 'follow', 'done'];
 
 /**
  * Where setup was: granting Screen Recording makes macOS offer to reopen AppuBot, and a checkout in the browser may
@@ -42,7 +45,6 @@ function savedStep(): string | null {
   try { return localStorage.getItem(STEP_KEY); } catch { return null; }
 }
 
-const LOGO_LEFT = IS_MAC ? 'left-[97px]' : 'left-5';
 /** a step slides in from the side it comes from, a little, and fades */
 const SLIDE = {
   enter: (dir: number) => ({ opacity: 0, x: 24 * dir }),
@@ -51,12 +53,13 @@ const SLIDE = {
 };
 
 /**
- * First-run setup, one step at a time. Welcome, then where the bots work (`ComputerStep`): a cloud computer, the main
- * choice (the plans, the browser's sign-in and checkout, the computer being made, then the app opens on it), or this
- * computer (the AI its bots run on, permissions, a phone, X, done). Back on every step, a progress bar once a path is
- * taken, the footer's actions in the same place on each. Finishing on this computer saves `onboarded`, which makes
- * its first bot greet and counts `onboarding_completed`; finishing on the cloud computer puts it on screen (its own
- * first bot greets there: App.tsx) and marks this one set up too, so it is ready whenever it is picked.
+ * First-run setup, one step at a time. What AppuBot does first, before anything is asked: the welcome (what is free
+ * and what is paid, the bots to play with), three slides and a demo bot. Then where the bots work (`ComputerStep`):
+ * a cloud computer (the plans, the browser's sign-in and checkout, the computer being made, then the app opens on it)
+ * or this computer, free (the AI its bots run on, permissions, a phone, X, done). Back on every step, the stage dots
+ * at the top, the main action in the same place at the bottom. Finishing on this computer saves `onboarded`, which
+ * makes its first bot greet; finishing on the cloud computer puts it on screen (its own first bot greets there:
+ * App.tsx) and marks this one set up too, so it is ready whenever it is picked.
  */
 export function Onboarding() {
   const view = useCloud((s) => s.view);
@@ -111,36 +114,29 @@ export function Onboarding() {
     setOpening(false);
   };
 
-  const cheapest = useMemo(() => (view?.catalog?.plans ?? [])
-    .map((p) => p.monthly)
-    .filter((p): p is NonNullable<typeof p> => !!p)
-    .sort((a, b) => a.amount - b.amount)[0]?.display, [view]);
-  // a first plan starts with the trial: the buttons and the lines under them say so, and what its days cost
+  const cheapest = cheapestMonthly(view?.catalog);
+  // a first plan starts with the trial: the lines that sell it say so, and what its days cost
   const trialDays = trialDaysOf(view?.catalog, view?.signedIn ? (view.account ?? {}) : null);
   const trialPrice = trialPriceOf(view?.catalog);
-  const onPath = pathOf(step) !== null;
+  // someone with an account: the browser's sign-in, then their cloud computer (or the plans) from there
+  const signIn = () => { void signInToCloud(); goTo('cloud'); };
 
   return (
     <div className="relative flex h-full flex-col overflow-hidden bg-content">
-      <div className="drag relative flex h-16 shrink-0 items-center justify-center">
-        {step !== 'welcome' ? (
-          // beside macOS's traffic lights; Windows and Linux have their window buttons on the right
-          <div className={cn('absolute top-5', LOGO_LEFT)}><Logo size={24} /></div>
-        ) : null}
-        {/* the steps of the path taken: before the choice there is no telling how many */}
-        {onPath || (!offer && step !== 'welcome') ? <Progress at={i} of={steps.length - 1} /> : null}
-      </div>
+      <StepContext.Provider value={step}>
       <AnimatePresence mode="wait" custom={dir} initial={false}>
         <motion.div
           key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit"
           className="flex min-h-0 flex-1 flex-col"
         >
-          {step === 'welcome' ? <Welcome onNext={next} /> : null}
+          {step === 'welcome' ? <Welcome offer={promiseLine(MACHINE, cheapest, offer)} onNext={next} onSignIn={signIn} /> : null}
+          {step === 'tour' ? <TourStep onNext={next} onBack={back} /> : null}
+          {step === 'demo' ? <DemoStep onNext={next} onBack={back} /> : null}
           {step === 'computer' ? (
             <ComputerStep
-              stage={stage} trialDays={trialDays} trialPrice={trialPrice} cheapest={cheapest}
+              stage={stage} price={cloudPriceLine(cheapest, trialDays, trialPrice)} offered={offer}
               onCloud={cloud} onOwn={own} onBack={back}
-              onHave={stage.kind === 'sign-in' ? () => { void signInToCloud(); goTo('cloud'); } : undefined}
+              onHave={stage.kind === 'sign-in' ? signIn : undefined}
             />
           ) : null}
           {step === 'plans' ? <PlansStep stage={stage} onPicked={(p) => { setPick(p); goTo('cloud'); }} onOwn={own} onBack={back} /> : null}
@@ -167,19 +163,8 @@ export function Onboarding() {
           ) : null}
         </motion.div>
       </AnimatePresence>
+      </StepContext.Provider>
     </div>
   );
 }
 
-/** Steps after the welcome as segments, filled up to this one. */
-function Progress({ at, of }: { at: number; of: number }) {
-  return (
-    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={of} aria-valuenow={at} aria-label={`Step ${at} of ${of}`}>
-      {Array.from({ length: of }, (_, k) => (
-        <span key={k} className="h-[3px] w-7 overflow-hidden rounded-full bg-surface-3">
-          <span className={cn('block h-full origin-left rounded-full bg-fg transition-transform duration-500 ease-reveal', k < at ? 'scale-x-100' : 'scale-x-0')} />
-        </span>
-      ))}
-    </div>
-  );
-}

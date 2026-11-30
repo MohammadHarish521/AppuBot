@@ -1,103 +1,77 @@
 import { motion } from 'motion/react';
-import { CLOUD_ONBOARDING, SETUP_COMPUTER, setupFrom, setupTrialTerms, trialCta, withMachine } from '@appubot/chat-core';
-import { ChevronRight, Clock, Cloud, Laptop, Monitor, type IconComponent } from '../../components/ui/icons';
-import { Button, Icon } from '../../components/ui';
+import { ChevronRight, Cloud, Laptop, type IconComponent } from '../../components/ui/icons';
+import { Icon } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
-import { ProviderLogo } from '../providers/providerLogos';
+import { BotCrew } from './art';
+import { FREE_TAG } from './offer';
 import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
-import { EASE_OUT } from '../../lib/motion';
+import { rise } from './ui';
 
-/** each give's picture: Claude's own mark for the allowance, since its name is what convinces */
-const GIVE_ICONS: Partial<Record<(typeof CLOUD_ONBOARDING.points)[number]['id'], IconComponent>> = { always: Clock, screen: Monitor };
+function Choice({ icon, title, tag, price, line, onClick, delay }: {
+  icon: IconComponent; title: string; tag?: string; price?: string; line: string; onClick: () => void; delay: number;
+}) {
+  return (
+    <motion.button
+      {...rise(delay, 10)}
+      type="button" onClick={onClick}
+      className="ab-press squircle group flex w-full items-center gap-4 rounded-[20px] bg-surface p-5 text-left shadow-[0_0_0_1px_var(--ab-border-subtle)] hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
+    >
+      <span className="squircle flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-fg group-hover:bg-surface-3"><Icon icon={icon} size={23} /></span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-[17px] leading-[22px] font-semibold text-fg">{title}</span>
+          {tag ? <span className="ab-pill flex h-[22px] items-center rounded-[6px] bg-success-soft px-2 text-[12.5px] font-semibold text-success">{tag}</span> : null}
+        </span>
+        {price ? <span className="text-[14.5px] leading-[19px] font-medium text-fg">{price}</span> : null}
+        <span className="text-[14px] leading-[19px] text-fg-2">{line}</span>
+      </span>
+      <Icon icon={ChevronRight} size={18} className="shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5" />
+    </motion.button>
+  );
+}
 
-/** what the card's button does and says, from where the person stands with a cloud computer */
-function cardAction(stage: CloudStage, trialDays: number, trialPrice?: string, cheapest?: string): { label: string; terms: string } {
+/** what the cloud computer's card says, from where the person stands with one */
+function cloudCard(stage: CloudStage, price: string): { title: string; price?: string; line: string } {
   switch (stage.kind) {
-    case 'ready': return { label: `Open ${stage.name}`, terms: 'It is ready, and your bots are there.' };
-    case 'making': return { label: 'See how it is going', terms: 'Your cloud computer is being set up.' };
-    case 'held': return { label: 'See what it needs', terms: stage.label };
-    default: {
-      const from = cheapest ? ` ${setupFrom(trialDays, cheapest)}.` : '';
-      return { label: trialDays > 0 ? trialCta(trialDays, trialPrice) : CLOUD_ONBOARDING.cta, terms: `${setupTrialTerms(trialDays, trialPrice)}${from}` };
-    }
+    case 'ready': return { title: `Open ${stage.name}`, line: 'It is ready, and your bots are there.' };
+    case 'making': return { title: 'Your cloud computer', line: 'It is being set up. See how it is going.' };
+    case 'held': return { title: 'Your cloud computer', line: stage.label };
+    default: return { title: 'Get a cloud computer', price, line: `Always on, nothing to set up. Bots keep working with this ${MACHINE} off.` };
   }
 }
 
 /**
- * Setup's second screen: where the bots work. One main action, the cloud computer (a card in the accent with
- * "Recommended", what it gives and the screen's only filled button), and this computer as a quiet link under it: how
- * a subscription app lays such a choice out, and how the phone app's Home does. Someone who has a cloud computer
- * already gets it as the card's button; signed out, "I already have a cloud computer" signs in.
+ * Where the bots work: both ways, the cloud computer first with its exact price ("3 days for $1, then from $19/mo":
+ * offer.ts), then this computer, tagged Free. The cloud computer opens the plans; this computer goes on to the AI its
+ * bots run on. Someone signed out who has an account signs in from the quiet link under them.
  */
-export function ComputerStep({ stage, trialDays, trialPrice, cheapest, onCloud, onOwn, onHave, onBack }: {
+export function ComputerStep({ stage, price, offered, onCloud, onOwn, onHave, onBack }: {
   stage: CloudStage;
-  trialDays: number;
-  /** what the trial's days cost ("$1"), absent while they are free */
-  trialPrice?: string | undefined;
-  /** the cheapest plan's monthly price, once the catalog has come */
-  cheapest?: string;
+  /** the cloud computer's price line */
+  price: string;
+  /** the cloud computer can be had here (else only this computer) */
+  offered: boolean;
   onCloud: () => void;
   onOwn: () => void;
   /** signed out: sign in to find the computer they have */
   onHave?: () => void;
   onBack: () => void;
 }) {
-  const c = SETUP_COMPUTER;
-  const action = cardAction(stage, trialDays, trialPrice, cheapest);
+  const cloud = cloudCard(stage, price);
+  const own = { title: `Use this ${MACHINE}`, line: `Bots work here with an AI app you already use, while this ${MACHINE} is on.` };
   return (
-    <StepShell title={c.title} body={c.body} width="md" onBack={onBack}>
-      <div className="mx-auto flex w-full max-w-[660px] flex-col items-center">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease: EASE_OUT }}
-          className="relative w-full rounded-[24px] border-[1.5px] border-accent bg-accent-soft p-5 [@media(max-height:720px)]:p-4"
-        >
-          {/* a tag on the card's top edge, so the title keeps its line */}
-          <span className="ab-pill squircle absolute -top-3 right-5 flex h-6 items-center rounded-[7px] bg-accent px-3 text-note font-medium text-white">{c.cloud.tag}</span>
-          <div className="flex items-center gap-3.5">
-            <span className="ab-pill flex size-[46px] shrink-0 items-center justify-center rounded-[14px] bg-accent text-white"><Icon icon={Cloud} size={24} /></span>
-            <div className="min-w-0">
-              <h2 className="text-[17px] leading-snug font-semibold text-fg">{c.cloud.title}</h2>
-              <p className="text-copy leading-snug text-fg-2">{c.cloud.line}</p>
-            </div>
-          </div>
-          <ul className="mt-5 grid gap-3.5 min-[700px]:grid-cols-3 [@media(max-height:720px)]:mt-4">
-            {CLOUD_ONBOARDING.points.map((p) => {
-              const icon = GIVE_ICONS[p.id];
-              return (
-                <li key={p.id} className="flex gap-3 min-[700px]:flex-col min-[700px]:gap-2.5">
-                  <span className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-content">
-                    {icon ? <Icon icon={icon} size={18} className="text-accent" /> : <ProviderLogo id="claude-code" size={18} />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-copy font-medium text-fg">{p.title}</span>
-                    <span className="mt-0.5 block text-note leading-snug text-fg-2">{withMachine(p.line, MACHINE)}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          <Button variant="accent" size="xl" className="mt-5 h-11 w-full justify-center text-lead font-semibold [@media(max-height:720px)]:mt-4" onClick={onCloud} autoFocus>
-            {action.label}
-          </Button>
-          <p className="mt-2.5 text-center text-ui text-muted">{action.terms}</p>
-        </motion.div>
-
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.2 }} className="mt-4 flex flex-col items-center gap-0.5">
-          <button
-            type="button" onClick={onOwn}
-            className="ab-press ab-pill squircle no-drag flex h-10 items-center gap-2 rounded-control-lg px-4 text-copy font-medium text-fg-2 hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
-          >
-            <Icon icon={Laptop} size={17} />
-            {withMachine(c.own, MACHINE)}
-            <Icon icon={ChevronRight} size={15} className="text-muted" />
-          </button>
-          {onHave ? (
-            <button type="button" onClick={onHave} className="ab-pill squircle no-drag rounded-control-sm px-3 py-1.5 text-ui text-muted hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
-              {c.have}
-            </button>
-          ) : null}
-        </motion.div>
+    <StepShell
+      hero={<BotCrew scale={1.1} />}
+      title="Give your bots a computer"
+      body="They do their work on a computer. Pick one now; you can add the other any time."
+      width="lg"
+      onBack={onBack}
+      secondary={onHave ? { title: 'I have an account · Sign in', onClick: onHave } : undefined}
+    >
+      <div className={offered ? 'mx-auto grid max-w-[820px] grid-cols-1 gap-3 min-[900px]:grid-cols-2' : 'mx-auto max-w-[420px]'}>
+        {offered ? <Choice icon={Cloud} title={cloud.title} price={cloud.price} line={cloud.line} onClick={onCloud} delay={0.14} /> : null}
+        <Choice icon={Laptop} title={own.title} tag={FREE_TAG} line={own.line} onClick={onOwn} delay={offered ? 0.2 : 0.14} />
       </div>
     </StepShell>
   );

@@ -1,5 +1,9 @@
 /** Where AppuBot lives outside the app: shared by Settings › About's links and onboarding. */
 
+/** the site's terms and privacy policy (setup's welcome links them) */
+export const TERMS_URL = 'https://appubot.com/terms';
+export const PRIVACY_URL = 'https://appubot.com/privacy';
+
 /** AppuBot's X account (the same as the website's). */
 export const X_HANDLE = '@AppuBot_';
 export const X_URL = 'https://x.com/AppuBot_';

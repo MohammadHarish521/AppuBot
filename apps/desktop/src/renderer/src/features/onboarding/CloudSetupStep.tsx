@@ -1,14 +1,15 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { SETUP_COMPUTER, setupTrialTerms, withMachine } from '@appubot/chat-core';
-import { ArrowRight, Check, Cloud, ExternalLink, type IconComponent } from '../../components/ui/icons';
-import { Button, Icon, Spinner } from '../../components/ui';
+import { Check, Cloud, ExternalLink, type IconComponent } from '../../components/ui/icons';
+import { Icon, Spinner } from '../../components/ui';
 import { MACHINE, THIS_MACHINE } from '../../lib/platform';
 import { buyCloud, loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { SOLD_OUT_TEXT } from '../cloud/names';
 import type { PlanPick } from './PlansStep';
 import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
+import type { StepAction } from './ui';
 
 /** how often the account is read while the browser has the sign-in or the checkout, or the computer is being made */
 const WATCH_MS = 4000;
@@ -20,14 +21,14 @@ function Mark({ icon, tone = 'accent', spin }: { icon?: IconComponent; tone?: 'a
   return (
     <motion.span
       initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
-      className={`ab-pill mb-6 flex size-16 items-center justify-center rounded-[20px] ${look}`}
+      className={`ab-pill flex size-20 items-center justify-center rounded-[24px] ${look}`}
     >
-      {spin ? <Spinner size={24} /> : icon ? <Icon icon={icon} size={28} /> : null}
+      {spin ? <Spinner size={28} /> : icon ? <Icon icon={icon} size={34} /> : null}
     </motion.span>
   );
 }
 
-interface Screen { mark: ReactNode; title: string; body: ReactNode; note?: string; primary?: ReactNode; second?: ReactNode; /** a quiet link under the note: the way on with this computer, where the footer's buttons are taken */ quiet?: boolean }
+interface Screen { mark: ReactNode; title: string; body: ReactNode; note?: string; primary?: StepAction; second?: { title: string; onClick: () => void }; /** a quiet link under the note: the way on with this computer, where the footer's buttons are taken */ quiet?: boolean }
 
 /**
  * Setup's cloud path after a plan is picked: the browser has the sign-in, then the checkout, then the computer is
@@ -68,7 +69,7 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
   }, [ready?.team, ready?.name]);
 
   const own = withMachine(SETUP_COMPUTER.own, MACHINE);
-  const useOwn = <Button size="lg" variant="ghost" onClick={onOwn}>{own}</Button>;
+  const useOwn = { title: own, onClick: onOwn };
   const screen = ((): Screen => {
     switch (stage.kind) {
       case 'loading':
@@ -78,7 +79,7 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
           mark: <Mark icon={ExternalLink} />,
           title: 'Sign in in your browser',
           body: 'The sign-in page is open in your browser. Sign in there and come back: this screen carries on by itself.',
-          primary: <Button size="lg" variant="primary" loading={!!busy.signIn} onClick={() => void signInToCloud()}>Open the page again</Button>,
+          primary: { title: 'Open the page again', loading: !!busy.signIn, onClick: () => void signInToCloud() },
           second: useOwn,
         };
       case 'plans':
@@ -88,14 +89,14 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
           body: 'The checkout is open in your browser. Once it is done, your cloud computer is set up and this screen carries on by itself.',
           // a code takes the trial's place: no trial terms to read
           ...(pick.code ? {} : { note: setupTrialTerms(trialDays, trialPrice) }),
-          primary: <Button size="lg" variant="primary" loading={!!busy.checkout} onClick={() => void buyCloud(pick.plan, pick.interval, pick.members, pick.code)}>Open the checkout again</Button>,
-          second: <Button size="lg" variant="ghost" onClick={onPlans}>Pick another plan</Button>,
+          primary: { title: 'Open the checkout again', loading: !!busy.checkout, onClick: () => void buyCloud(pick.plan, pick.interval, pick.members, pick.code) },
+          second: { title: 'Pick another plan', onClick: onPlans },
           quiet: true,
         } : {
           mark: <Mark icon={Cloud} tone="quiet" />,
           title: 'No cloud computer here yet',
           body: stage.invites.length ? 'This account has no cloud computer yet, but a team has invited you. The plans have it.' : 'This account has no cloud computer yet. Pick a plan to get one.',
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onPlans} autoFocus>See plans</Button>,
+          primary: { title: 'See plans', onClick: onPlans },
           second: useOwn,
         };
       case 'making':
@@ -105,14 +106,14 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
           body: stage.line || 'This takes a few minutes.',
           note: `You can wait here, or set up ${THIS_MACHINE} meanwhile: your cloud computer is in the sidebar’s computer menu once it is ready.`,
           // paid for and on its way: this computer is as well, not instead
-          second: <Button size="lg" variant="ghost" onClick={onOwn}>{`Set up ${THIS_MACHINE} meanwhile`}</Button>,
+          second: { title: `Set up ${THIS_MACHINE} meanwhile`, onClick: onOwn },
         };
       case 'ready':
         return {
           mark: <Mark icon={Check} tone="success" />,
           title: `${stage.name} is ready`,
           body: `Your bots work there, day and night, with Claude included. You can set up ${THIS_MACHINE} too, any time, from the computer menu.`,
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} loading={opening} onClick={() => onOpen(stage.team)} autoFocus>Open it</Button>,
+          primary: { title: 'Open it', loading: opening, onClick: () => onOpen(stage.team) },
         };
       case 'held':
         return {
@@ -120,14 +121,14 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
           title: stage.label,
           body: stage.line,
           note: 'Billing has what to do, in Settings once setup is done.',
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onOwn} autoFocus>{`Set up ${THIS_MACHINE} for now`}</Button>,
+          primary: { title: `Set up ${THIS_MACHINE} for now`, onClick: onOwn },
         };
       case 'sold-out':
         return {
           mark: <Mark icon={Cloud} tone="quiet" />,
           title: 'Sold out for now',
           body: SOLD_OUT_TEXT,
-          primary: <Button size="lg" variant="primary" iconRight={ArrowRight} onClick={onOwn} autoFocus>{`Set up ${THIS_MACHINE}`}</Button>,
+          primary: { title: `Set up ${THIS_MACHINE}`, onClick: onOwn },
         };
     }
   })();
@@ -139,7 +140,8 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
       body={screen.body}
       width="sm"
       onBack={opening ? undefined : onBack}
-      actions={<>{screen.second}{screen.primary}</>}
+      primary={screen.primary}
+      secondary={screen.second}
     >
       {screen.note ? <p className="text-center text-ui leading-relaxed text-balance text-muted">{screen.note}</p> : null}
       {screen.quiet ? (

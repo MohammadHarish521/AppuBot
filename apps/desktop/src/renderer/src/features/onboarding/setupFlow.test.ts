@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CloudAccountView } from '@appubot/protocol';
 import { mockCloudView } from '../../dev/mockCloud';
 import { lastCloudComputer } from '../cloud/cloudClient';
-import { cloudOffered, cloudStage, knownStep, pathOf, stepsFor } from './setupFlow';
+import { PHASES, cloudOffered, cloudStage, knownStep, pathOf, phaseOf, stepsFor, type OnboardingStep } from './setupFlow';
 
 type State = Parameters<typeof mockCloudView>[0];
 /** the account alone: the mock remembers the teams of the state asked for before */
@@ -14,19 +14,33 @@ function view(state: State): CloudAccountView {
 const withTeams = (state: State): CloudAccountView => mockCloudView(state);
 
 describe('first-run setup', () => {
-  it('asks where the bots work, then goes one of two ways', () => {
+  it('shows what AppuBot does first, asks where the bots work, then goes one of two ways', () => {
     const o = { offer: true, permissions: true };
-    expect(stepsFor(null, o)).toEqual(['welcome', 'computer', 'agents', 'permissions', 'pair', 'follow', 'done']);
-    expect(stepsFor('local', o)).toEqual(['welcome', 'computer', 'agents', 'permissions', 'pair', 'follow', 'done']);
+    expect(stepsFor(null, o)).toEqual(['welcome', 'tour', 'demo', 'computer', 'agents', 'permissions', 'pair', 'follow', 'done']);
+    expect(stepsFor('local', o)).toEqual(['welcome', 'tour', 'demo', 'computer', 'agents', 'permissions', 'pair', 'follow', 'done']);
     // the cloud computer needs none of this computer's setup
-    expect(stepsFor('cloud', o)).toEqual(['welcome', 'computer', 'plans', 'cloud']);
+    expect(stepsFor('cloud', o)).toEqual(['welcome', 'tour', 'demo', 'computer', 'plans', 'cloud']);
     expect(stepsFor('local', { offer: true, permissions: false })).not.toContain('permissions');
-    // nothing to choose where the cloud computer can't be had
-    expect(stepsFor(null, { offer: false, permissions: true })).toEqual(['welcome', 'agents', 'permissions', 'pair', 'follow', 'done']);
+    // nothing to choose where the cloud computer can't be had; the welcome, slides and demo stay
+    expect(stepsFor(null, { offer: false, permissions: true })).toEqual(['welcome', 'tour', 'demo', 'agents', 'permissions', 'pair', 'follow', 'done']);
+  });
+
+  it('lights one stage dot per step, in order along either path', () => {
+    for (const path of ['local', 'cloud'] as const) {
+      const dots = stepsFor(path, { offer: true, permissions: true }).map((s) => PHASES.indexOf(phaseOf(s)));
+      expect(dots).toEqual([...dots].sort((a, b) => a - b));
+    }
+    expect((['welcome', 'tour', 'demo'] as OnboardingStep[]).map(phaseOf)).toEqual(['intro', 'intro', 'intro']);
+    expect(phaseOf('computer')).toBe('computer');
+    expect(phaseOf('plans')).toBe('setup');
+    expect(phaseOf('pair')).toBe('phone');
+    expect(phaseOf('done')).toBe('done');
   });
 
   it('knows each step’s path, and a step saved by an older version', () => {
     expect(pathOf('welcome')).toBeNull();
+    expect(pathOf('tour')).toBeNull();
+    expect(pathOf('demo')).toBeNull();
     expect(pathOf('computer')).toBeNull();
     expect(pathOf('plans')).toBe('cloud');
     expect(pathOf('cloud')).toBe('cloud');
@@ -35,6 +49,7 @@ describe('first-run setup', () => {
     // granting Screen Recording relaunches into the same step; a checkout may outlast a quit
     expect(knownStep('permissions', o)).toBe('permissions');
     expect(knownStep('cloud', o)).toBe('cloud');
+    expect(knownStep('demo', o)).toBe('demo');
     expect(knownStep('made-up', o)).toBe('welcome');
     expect(knownStep(null, o)).toBe('welcome');
     expect(knownStep('permissions', { offer: true, permissions: false })).toBe('welcome');

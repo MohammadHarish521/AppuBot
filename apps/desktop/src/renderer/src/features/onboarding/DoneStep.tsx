@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { SETUP_LATER, cloudPromoCta, withMachine } from '@appubot/chat-core';
 import { ArrowRight, CalendarClock, Cloud, FolderSearch, MousePointerClick, type IconComponent } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Spinner, cn } from '../../components/ui';
+import { BotAvatar, Icon, Spinner, cn } from '../../components/ui';
 import { sendMessage } from '../../lib/actions';
 import { COMPUTER_USE, MACHINE, PLATFORM } from '../../lib/platform';
 import { ui, useStore } from '../../lib/store';
@@ -53,16 +53,10 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0, 
       title="You’re all set"
       body={bot ? <>{bot.name} is ready. Try one of these, or just say hi.</> : 'Try one of these, or just say hi.'}
       hero={
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.25, 1, 0.5, 1] }} className="mb-7">
-          <BotAvatar bot={bot} color={bot ? undefined : '#E87031'} size={96} cheerKey={cheer} />
-        </motion.div>
+        <BotAvatar bot={bot} color={bot ? undefined : '#E87031'} size={124} cheerKey={cheer} />
       }
       onBack={onBack}
-      actions={
-        <Button size="lg" variant="primary" iconRight={ArrowRight} loading={finishing && !sending} disabled={!!sending} onClick={() => { if (bot) ui.selectBot(bot.id); void onFinish(); }} autoFocus>
-          {bot ? `Say hi to ${bot.name}` : 'Start'}
-        </Button>
-      }
+      primary={{ title: bot ? `Say hi to ${bot.name}` : 'Start', loading: finishing && !sending, disabled: !!sending, onClick: () => { if (bot) ui.selectBot(bot.id); void onFinish(); } }}
     >
       <div className={cn('grid w-full gap-3', TRY.length === 3 ? 'min-[760px]:grid-cols-3' : 'min-[760px]:grid-cols-2')}>
         {TRY.map((t, i) => (

@@ -54,7 +54,7 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
       body="Every plan is a computer of their own in the cloud, on day and night. Change or cancel any time."
       width="xl" tight
       onBack={onBack}
-      actions={<Button size="lg" variant="ghost" onClick={onOwn}>{own}</Button>}
+      secondary={{ title: own, onClick: onOwn }}
     >
       {invites.map((i) => (
         <div key={i.id} className="mx-auto mb-4 flex w-full max-w-[640px] items-center gap-3 squircle rounded-card bg-surface px-4 py-3 shadow-raised">

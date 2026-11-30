@@ -9,6 +9,16 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1130.4',
+    features: [
+      {
+        id: 'first-run-intro',
+        title: 'A new first run',
+        description: 'A new install now shows what AppuBot does before it asks anything: bots to pick up and throw, three short slides and a demo bot to try. Then you choose where your bots work: a cloud computer, or this computer for free.',
+      },
+    ],
+  },
+  {
     version: '2026.1130.3',
     features: [
       {

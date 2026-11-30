@@ -1,76 +1,83 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import type { BotShape } from '@appubot/protocol';
-import { ArrowRight } from '../../components/ui/icons';
-import { BotAvatar, Button } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
-import { useStore } from '../../lib/store';
-import { EASE_OUT } from '../../lib/motion';
+import { PRIVACY_URL, TERMS_URL } from '../../lib/links';
+import { native } from '../../lib/native';
+import { Playground, heapHeight } from './Playground';
+import { useReducedMotion } from './mocks';
+import { Cta, Headline, rise } from './ui';
 
+/** the room the still crew takes at the bottom (Reduce motion) */
+const STILL_CREW_HEIGHT = 230;
 
-/** the crew around AppuBot's own bot: a few of the looks a bot can have, smaller and further out */
-const CREW: { shape: BotShape; color: string; size: number; x: number; lift: number }[] = [
-  { shape: 'drop', color: '#16C47A', size: 46, x: -178, lift: 0 },
-  { shape: 'squircle', color: '#2E8EFF', size: 68, x: -112, lift: 0 },
-  { shape: 'hex', color: '#9A68FF', size: 68, x: 112, lift: 0 },
-  { shape: 'cloud', color: '#FFA826', size: 46, x: 178, lift: 0 },
-];
+function useWindowSize(): { w: number; h: number } {
+  const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  useEffect(() => {
+    const f = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', f);
+    return () => window.removeEventListener('resize', f);
+  }, []);
+  return size;
+}
 
-/** a bot standing on the floor, with its soft shadow; pops up after `delay` */
-function Standing({ children, size, x, lift = 0, delay }: { children: ReactNode; size: number; x: number; lift?: number; delay: number }) {
+function LinkText({ title, url }: { title: string; url: string }) {
   return (
-    <motion.div
-      className="absolute bottom-0 left-1/2 flex flex-col items-center"
-      style={{ x: x - size / 2, marginBottom: lift }}
-      initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay, ease: EASE_OUT }}
-    >
-      {children}
-      <span className="mt-1 h-[6px] rounded-[50%] bg-[radial-gradient(closest-side,rgba(0,0,0,.16),transparent)] dark:bg-[radial-gradient(closest-side,rgba(0,0,0,.6),transparent)]" style={{ width: size * 0.78 }} />
-    </motion.div>
+    <button type="button" onClick={() => void native().openExternal(url)} className="no-drag rounded-[6px] px-1 text-note text-muted underline underline-offset-2 hover:text-fg-2">
+      {title}
+    </button>
   );
 }
 
-const reveal = (delay: number) => ({
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.6, delay, ease: EASE_OUT },
-});
-
 /**
- * The first screen: AppuBot's bot and its crew, alive, "Meet AppuBot", one line and Get started. Nothing to skip to:
- * the next screen is the one choice setup asks for (where the bots work), and every step after has its own way past.
+ * The first screen: what AppuBot does and, right under it, what is free and what is paid ("Free on this Mac · Cloud
+ * computer from $19/mo", the price from the catalog: offer.ts). The bots heap at the bottom of the window, to pick up
+ * and throw (Playground.tsx). Continue goes on to the three slides and the demo bot, before anything is asked;
+ * someone who has an account signs in from the small link instead (the browser's sign-in, then their cloud computer).
  */
-export function Welcome({ onNext }: { onNext: () => void }) {
-  const appu = useStore((s) => s.bots[0]);
-  // the bot cheers once it has landed
-  const [cheer, setCheer] = useState(0);
-  useEffect(() => {
-    const t = setTimeout(() => setCheer(1), 900);
-    return () => clearTimeout(t);
-  }, []);
+export function Welcome({ offer, onNext, onSignIn, signingIn }: {
+  /** "Free on this Mac · Cloud computer from $19/mo" */
+  offer: string;
+  onNext: () => void;
+  onSignIn: () => void;
+  signingIn?: boolean;
+}) {
+  const reduced = useReducedMotion();
+  const { w, h } = useWindowSize();
+  const [free, paid] = offer.split(' · ');
+  const below = reduced ? STILL_CREW_HEIGHT : heapHeight(w, h);
+  // "Go on, pick one up", until one is
+  const [grabbed, setGrabbed] = useState(false);
+
   return (
-    <div className="flex min-h-0 flex-1 overflow-y-auto px-10">
-      <div className="m-auto flex w-full max-w-[640px] flex-col items-center py-8 text-center">
-        <div className="relative h-[160px] w-[440px] max-w-full">
-          {CREW.map((c, i) => (
-            <Standing key={c.shape} size={c.size} x={c.x} lift={c.lift} delay={0.25 + 0.08 * Math.abs(i - 1.5)}>
-              <BotAvatar shape={c.shape} color={c.color} size={c.size} />
-            </Standing>
-          ))}
-          <Standing size={132} x={0} delay={0.05}>
-            <BotAvatar bot={appu} color={appu ? undefined : '#E87031'} size={132} cheerKey={cheer} />
-          </Standing>
-        </div>
-        <motion.h1 {...reveal(0.35)} className="mt-9 font-display text-[46px] leading-[1.05] font-medium tracking-display text-fg">
-          Meet AppuBot
-        </motion.h1>
-        <motion.p {...reveal(0.45)} className="mt-3 text-title leading-relaxed text-fg-2">
-          Give a bot a job. It gets it done on a computer of its own, or on your {MACHINE}.
-        </motion.p>
-        <motion.div {...reveal(0.55)} className="mt-10 flex flex-col items-center gap-3">
-          <Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onNext} className="min-w-[180px]" autoFocus>Get started</Button>
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="drag absolute inset-x-0 top-0 h-12" />
+      <div className="relative z-[1] flex flex-col items-center justify-center px-10 text-center" style={{ height: Math.max(380, h - below) }}>
+        <motion.div {...rise(0.05, 14)}>
+          <Headline className="max-w-[760px] text-[54px] leading-[1.06] [@media(max-height:760px)]:text-[44px]">Bots that work on a computer for you</Headline>
         </motion.div>
+        <motion.div {...rise(0.15, 8)} className="mt-4 flex flex-col items-center gap-1" aria-label={offer}>
+          <span className="text-[19px] leading-[26px] font-semibold text-fg">{free}</span>
+          {paid ? <span className="text-[17px] leading-[24px] text-fg-2">{paid}</span> : null}
+        </motion.div>
+        <motion.div {...rise(0.25, 8)} className="mt-7 flex flex-col items-center gap-2 [@media(max-height:760px)]:mt-5">
+          <Cta title="Continue" onClick={onNext} />
+          <button
+            type="button" onClick={onSignIn} disabled={signingIn}
+            className="no-drag squircle flex h-9 items-center rounded-[10px] px-3 text-[15px] text-fg-2 hover:bg-surface-2 disabled:opacity-60"
+          >
+            I have an account ·&nbsp;<span className="font-semibold text-fg">{signingIn ? 'Signing in…' : 'Sign in'}</span>
+          </button>
+          <div className="flex gap-3">
+            <LinkText title="Terms" url={TERMS_URL} />
+            <LinkText title="Privacy" url={PRIVACY_URL} />
+          </div>
+        </motion.div>
+        {reduced ? null : (
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: grabbed ? 0 : 1 }} transition={{ duration: grabbed ? 0.26 : 0.6, delay: grabbed ? 0 : 1.6 }} className="mt-3 text-note text-muted">
+            Go on, pick one up
+          </motion.p>
+        )}
       </div>
+      <Playground onGrab={() => setGrabbed(true)} />
     </div>
   );
 }
