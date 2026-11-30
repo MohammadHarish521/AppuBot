@@ -1,7 +1,8 @@
-// Mermaid diagrams in chat markdown (after T3 Code's MermaidDiagram, MIT): a ```mermaid block draws once its reply
+// Mermaid diagrams in chat markdown: a ```mermaid block draws once its reply
 // stops streaming (`CodeBlock` in Markdown.tsx). Mermaid (~1 MB) loads in a lazy chunk the first time one is shown;
 // renders run one at a time (initialize() is global) and are cached by theme + source; the SVG is sanitised again
 // on top of Mermaid's strict mode and drawn at its own size, so a wide one scrolls inside its block.
+// Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md).
 import { useEffect, useState } from 'react';
 import type { Mermaid } from 'mermaid';
 import type { DOMPurify } from 'dompurify';

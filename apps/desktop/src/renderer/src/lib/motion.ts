@@ -15,7 +15,7 @@ import type { Transition } from 'motion/react';
 /** ease-out for anything that isn't a spring (fades, colour) */
 export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 export const EASE_IN = [0.4, 0, 1, 1] as const;
-/** Tailwind's `ease-out`, T3 Code's for Settings */
+/** Tailwind's `ease-out`, used for Settings */
 export const EASE_T3_OUT = [0, 0, 0.2, 1] as const;
 
 export const SPRING = {

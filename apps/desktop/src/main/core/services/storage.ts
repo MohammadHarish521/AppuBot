@@ -1,6 +1,6 @@
 /**
  * Settings › Storage (`storage.summary` / `storage.clean`): how much room AppuBot takes, and clearing out what's old
- * (after T3 Code's Storage settings). Every file a chat shows lives in `<filesDir>/<id>/` (FilesService); one older
+ * (files and logs past their age). Every file a chat shows lives in `<filesDir>/<id>/` (FilesService); one older
  * than `settings.storage.filesDays` is deleted with its record (0 keeps them), and so is a folder no record names any
  * more (the registry keeps the newest 5000, so the gateway can't serve an older one anyway). AppuBot's own daily log
  * files (`appubot-YYYY-MM-DD.log`) go after `logsDays`. Runs a few minutes after launch, twice a day, and when the

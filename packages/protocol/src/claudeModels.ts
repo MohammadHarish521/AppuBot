@@ -1,11 +1,11 @@
 /**
- * Claude Code's model picker, the way Synara builds it: what Claude Code itself lists (Default and each family's
+ * Claude Code's model picker (catalog adapted from Synara, MIT): what Claude Code itself lists (Default and each family's
  * newest: Fable, Opus, Sonnet, Haiku, so a new model shows up by itself) plus a built-in catalog of the older
- * versions, the one in Synara's `packages/contracts/src/model.ts` (`claudeAgent`). AppuBot hands the catalog to Claude
+ * versions still offered (`CLAUDE_MODEL_CATALOG`, newest first). AppuBot hands the catalog to Claude
  * Code as a `modelPicker` lineup in the settings every Claude session starts with (agent-runtime
  * `providerSessionMeta`, the adapter's `_meta.claudeCode.options.settings`: nothing is written to disk); Claude Code
  * adds those rows after its own, skips one its own rows already cover (Opus 5.5 is its `opus`) and drops one the
- * account can't use. `tidyModels` then puts the list in Synara's order. Needs Claude Code 2.1.242 or later (older
+ * account can't use. `tidyModels` then puts the list in family order. Needs Claude Code 2.1.242 or later (older
  * versions ignore the setting and list only their own rows).
  */
 import { labelFreeModels } from './freeModels';
@@ -32,7 +32,7 @@ export function claudeSessionSettings(keep: (model: string) => boolean = () => t
 }
 
 const RAW_ID = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/;
-/** Synara's order: strongest family first, newest version first within it */
+/** Family order: strongest family first, newest version first within it */
 const FAMILY_ORDER = ['fable', 'opus', 'sonnet', 'haiku'];
 
 /** A Claude row's family and version, from its id (`claude-opus-4-6`) or, for a family alias (`opus`), its name ("Opus 5.5"). */
@@ -46,7 +46,7 @@ function claudeRank(m: { id: string; name: string }): { family: number; version:
 
 /**
  * Tidies a model list as an agent reports it. A row left unnamed (its name is still the raw id) gets one
- * (`claude-opus-4-6` → "Opus 4.6"). When the list is Claude's (it has family rows), the family rows go in Synara's
+ * (`claude-opus-4-6` → "Opus 4.6"). When the list is Claude's (it has family rows), the family rows go in family
  * order (Fable, Opus, Sonnet, Haiku; newest first) after anything else (Default). Other agents' lists come back as
  * they are.
  */

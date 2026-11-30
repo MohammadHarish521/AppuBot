@@ -21,7 +21,7 @@ import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAn
 import { SectionLoading, SettingsEmptyState } from './shared';
 
 /*
- * Settings › Billing (the 2026-11-05 revamp, direction A "Plan cards", after Vercel's and Cursor's billing pages):
+ * Settings › Billing (the 2026-11-05 revamp, direction A "Plan cards"):
  *  - invites waiting for this person on top, each a card with Decline / Join;
  *  - Your plan(s): a card per computer: the person's own ("Sarthak’s Cloud Computer") and each team's with a cloud tile (a team's in its colour), or Free
  *    on this Mac. A card has a status badge, one action (Change plan) and a ⋯ menu, a coloured band when something

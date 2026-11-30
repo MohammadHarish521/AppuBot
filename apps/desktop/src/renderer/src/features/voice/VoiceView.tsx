@@ -1,4 +1,4 @@
-// Voice mode's screen, ChatGPT-style: it takes the chat column over (the header strip stays) with the bot's orb and
+// Voice mode's screen: it takes the chat column over (the header strip stays) with the bot's orb and
 // the captions under it (what you said, or the sentence being read) centred in the space above a round mic (mute)
 // and X (end); a soft tone marks it ready, a mute, an unmute and the end (`earcons.ts`). Tapping the orb while the
 // bot speaks cuts the reading short. Everything said lands in the thread, so leaving shows it. Escape ends it.

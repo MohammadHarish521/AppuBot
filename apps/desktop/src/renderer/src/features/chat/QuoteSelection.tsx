@@ -1,4 +1,4 @@
-// Quote a reply (T3 Code's "Cite in composer"): select text inside one of the bot's replies and a small "Quote" button
+// Quote a reply: select text inside one of the bot's replies and a small "Quote" button
 // floats above the selection; it hands the words to the composer (QUOTE_EVENT), which shows them as a quote above your
 // message and sends them as a Markdown quote before it, so the bot knows exactly what you mean.
 import { useEffect, useState } from 'react';

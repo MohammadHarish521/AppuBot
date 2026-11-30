@@ -1,7 +1,6 @@
 /**
  * Profile rows in Settings › Providers' agent list: more than one account of Claude Code, Codex or Google Antigravity.
- * Each profile is the same agent with a config folder of its own (its own login, settings and sessions), like Synara's
- * Claude profiles. Under an agent that has them come its profiles (ProviderItem), then the folders found on this Mac
+ * Each profile is the same agent with a config folder of its own (its own login, settings and sessions). Under an agent that has them come its profiles (ProviderItem), then the folders found on this Mac
  * (Synara's, `~/.claude-*`, `~/.codex-*`) with Add, which keeps them as they are, already signed in; then "Add
  * profile", which makes an empty folder and opens its login (in Terminal, or Antigravity's own in the browser).
  */

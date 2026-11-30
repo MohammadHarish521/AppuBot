@@ -40,7 +40,7 @@ export type IconComponent = ForwardRefExoticComponent<IconProps & RefAttributes<
 /** Kept so older call sites typed with lucide's name still compile. */
 export type LucideIcon = IconComponent;
 
-/** Slightly lighter than Hugeicons' 1.5 default reads too thin on glass; 1.8 matches Akeru's AppIcon. */
+/** Hugeicons' 1.5 default reads too thin on glass, so icons draw a little heavier, at 1.8. */
 export const ICON_STROKE = 1.8;
 /** Line width in CSS px of icons up to 24px, so they all read with one weight. */
 export const UI_LINE_PX = 1.5;
@@ -180,7 +180,7 @@ export const Bell = createIcon(BellIcon, 'Bell');
 export const Clock = createIcon(Clock01Icon, 'Clock');
 
 /* ---------- things ---------- */
-// lucide's File is the blank folded page (Synara's read rows); FileText keeps the lines
+// lucide's File is the blank folded page (the work rows' file reads); FileText keeps the lines
 export const File = createIcon(FileEmpty02Icon, 'File');
 export const FileText = createIcon(File01Icon, 'FileText');
 export const Music = createIcon(MusicNote01Icon, 'Music');
@@ -220,7 +220,7 @@ export const AccessibilityPerson = createIcon(PersonStandingIcon, 'Accessibility
 export const Hand = createIcon(TouchInteraction01Icon, 'Hand');
 export const MousePointerClick = createIcon(MouseLeftClick01Icon, 'MousePointerClick');
 const Navigation03 = createIcon(Navigation03Icon, 'Navigation03');
-/** Computer use: the pointer a bot drives, mirrored so it leans left like a cursor (as in Synara). */
+/** Computer use: the pointer a bot drives, mirrored so it leans left like a mouse pointer. */
 export const ComputerUse: IconComponent = forwardRef<SVGSVGElement, IconProps>(function ComputerUse({ style, ...rest }, ref) {
   return <Navigation03 ref={ref} style={{ transform: 'scaleX(-1)', ...style }} {...rest} />;
 });
@@ -252,9 +252,9 @@ export const Sun = createIcon(Sun03Icon, 'Sun');
 export const Moon = createIcon(Moon02Icon, 'Moon');
 
 /**
- * Voice mode's glyph on the composer's round button, the reference's (the owner's call, 2026-11-27, after his own of
+ * Voice mode's glyph on the composer's round button (the owner's call, 2026-11-27, replacing his own of
  * 2026-11-17 for a hand-drawn one): five round-capped bars, the 2nd and 4th tall, the middle one half as tall, the outer
- * two short, measured off his shot of the reference's composer. Drawn here rather than from Hugeicons, as is the composer's
+ * two short. Drawn here rather than from Hugeicons, as is the composer's
  * mic below.
  */
 const VOICE_WAVE_BARS: readonly (readonly [number, number, number])[] = [
@@ -273,7 +273,7 @@ export const VoiceWave: IconComponent = forwardRef<SVGSVGElement, IconProps>(fun
   );
 }) as IconComponent;
 
-/** The composer's mic, the reference's: a filled capsule in a U-shaped cradle on a short stem, no foot. */
+/** The composer's mic: a filled capsule in a U-shaped cradle on a short stem, no foot. */
 export const MicSolid: IconComponent = forwardRef<SVGSVGElement, IconProps>(function MicSolid(
   { size = 24, strokeWidth: _sw, absoluteStrokeWidth: _a, color = 'currentColor', ...rest },
   ref,

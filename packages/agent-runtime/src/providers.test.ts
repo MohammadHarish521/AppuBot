@@ -112,7 +112,7 @@ describe('providerSessionMeta: Claude Code model catalog', () => {
   const claude = BUILTIN_PROVIDERS.find((p) => p.id === 'claude-code')!;
   const codex = BUILTIN_PROVIDERS.find((p) => p.id === 'codex')!;
 
-  it("starts Claude Code (and its profiles) with Synara's catalog as extra picker rows", () => {
+  it("starts Claude Code (and its profiles) with the built-in model catalog as extra picker rows", () => {
     const want = { claudeCode: { options: { settings: { modelPicker: { options: CLAUDE_MODEL_CATALOG.map((r) => ({ ...r })) } } } } };
     expect(providerSessionMeta(claude)).toEqual(want);
     expect(providerSessionMeta({ ...claude, id: profileId('claude-code', 'work') })).toEqual(want);

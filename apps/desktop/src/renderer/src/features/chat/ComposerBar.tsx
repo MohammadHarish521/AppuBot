@@ -10,7 +10,7 @@ import { getState, useStore } from '../../lib/store';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker } from '../providers/PermissionPicker';
 
-/** The chat's permission mode, left of the footer like Synara's permissions trigger. */
+/** The chat's permission mode, at the left of the footer. */
 export const ModePicker = memo(function ModePicker({ thread: reported, variant = 'chrome', side = 'top', align, className, onMode }: {
   thread?: Thread; variant?: 'chrome' | 'field'; side?: 'top' | 'bottom'; align?: 'start' | 'end'; className?: string;
   /** told a pick after it went to the chat (the side panel saves it as the bot's own too) */

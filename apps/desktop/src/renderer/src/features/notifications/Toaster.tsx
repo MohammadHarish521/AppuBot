@@ -1,5 +1,5 @@
 /**
- * In-app notices: a deck at the top right (T3 Code's), the newest in front and up to two peeking behind it; hovering
+ * In-app notices: a deck at the top right, the newest in front and up to two peeking behind it; hovering
  * fans them out into a list and holds their timers. Each card is Rare UI's toast (components/rare/Toast.tsx: a
  * squircle card, a coloured tile whose glyph draws itself, its title, line and buttons): the tile is the bot's avatar
  * (with a badge for a warning or an error) or an agent's logo where the notice is about one; one about a thread opens
@@ -102,7 +102,7 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
 
   return (
     <motion.div
-      // T3 Code's toast: in from the window's right edge, out the same way, fading
+      // in from the window's right edge, out the same way, fading
       initial={{ x: 'calc(100% + 16px)' }}
       animate={{
         opacity: index >= SHOWN && !expanded ? 0 : 1,

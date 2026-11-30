@@ -1,4 +1,4 @@
-// The ⌘K palette's rows and footer (T3 Code's sizes: rows of 36, the matched words in semibold, a footer of keys),
+// The ⌘K palette's rows and footer (rows of 36, the matched words in semibold, a footer of keys),
 // shared with the lists that work like it (Settings' search).
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp } from '../ui/icons';

@@ -1,5 +1,5 @@
 /**
- * How an agent turn reads (Synara's MessagesTimeline logic, MIT): everything before the final answer - tool
+ * How an agent turn reads (adapted from Synara, MIT): everything before the final answer - tool
  * calls, narration, thoughts - folds behind "Worked for 20s"; runs of 2+ tool calls fold into one summary line
  * ("Read 2 files, ran 3 commands"). Questions, files, images, plans and notices never fold.
  */
@@ -31,7 +31,7 @@ const isWork = (p: Part): p is ToolCallPart | P<'thought'> | P<'text'> => p.type
 const hasText = (x: Indexed) => x.part.type === 'text' && x.part.text.trim().length > 0;
 
 export function layoutTurn(parts: Part[]): TurnLayout {
-  // Synara folds every work entry, reasoning included: the fold runs to the last tool call or thought
+  // every work entry folds, reasoning included: the fold runs to the last tool call or thought
   let lastTool = -1;
   parts.forEach((p, i) => { if ((p.type === 'tool_call' || p.type === 'thought') && !hidden(p)) lastTool = i; });
   if (lastTool === -1) return { work: [], pinned: [], answer: parts.flatMap((part, index) => (hidden(part) ? [] : [{ part, index }])), hasWork: false };
@@ -95,8 +95,8 @@ export function chunkWork(all: Indexed[]): Chunk[] {
 export const isWorkChunk = (c: Chunk): boolean => c.kind === 'group' || c.item.part.type === 'tool_call' || c.item.part.type === 'thought';
 
 /**
- * One Synara assistant row: the work that came before its words (`lead`), its text and cards (`content`), and, on the
- * last row only, the work that followed (`inline`). As in Synara's timeline rows, work between two stretches of text
+ * One assistant row: the work that came before its words (`lead`), its text and cards (`content`), and, on the
+ * last row only, the work that followed (`inline`). In every row, work between two stretches of text
  * leads the later one; only work with no text after it stays attached to the text before it.
  */
 export interface Segment { lead: Chunk[]; content: Indexed[]; inline: Chunk[] }
@@ -197,7 +197,7 @@ export function turnHeader(msg: Pick<Message, 'status' | 'error' | 'createdAt' |
 }
 
 /**
- * "Worked for 20s", "Stopped after 16s", "Interrupted after 9s · usage limit reached", "Details" (Synara). A stopped
+ * "Worked for 20s", "Stopped after 16s", "Interrupted after 9s · usage limit reached", "Details" (the turn's header). A stopped
  * turn never says who stopped it: an agent may end its own turn as cancelled, and the person who did stop one knows.
  */
 export function formatTurnHeaderLabel(h: TurnHeader): string {
@@ -211,7 +211,7 @@ export function formatTurnHeaderLabel(h: TurnHeader): string {
   }
 }
 
-/** Inline tool rows a live turn lists before the rest hide behind "+N more tool calls" (Synara). */
+/** Inline tool rows a live turn lists before the rest hide behind "+N more tool calls". */
 export const MAX_VISIBLE_INLINE_TOOLS = 4;
 /** A "+N more" toggle costs a row of its own, so it only appears when it hides at least this many rows. */
 export const MIN_HIDDEN_ROWS_TO_COLLAPSE = 3;
@@ -223,7 +223,7 @@ export function collapsibleHiddenRowCount(total: number, max: number): number {
 }
 
 /**
- * Bounds the open single tool rows of one work block (Synara's capOpenWorkEntryRenderChunks): folded groups and
+ * Bounds the open single tool rows of one work block, so a long block stays short: folded groups and
  * thoughts stay; a live turn keeps its newest calls, a settled one its first. `hidden` is what the cap hides (or
  * would hide, when expanded), 0 when no toggle is warranted.
  */

@@ -7,7 +7,7 @@ import { IS_MAC } from './platform';
  * Device-local appearance preferences (not synced to the gateway):
  *  - window translucency → CSS var --ab-glass-opacity on <html> (20–100%; unset = the theme's default)
  *  - "Reduce transparency" → html[data-glass="off"] (opaque coat + cards); on unless turned off ('0' saved)
- *  - glass opacity (T3 Code's): how solid menus and the chat box are (dialogs are solid, like Settings) → --ab-solid-boost (-1…1, tokens.css)
+ *  - glass opacity: how solid menus and the chat box are (dialogs are solid, like Settings) → --ab-solid-boost (-1…1, tokens.css)
  *  - render math, the send shortcut and the clock style (12/24 hours, chat-core `setClockStyle`)
  *  - the empty chat's animated dithered background (features/chat/DitherBackground.tsx)
  *  - tooltips (components/ui/Tooltip.tsx): off unless turned on ('1' saved)
@@ -76,7 +76,7 @@ export interface Appearance {
   /** hover labels on buttons and cut-off text; off unless turned on ('1' saved) */
   tooltips: boolean;
   /**
-   * Chat shows "Everything": the bot's work (calls, thoughts, narration) as a trail above its reply, after MonoCode's;
+   * Chat shows "Everything": the bot's work (calls, thoughts, narration) as a trail above its reply;
    * off ("Answers") unless turned on ('1' saved). This device's choice: `settings.chatView` stays as it is.
    */
   workTrail: boolean;

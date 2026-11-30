@@ -1,6 +1,7 @@
-// The image gallery's one host (after T3 Code's ExpandedImageDialog, MIT), mounted in ModalHost: the image opened
+// The image gallery's one host, mounted in ModalHost: the image opened
 // over a dimmed backdrop, titled with its name when it has one; with more than one in the message, ‹ n / total ›
 // under it and ←/→ to go round them. Esc, ✕ or the backdrop close it. Opened through `openGalleryAt` (imageGallery.ts).
+// Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md).
 import { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { Button, Dialog } from '../../components/ui';

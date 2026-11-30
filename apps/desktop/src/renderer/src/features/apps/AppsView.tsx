@@ -14,7 +14,7 @@ import {
 } from './appsData';
 
 /*
- * Connect apps: a dialog over whatever is on screen (a Cursor/Synara-style plugin directory). It opens on the
+ * Connect apps: a dialog over whatever is on screen (a searchable directory of apps, by category). It opens on the
  * directory: a search, the categories as chips, then Recommended for you and a section per category. Sections load as
  * they scroll into view; a chip or "View all" pages through one category and a search shows a flat list. The apps
  * already connected are a view of their own, behind the header's "3 connected": each with the bots that may use it (an

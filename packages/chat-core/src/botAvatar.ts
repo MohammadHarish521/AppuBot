@@ -146,8 +146,8 @@ function hslHex(h: number, s: number, l: number): string {
 }
 
 /**
- * Voice mode's orb in a bot's own colour, drawn the way ChatGPT's orb is: an airy light tone over a vivid deep one
- * (ChatGPT's blue sky is #b8e1ff over #1f7cf2), the bot's hue at that saturation and lightness, so every bot's orb is
+ * Voice mode's orb in a bot's own colour, drawn as two tones: an airy light tone over a vivid deep one
+ * (the blue sky is #b8e1ff over #1f7cf2), the bot's hue at that saturation and lightness, so every bot's orb is
  * its own colour in the same style. A grey or muted bot keeps its quietness (saturation follows its own).
  */
 export function orbTones(color: string): [string, string] {

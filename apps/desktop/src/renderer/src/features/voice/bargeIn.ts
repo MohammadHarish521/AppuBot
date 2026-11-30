@@ -1,4 +1,4 @@
-// Talking over the bot, verified (as ChatGPT's voice mode does it). Echo cancellation still leaves some of the bot's
+// Talking over the bot, verified before the reading stops. Echo cancellation still leaves some of the bot's
 // voice in the microphone, and speech the model can't make out still sounds loud, so a loud moment alone never stops
 // a reading. First a candidate: `BARGE_IN_MS` of what the VAD calls speech (`vad.ts`; noise never is), standing
 // clearly above what the echo of the voice playing now could be (`bargeInLevel`, against the loudest output of the

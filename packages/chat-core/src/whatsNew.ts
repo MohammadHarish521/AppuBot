@@ -1,5 +1,5 @@
 /**
- * What's new: the release notes the app shows once after an update (after Synara's `whatsNew/logic.ts`).
+ * What's new: the release notes the app shows once after an update (until that version is marked seen).
  * Versions are dates, stamped when a release is built: year.MMDD.n since 2026-11-07 (2026.1107.1, 2026.1107.2: the
  * day's releases counted from 1), year.month.day before (2026.10.27, one a day). Every new version is above every old
  * one both to semver (electron-updater) and to `compareVersions` (apps already installed), since a month and day as

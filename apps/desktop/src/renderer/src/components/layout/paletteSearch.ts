@@ -1,6 +1,6 @@
 /*
- * How the ⌘K palette (QuickSwitcher) matches and ranks what you type, ported in spirit from T3 Code's palette search
- * (MIT; packages/shared/src/paletteSearch.ts), cut down to what AppuBot's palette lists.
+ * How the ⌘K palette (QuickSwitcher) matches and ranks what you type, cut down to what
+ * AppuBot's palette lists. Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md).
  *
  * A query is split into words, each of which must be found in a row: at the start of a word in its name ("set" in
  * "Settings", "gst" in "Acme invoice and GST templates"; camelCase and digit boundaries count), inside a word only for

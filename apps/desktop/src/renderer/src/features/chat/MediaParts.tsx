@@ -1,5 +1,5 @@
-// Images and files in the transcript (adapted from Akeru's BotMessageAttachments, MIT). A picture, sent as an image or
-// as a file, shows as itself in a rounded box, the way ChatGPT shows one (the owner, 2026-11-27): its own shape up to
+// Images and files in the transcript. A picture, sent as an image or
+// as a file, shows as itself in a rounded box (the owner, 2026-11-27): its own shape up to
 // 360 by 400, no name under it, the full view on click, Open and Download on hover; several side by side are one tight
 // grid in one box. A song or recording is one card with our voice note player (features/voice/VoiceNote.tsx's Rare UI
 // pill: play, a waveform to scrub, its real length) over its name and Open / Download; a clip is the same card with the
@@ -10,6 +10,7 @@
 // (CachedImg, lib/imageCache.ts), a cloud computer's pictures come from their thumbnails on disk, and a clip's box
 // takes the shape it had last time (`mediaShapes`), so nothing below it jumps when it loads. A picture not shown yet
 // this run arrives as a grid of cells that take its colours (RevealImg, Rare UI's GridReveal).
+// Adapted from Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import type { FileAttachment, Part } from '@appubot/protocol';
 import { Download, ExternalLink, File, FileText, FolderOpen, Music, Video } from '../../components/ui/icons';
 import { Button, Icon, RevealImg, Spinner, cn } from '../../components/ui';

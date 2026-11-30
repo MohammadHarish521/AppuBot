@@ -1,5 +1,5 @@
 // The empty chat's dithered field, its pure parts: value noise, the drifting looks it cycles through and how much ink a
-// spot of it carries (Synara's, below), then how that ink becomes 1-bit dots (AppuBot's: an 8×8 ordered dither) and
+// spot of it carries (credited below), then how that ink becomes 1-bit dots (AppuBot's: an 8×8 ordered dither) and
 // how a click's ripple rings out through them. DitherBackground.tsx draws it.
 //
 // The noise, the looks and the ink are ported from Synara's AsciiWaveBackground
@@ -77,7 +77,7 @@ export function sampleField(p: FieldPattern, x: number, y: number, centerX: numb
 
 /**
  * How much ink a spot at (x, y) carries in a field `width` × `height` px, 0..1: most where the wave crosses a blotch,
- * the middle dimmed to 45% so the greeting stays readable (Synara's `inkAlpha` over its maximum).
+ * the middle dimmed to 45% so the greeting stays readable (the ink's alpha over its maximum).
  */
 export function inkLevel(patch: number, wave: number, x: number, y: number, width: number, height: number): number {
   const dx = (x - width / 2) / (width * 0.3);
@@ -144,7 +144,7 @@ export const RIPPLE_WOBBLE_PX = 34;
 export interface RippleShape { ageMs: number; phaseA: number; phaseB: number }
 
 /**
- * How strongly a ripple shows at (dx, dy) from where it started, 0..1 (Synara's ring): a band `RIPPLE_BAND_PX` wide
+ * How strongly a ripple shows at (dx, dy) from where it started, 0..1 (a ring): a band `RIPPLE_BAND_PX` wide
  * travelling out at `RIPPLE_SPEED_PX_PER_MS`, its edge bent by lobes that loosen as it grows and by `warp` (the same
  * for every ripple at a spot), fading out over `RIPPLE_LIFETIME_MS`.
  */
@@ -166,7 +166,7 @@ export const RIPPLE_SHOWS = 0.08;
 
 /**
  * The share of accent dots on at a spot a ripple crosses: the spot's own dots plus a dense band that is strongest where
- * it crosses a blotch, so the ring stays patchy like the field (Synara's accent alpha, as dots).
+ * it crosses a blotch, so the ring stays patchy like the field (the accent's alpha, as dots).
  */
 export function rippleDensity(ripple: number, level: number, patch: number): number {
   if (ripple < RIPPLE_SHOWS) return 0;

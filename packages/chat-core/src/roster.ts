@@ -1,5 +1,5 @@
 /**
- * The bot roster (Akeru's model, shared by the desktop sidebar and the phone's Chats tab): one row per bot showing
+ * The bot roster (adapted from Akeru Bot, MIT; shared by the desktop sidebar and the phone's Chats tab): one row per bot showing
  * its latest message (from whichever of its threads), an unread dot, and whether it is working or needs you.
  */
 import { currentChat, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';

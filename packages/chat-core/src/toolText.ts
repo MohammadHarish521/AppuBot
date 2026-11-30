@@ -1,7 +1,7 @@
 /**
  * What a tool call says in the transcript: one sentence whose verb carries the tense ("Ran `npm test`" /
  * "Running `npm test`", "Read package.json", "Sent you invoice.pdf"), plus its output and failure
- * excerpt. Wording follows Synara's TimelineWorkEntryRow (MIT).
+ * excerpt. Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
  */
 import type { Part } from '@appubot/protocol';
 import { basename, formatClockDuration, truncate } from './format';
@@ -61,7 +61,7 @@ export function toolPaths(t: ToolCallPart): string[] {
   return [...new Set(out)];
 }
 
-/** `cat a b` / `head -n 5 x` read files rather than "run a command" (Synara's deriveCommandReadTargets). */
+/** `cat a b` / `head -n 5 x` read files rather than "run a command": the row names the files. */
 export function commandReadTargets(cmd: string): string[] | null {
   const m = /^\s*(?:cat|head|tail|less|more|bat|nl)\s+([^|;&<>`$()]+)$/.exec(cmd);
   if (!m) return null;
@@ -69,7 +69,7 @@ export function commandReadTargets(cmd: string): string[] | null {
   return files.length ? files.map(basename) : null;
 }
 
-/* ---------- literal commands (Synara's lib/toolCallLabel deriveLiteralCommand, MIT) ---------- */
+/* ---------- literal commands (the command itself, without its shell wrapper or setup) ---------- */
 
 const SHELL_WRAPPER_PREFIXES = [
   '/usr/bin/bash -lc ', '/usr/bin/bash -c ', '/bin/bash -lc ', '/bin/bash -c ',
@@ -179,7 +179,7 @@ const botFields = (r: Record<string, unknown>) => {
   return f.length > 1 ? `${f.slice(0, -1).join(', ')} and ${f[f.length - 1]}` : f[0] ?? 'profile';
 };
 
-/** Synara's compactPath: a read names its file by the last two path segments ("chat/MessagesTimeline.tsx"). */
+/** A short path: a read names its file by the last two path segments ("chat/MessagesTimeline.tsx"). */
 const compactPath = (p: string) => { const parts = p.split(/[\\/]/).filter(Boolean); return parts.length <= 2 ? p : parts.slice(-2).join('/'); };
 
 export function toolSentence(t: ToolCallPart, running: boolean): Sentence {
@@ -195,7 +195,7 @@ export function toolSentence(t: ToolCallPart, running: boolean): Sentence {
     }
     case 'read':
       return { verb: v('Read', 'Reading'), object: toolPaths(t).map(compactPath).join(', ') || titleObject(t.title) || t.title.replace(/^Read\s+/i, '') };
-    // Synara's edit rows always say "Edited", live or settled, new file or not
+    // edit rows always say "Edited", live or settled, new file or not
     case 'edit': return { verb: 'Edited', object: files.join(', ') || titleObject(t.title) };
     case 'delete': return { verb: v('Deleted', 'Deleting'), object: files.join(', ') || titleObject(t.title) };
     case 'move': return { verb: v('Moved', 'Moving'), object: files.join(' → ') || titleObject(t.title) };
@@ -286,7 +286,7 @@ export function editedFiles(t: ToolCallPart): { path: string; added: number; rem
 }
 
 /**
- * The tail after a row's sentence (Synara's formatLiveActivityMeta + workLog settling, MIT): only what the
+ * The tail after a row's sentence, live and once it settles: only what the
  * sentence can't say. Running: " · 12s elapsed" (ticks live from `since`); failed: " · Failed · exit 1"; still
  * running when the turn was stopped: " · Cancelled · 4s elapsed". A call that simply finished has no tail.
  */
@@ -307,7 +307,7 @@ export function toolMeta(t: ToolCallPart, opts: { settled: boolean; interrupted?
 }
 
 /**
- * A thought as one work row (Synara's cleanReasoningProgressText, MIT): its last readable line, with comments and
+ * A thought as one work row, cleaned of markup: its last readable line, with comments and
  * lightweight markdown (heading marks, a wrapping **bold**, __bold__ or `code`) removed; null when nothing reads.
  */
 export function thoughtLine(text: string): string | null {

@@ -1,5 +1,6 @@
-// Approval request docked on top of the composer (adapted from Akeru's BotApprovalPrompt, MIT): its rounded top
+// Approval request docked on top of the composer: its rounded top
 // continues the prompt pill. ⌘↵ allows once, Esc rejects.
+// Adapted from Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { motion } from 'motion/react';
 import type { PermissionRequest } from '@appubot/protocol';
 import { argumentRows, rawCommand, rawPath, wantsTo } from '@appubot/chat-core';

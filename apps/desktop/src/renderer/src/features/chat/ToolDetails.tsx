@@ -1,5 +1,6 @@
-// Inline details under an expanded tool row (adapted from Synara's ToolCallDetailsContent, MIT):
+// Inline details under an expanded tool row:
 // terminal output, diffs, text output, images, and the screen after a computer action.
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useMemo } from 'react';
 import { FileText } from '../../components/ui/icons';
 import type { ToolContent } from '@appubot/protocol';

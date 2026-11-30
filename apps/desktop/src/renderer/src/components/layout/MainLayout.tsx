@@ -44,7 +44,7 @@ function useShortcuts(): void {
   });
 }
 
-/** Mark the thread on screen read while the window has focus (Akeru: a visit only counts when you can see it). */
+/** Mark the thread on screen read while the window has focus (a visit only counts when you can see it). */
 function useReadTracking(): void {
   const threadId = useStore((s) => s.selectedThreadId);
   const isUnread = useStore((s) => !!s.selectedThreadId && !!s.unread[s.selectedThreadId]);

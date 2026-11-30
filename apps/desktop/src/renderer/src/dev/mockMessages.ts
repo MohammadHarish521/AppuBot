@@ -282,7 +282,7 @@ function mainThread(opts: MockOptions): Message[] {
   ];
 }
 
-/* ---------- a turn shaped like the Synara transcript we compare against (4 days ago) ---------- */
+/* ---------- a long working turn: fixing the chat's spacing (4 days ago) ---------- */
 function reviewTurn(th: string): Message[] {
   const t0 = ago(4 * DAY - 2 * HOUR);
   const run = (id: string, command: string, at: number, ms: number, failed = false): ToolCallPart => ({
@@ -291,9 +291,9 @@ function reviewTurn(th: string): Message[] {
     locations: [], rawInput: { command }, startedAt: t0 + at, endedAt: t0 + at + ms,
   });
   return [
-    msg('m_rv_1', th, 'user', t0 - 2_000, [text('match the desktop man its ui the chat one is not 1:! to synara')]),
+    msg('m_rv_1', th, 'user', t0 - 2_000, [text('the chat bubbles look too tall on desktop, can you tighten them')]),
     msg('m_rv_2', th, 'agent', t0, [
-      text('To get it truly 1:1 I need to compare the two on screen, not just code. First I\'ll check whether the renderer has a mock mode I can screenshot without touching your real app.'),
+      text('To get the spacing right I need to see the chat on screen, not just the code. First I\'ll check whether the renderer has a mock mode I can screenshot without touching your real app.'),
       run('tc_rv_ls', 'ls apps/desktop/src/renderer/src/dev', 4_000, 300),
       {
         type: 'tool_call', toolCallId: 'tc_rv_read', title: 'Read lib/gateway.ts', kind: 'read', status: 'completed',
@@ -302,16 +302,16 @@ function reviewTurn(th: string): Message[] {
       },
       run('tc_rv_check', 'pnpm -C apps/desktop typecheck', 6_000, 400),
       run('tc_rv_build', 'pnpm exec electron-vite build', 7_000, 2_100, true),
-      run('tc_rv_build2', 'npx electron-vite build --outDir /tmp/chat-parity/build', 10_000, 3_200),
-      { type: 'thought', text: 'I\'ll use the renderer\'s mock mode (VITE_APPUBOT_MOCK=1) with seeded chats to screenshot our chat offscreen, then compare it against Synara\'s window and iteratively fix differences, re-checking with screenshots each round.' },
-      text('Found a pre-existing bug: the user bubble\'s markdown keeps its paragraph margins (specificity tie), making the bubble ~7px taller top and bottom. Let me check Synara\'s user footer metrics too.'),
+      run('tc_rv_build2', 'npx electron-vite build --outDir /tmp/chat-check/build', 10_000, 3_200),
+      { type: 'thought', text: 'I\'ll use the renderer\'s mock mode (VITE_APPUBOT_MOCK=1) with seeded chats to screenshot our chat offscreen, then measure the bubbles and fix what is off, re-checking with screenshots each round.' },
+      text('Found a pre-existing bug: the user bubble\'s markdown keeps its paragraph margins (specificity tie), making the bubble ~7px taller top and bottom. Let me check the user footer metrics too.'),
       {
-        type: 'tool_call', toolCallId: 'tc_rv_read2', title: 'Read chat/MessagesTimeline.tsx', kind: 'read', status: 'completed',
-        content: [], locations: [{ path: `${APPU_WS}/chat/MessagesTimeline.tsx` }], rawInput: { file_path: `${APPU_WS}/chat/MessagesTimeline.tsx` },
+        type: 'tool_call', toolCallId: 'tc_rv_read2', title: 'Read chat/UserMessage.tsx', kind: 'read', status: 'completed',
+        content: [], locations: [{ path: `${APPU_WS}/chat/UserMessage.tsx` }], rawInput: { file_path: `${APPU_WS}/chat/UserMessage.tsx` },
         startedAt: t0 + 30_000, endedAt: t0 + 30_200,
       },
       run('tc_rv_py', `python3 - <<'EOF' p='AgentTurn.tsx'; s=open(p).read() old=\"\"\"<div className="space-y-px">\"\"\" EOF`, 40_000, 300),
-      text('Fixed the bubble margins, the user footer metrics and the inherited 1.5 leading on the work-row labels. The chat now matches Synara side by side.'),
+      text('Fixed the bubble margins, the user footer metrics and the inherited 1.5 leading on the work-row labels. The bubbles are now 7px shorter top and bottom.'),
     ], { updatedAt: t0 + 52_000 }),
   ];
 }

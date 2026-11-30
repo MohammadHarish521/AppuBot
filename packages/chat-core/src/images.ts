@@ -1,5 +1,5 @@
 /**
- * Pictures for an agent's vision (after T3 Code's `imageCompression.ts`): what goes in as is, and the ladder an image
+ * Pictures for an agent's vision (within the APIs' size limits): what goes in as is, and the ladder an image
  * too big for it is re-encoded down until it fits. Pure: the renderer draws on a canvas, main uses its `ImageCodec`.
  */
 
@@ -15,7 +15,7 @@ export const IMAGE_MAX_EDGE = 8000;
 export const IMAGE_FIT_DIM = 2048;
 /** Files past this aren't decoded at all (hundreds of megapixels could run the window out of memory). */
 export const IMAGE_SOURCE_MAX = 50 * 1024 * 1024;
-/** Tried in order at each size; past the last, the size drops instead (T3's ladder). */
+/** Tried in order at each size; past the last, the size drops instead. */
 export const IMAGE_QUALITY_STEPS = [0.92, 0.85, 0.78, 0.68] as const;
 export const IMAGE_SCALE_STEPS = [1, 0.75, 0.55] as const;
 

@@ -15,7 +15,7 @@
  */
 
 .wt {
-  /* MonoCode's tones of the work: icons 45%, labels and verbs 50%, unparsed labels 65%, files 70%, hover 80% */
+  /* the tones of the work: icons 45%, labels and verbs 50%, unparsed labels 65%, files 70%, hover 80% */
   --wt-icon: color-mix(in srgb, var(--ab-fg) 45%, transparent);
   --wt-dim: color-mix(in srgb, var(--ab-fg) 50%, transparent);
   --wt-label: color-mix(in srgb, var(--ab-fg) 65%, transparent);

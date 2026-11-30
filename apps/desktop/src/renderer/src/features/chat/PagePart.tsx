@@ -1,4 +1,4 @@
-// A visual reply (the bot's `show_page`, T3 Code's visual replies): its page drawn in the chat in a sandboxed frame
+// A visual reply (the bot's `show_page`: a page it made to show you): its page drawn in the chat in a sandboxed frame
 // loaded from the gateway's `/pages/:id` with that page's own viewing key (`files.pageView`), never the app's token.
 // The frame runs the page's scripts with no access to the app, its storage or the network (the response's policy);
 // it reports its height and its links by postMessage, and links open in the browser.

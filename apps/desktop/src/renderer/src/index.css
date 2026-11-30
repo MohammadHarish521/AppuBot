@@ -12,14 +12,14 @@
   --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans Devanagari", system-ui, sans-serif;
   /* chat text (messages): the system's face, Geist behind it where the system has none */
   --font-chat: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Geist Variable", "Noto Sans Devanagari", sans-serif;
-  /* Synara's code face (JetBrains Mono, bundled) for chips, inline code and code blocks */
+  /* the code face (JetBrains Mono, bundled) for chips, inline code and code blocks */
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, Menlo, monospace;
   --animate-caret: caret-blink 1.06s steps(2, start) infinite;
   --animate-spin-slow: spin 0.9s linear infinite;
   --animate-spin-stepped: spin 1.3s steps(26, end) infinite;
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
-  /* T3 Code's curve (Tailwind's default): every fade and scale in the app's chrome */
+  /* the standard curve (Tailwind's default): every fade and scale in the app's chrome */
   --ease-t3: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -57,7 +57,7 @@ html[data-platform="win32"], html[data-platform="linux"] {
 @utility drag { -webkit-app-region: drag; }
 @utility no-drag { -webkit-app-region: no-drag; }
 @utility tabular { font-variant-numeric: tabular-nums; }
-/* Continuous ("squircle") corners like Synara's user bubbles and composer: the element's border-radius stays the
+/* Continuous ("squircle") corners for the user bubbles and composer: the element's border-radius stays the
    geometry and Electron smooths it natively (plain rounded corners anywhere else). */
 @utility squircle { -electron-corner-smoothing: system-ui; }
 /* The Round look (the default; Settings › Appearance › Buttons, lib/appearance.ts `shape`): a control marked `ab-pill`
@@ -90,7 +90,7 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 
 }
 
-/* Scrollbars (Synara's): a 10px track whose thumb floats 2px in from its edges. Stays outside @layer so it is not
+/* Scrollbars: a 10px track whose thumb floats 2px in from its edges. Stays outside @layer so it is not
    overridden, and nothing sets scrollbar-width/scrollbar-color, which would switch these rules off in Chromium. */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -112,14 +112,14 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 }
 
 /* ---------- glass surfaces ---------- */
-/* content card: the chat column and side panel, filled with the content colour on the coat (T3 Code's layout below) */
+/* content card: the chat column and side panel, filled with the content colour on the coat (the flush layout below) */
 .content-card {
   position: relative;
   background: var(--ab-content);
 }
-/* T3 Code's flush layout (tokens.css has its colours), glass or solid: the chat and side panel fill the window edge to
+/* The flush layout (tokens.css has its colours), glass or solid: the chat and side panel fill the window edge to
    edge, no outline, corners, gap or header line; the side panel keeps one hairline against the chat. The grain is
-   T3 Code's (MIT, its `--surface-grain`): a faint fractal noise over the coat. */
+   a faint fractal noise over the coat. Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md). */
 body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
   background-repeat: repeat;
@@ -147,7 +147,7 @@ html[data-glass="off"] body { background-image: none; }
 .glass-raised { background: var(--ab-surface); box-shadow: var(--ab-shadow-raised); }
 .hairline-b { box-shadow: inset 0 -.5px 0 var(--ab-hairline); }
 .hairline-t { box-shadow: inset 0 .5px 0 var(--ab-hairline); }
-/* The composer (Synara's .chat-composer-surface): raised glass with the input outline, 1.2rem corners. In the
+/* The composer: raised glass with the input outline, 1.2rem corners. In the
    components layer so utilities (a docked approval's square top, the drop-target border) still win. */
 @layer components {
   .chat-composer-surface {
@@ -159,7 +159,7 @@ html[data-glass="off"] body { background-image: none; }
 }
 
 /* ---------- shimmer ---------- */
-/* Text shimmer, vendored from Synara's index.css (itself shadcn 4.12.0's `@utility shimmer`, MIT). The 2s / 40 steps
+/* Text shimmer (shadcn 4.12.0's `@utility shimmer`, MIT, by way of Synara). The 2s / 40 steps
    cadence repaints at 20fps so the glass under a live label isn't recomposited every frame; labels also sync their
    start to the document timeline (lib/animationTimelineSync.ts) so every shimmer steps in the same frame.
    `shimmer-group` masks a whole indicator so its icon's strokes shimmer with the text ("Thinking"). */
@@ -235,7 +235,7 @@ html[data-glass="off"] body { background-image: none; }
 }
 
 /* ---------- markdown ---------- */
-/* Chat markdown, adapted from Synara's .chat-markdown (MIT). Owned by the chat feature (features/chat/Markdown.tsx). */
+/* Chat markdown. Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md). Owned by the chat feature (features/chat/Markdown.tsx). */
 /* the transcript's type: 14px at 1.6 (Rare UI's answer text, 15/28, at desktop density), medium-weight bold without synthesis */
 .chat-markdown { min-width: 0; overflow-wrap: anywhere; word-break: break-word; font-size: 14px; line-height: 1.6; letter-spacing: -0.005em; color: var(--ab-fg); }
 .chat-markdown strong, .chat-markdown b { font-weight: 500; font-synthesis: none; }
@@ -278,7 +278,7 @@ html[data-glass="off"] body { background-image: none; }
 .chat-markdown blockquote[data-github-alert="caution"] { --alert: var(--ab-danger); }
 .chat-markdown .markdown-alert-title { display: flex; align-items: center; gap: .5em; margin: 0 0 .2rem; color: var(--alert); font-weight: 500; }
 .chat-markdown .markdown-alert-title + * { margin-top: 0; }
-/* Synara's code: inline chips and blocks on the bubble's tint, JetBrains Mono at the chat-code size (12px) */
+/* code: inline chips and blocks on the bubble's tint, JetBrains Mono at the chat-code size (12px) */
 .chat-markdown :not(pre) > code {
   border-radius: .4rem; background: var(--ab-code-bg); padding: .1rem .4rem; color: var(--ab-fg); font-family: var(--font-mono); font-size: .875em; letter-spacing: 0;
 }
@@ -316,9 +316,9 @@ html[data-glass="off"] body { background-image: none; }
 :is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown > :last-child { margin-bottom: 0; }
 :is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown li + li { margin-top: 2px; }
 :is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 18px 0 0; font-size: 15px; line-height: 22px; letter-spacing: .01em; }
-/* The reference's hairline: a filled control (the raised buttons, the chat's name chip, secondary buttons, the composer's +)
-   carries a 1px edge a step lighter than its fill in the dark, a step darker in the light (read off the owner's reference
-   shot: fill #242424 edged #303030), drawn inside the box so nothing moves. Chat bubbles, the bot's and yours, have
+/* The hairline: a filled control (the raised buttons, the chat's name chip, secondary buttons, the composer's +)
+   carries a 1px edge a step lighter than its fill in the dark, a step darker in the light (in the dark,
+   fill #242424 edged #303030), drawn inside the box so nothing moves. Chat bubbles, the bot's and yours, have
    none (the owner's call, 2026-11-27). In the components layer, so a focus ring utility still replaces it while
    focused. */
 :root { --ab-edge: color-mix(in srgb, var(--ab-fg) 7%, transparent); }
@@ -338,12 +338,12 @@ html[data-glass="off"] body { background-image: none; }
 .chat-bubble-sent ::selection { background: color-mix(in srgb, currentColor 28%, transparent); color: inherit; }
 .chat-bubble-sent ::highlight(ab-find) { background-color: rgb(255 255 255 / 0.35); }
 /* secondary text (a thought opened up, a tool's text output): reads as chrome. Narration folded into "Worked for"
-   keeps full colour, as in Synara (its markdown sets text-foreground over the muted wrapper). */
+   keeps full colour (its markdown sets the foreground colour over the muted wrapper). */
 .chat-markdown--muted { color: var(--ab-muted); }
 .chat-markdown--muted :not(pre) > code { color: inherit; }
-/* streaming: no caret; text is revealed smoothly instead (Synara, see lib/streaming.ts) */
+/* streaming: no caret; text is revealed smoothly instead (see lib/streaming.ts) */
 
-/* ---------- question cards (adapted from Akeru's generative-ui.css, MIT) ---------- */
+/* ---------- question cards: adapted from Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md) ---------- */
 /* QuestionCard: a #1f1f1f card rounded 20, rows filled #2a2a2a under the pointer in the frame it
    arrives, a 22px key chip (#414141) that turns the accent on the chosen row; light uses the same steps of grey ink */
 .gen-q { border-radius: 20px; padding: 14px 8px 8px; background: color-mix(in srgb, var(--ab-fg) 5%, var(--ab-content)); }

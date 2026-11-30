@@ -85,5 +85,5 @@ export const ProviderLimitsSchema = z.object({
 });
 export type ProviderLimits = z.infer<typeof ProviderLimitsSchema>;
 
-/** at or under this much left a model is "low" (MonoCode's threshold) */
+/** at or under this much left a model is "low" (its tone is `low`) */
 export const LIMIT_LOW_LEFT = 20;

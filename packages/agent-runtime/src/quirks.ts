@@ -1,8 +1,8 @@
 /**
  * What some agents need beyond plain ACP, by agent (an ACP registry agent's provider id is its registry id; a profile
  * of one is `<id>@<slug>`): an environment of their own at every start, a sign-in page AppuBot opens itself rather
- * than the agent, and their own way of asking a question. Today that is Google Antigravity (`antigravity-acp`), as T3
- * Code runs it.
+ * than the agent, and their own way of asking a question. Today that is Google Antigravity
+ * (`antigravity-acp`).
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';

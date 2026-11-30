@@ -1,5 +1,6 @@
-// GitHub `> [!NOTE]` alerts for chat markdown (adapted from Synara's remarkGithubAlerts, MIT).
+// GitHub `> [!NOTE]` alerts for chat markdown.
 // remark-gfm leaves the marker as plain text, so tag the blockquote for the renderer and strip it.
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 
 export const ALERT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];

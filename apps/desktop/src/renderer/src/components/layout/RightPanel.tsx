@@ -97,7 +97,7 @@ export function RightPanel() {
   const width = panelWidth(wanted, windowWidth, sidebar);
   const maxWidth = panelWidth(PANEL_MAX, windowWidth, sidebar);
 
-  // opens and closes at once, like T3 Code's panels
+  // opens and closes at once, with no slide
   if (!open) return null;
   return (
     <aside style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col pl-1.5">

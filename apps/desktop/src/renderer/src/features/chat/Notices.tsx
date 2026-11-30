@@ -7,7 +7,7 @@ import { call } from '../../lib/actions';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
-/** The agent's plan as a quiet checklist (Synara-like muted rows). */
+/** The agent's plan as a quiet checklist (muted rows, a tick for each step done). */
 export function PlanChecklist({ part, live }: { part: P<'plan'>; live: boolean }) {
   const done = part.entries.filter((e) => e.status === 'completed').length;
   return (

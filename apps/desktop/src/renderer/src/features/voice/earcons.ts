@@ -1,5 +1,5 @@
 /**
- * Voice mode's sound cues, ChatGPT-style: a soft chime when the conversation is ready, a tick down on mute and up on
+ * Voice mode's sound cues: a soft chime when the conversation is ready, a tick down on mute and up on
  * unmute, and a falling chime when it ends. Made here with Web Audio (no files): sine notes with a quick attack and an
  * exponential fade, quiet and short (≤0.4 s, under the turn detector's 250 ms of speech per note), so the mic's echo
  * cancellation and the VAD never take them for the user talking.

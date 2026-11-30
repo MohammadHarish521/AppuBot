@@ -12,7 +12,7 @@ const indexed = (parts: Part[]) => parts.map((part, index) => ({ part, index }))
 const msg = (status: Message['status'], ms: number, error?: string) => ({ status, error, createdAt: 1_000, updatedAt: 1_000 + ms });
 
 describe('turn header', () => {
-  it('labels each outcome like Synara', () => {
+  it('labels each outcome: worked, stopped or interrupted, with its time', () => {
     expect(formatTurnHeaderLabel(turnHeader(msg('complete', 20_000)))).toBe('Worked for 20s');
     expect(formatTurnHeaderLabel(turnHeader(msg('complete', 4_240)))).toBe('Worked for 4.2s');
     expect(formatTurnHeaderLabel(turnHeader(msg('cancelled', 16_000)))).toBe('Stopped after 16s');
@@ -68,7 +68,7 @@ describe('capOpenTools', () => {
 });
 
 describe('segmentFlow', () => {
-  it('splits a turn into Synara rows: work leads the text after it, trailing work stays inline', () => {
+  it('splits a turn into assistant rows: work leads the text after it, trailing work stays inline', () => {
     const list = chunkWork(indexed([tool('a'), tool('b'), text('Looking'), tool('c'), text('Found it'), thought('x')]));
     const segs = segmentFlow(list);
     expect(segs).toHaveLength(2);

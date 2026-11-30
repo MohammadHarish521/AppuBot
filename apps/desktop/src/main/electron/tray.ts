@@ -1,5 +1,5 @@
 /**
- * Menu bar (macOS) / tray (Windows, Linux) icon, laid out like Amphetamine's: the status (plus any warning), "Talk to:"
+ * Menu bar (macOS) / tray (Windows, Linux) icon, laid out top to bottom: the status (plus any warning), "Talk to:"
  * with the bots talked to last (a voice call from the menu bar, `voiceBar.ts`; More Bots for the rest, End Call during
  * one), Open AppuBot, Quick Settings (pause computer use, work in the background, keep awake), Settings…, About,
  * Feedback & Support (the support chat widget, email, What's New, the site), Restart to Update once one is downloaded and Quit

@@ -56,7 +56,7 @@
   --text-card:20px; --text-h2:28px; --text-h1:36px; --text-metric:48px; --text-hero:56px;
   --tracking-display:-0.025em; --tracking-heading:-0.02em;
 
-  /* Tailwind's default radii (sm 4, md 6, lg 8, xl 12, 2xl 16, 3xl 24): ported Synara/Akeru classes assume them */
+  /* Tailwind's default radii (sm 4, md 6, lg 8, xl 12, 2xl 16, 3xl 24): the transcript's and roster's classes assume them */
   --radius-pill:9999px;
 
   --shadow-card:0 0 40px 0 #0000000f;
@@ -100,7 +100,7 @@
 }
 
 /*
- * Glass (Synara-style): on macOS the window has native vibrancy and <body> paints a translucent coat over it
+ * Glass (a translucent window): on macOS the window has native vibrancy and <body> paints a translucent coat over it
  * (--ab-coat). The sidebar sits straight on the coat; the chat and side panels are "content cards" with a
  * slightly denser fill, a hairline border and rounded corners. Neutrals are ink at low alpha so they read on glass.
  * html[data-glass="off"] (non-mac, browser preview) swaps the coat for an opaque background.

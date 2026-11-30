@@ -11,9 +11,9 @@
  * src/integrations/harness/core/preview.ts (`isWeakToolTitle`).
  *
  * Changed for AppuBot: it reads protocol parts of one agent message (thoughts, tool calls, text, plans) rather than
- * MonoCode's session blocks; a settled turn's reply (chat-core `layoutTurn`'s answer) is left out of the trail, since
+ * a whole session's blocks; a settled turn's reply (chat-core `layoutTurn`'s answer) is left out of the trail, since
  * the chat shows it as it always does, so a settled trail folds whole; a plan is a trail item (it never folds while the
- * turn is live, as MonoCode's tasks block never does); there are no subagent stacks or background tasks (AppuBot's
+ * turn is live, so the plan stays in view); there are no subagent stacks or background tasks (AppuBot's
  * parts don't carry a delegated run's own steps), so a delegated call is one row of kind `agent`; AppuBot's own kinds of
  * work have categories and words of their own (the computer, apps through Composio, the web, asking you, sending you
  * something, memory); a tool's state also knows an approval waiting in AppuBot (`awaiting`) and a turn stopped
@@ -46,7 +46,7 @@ export function toolState(t: ToolCallPart, opts: TrailOptions): ToolState {
   return 'pending';
 }
 
-/** A title that names no action of its own ("Tool", "Read", "Working"): MonoCode's `isWeakToolTitle`. */
+/** A title that names no action of its own ("Tool", "Read", "Working"): a bare verb or a generic tool name. */
 export function isWeakToolTitle(value: string): boolean {
   return /^(tool|shell|bash|execute|command|skill|read|edit|search|find|grep|glob|fetch|other|write|delete|move|think|run|list|working|reading|editing|searching|writing|running|listing|fetching|thinking|deleting|moving|mcp:\s*tool|read file|edit file|write file|run command|ran command|unnamed|tool call)$/i.test(value.trim());
 }
@@ -58,7 +58,7 @@ export function bridgeTool(title: string): string | undefined {
 
 /**
  * A call still starting that says nothing yet: no kind, no file, no input worth a word, a weak title. It shows once it
- * has something to say (MonoCode's `isIncompleteTool`).
+ * has something to say.
  */
 export function isIncompleteTool(t: ToolCallPart, state: ToolState): boolean {
   if (state !== 'pending' || t.kind !== 'other') return false;
@@ -68,7 +68,7 @@ export function isIncompleteTool(t: ToolCallPart, state: ToolState): boolean {
 
 /**
  * Calls the trail leaves out: Claude Code's tool lookups, a todo update when the turn's plan shows the plan itself
- * (MonoCode hides the provider's todo call behind its tasks block), and a call that says nothing yet.
+ * (the plan already shows what the todo call would say), and a call that says nothing yet.
  */
 export function isHiddenTool(t: ToolCallPart, opts: TrailOptions & { hasPlan?: boolean }): boolean {
   if (t.title === 'ToolSearch') return true;
@@ -81,7 +81,7 @@ const isThought = (p: Part): p is P<'thought'> => p.type === 'thought' && /[^\s\
 /** The bot's narration: text it wrote while working, not a message it sent you on purpose (`said`). */
 const isProse = (p: Part): p is P<'text'> => p.type === 'text' && !p.said && !!p.text.trim();
 
-/** First paragraph of a block of text as one plain line (MonoCode's `proseSummary`). */
+/** First paragraph of a block of text as one plain line, code and markdown marks taken out. */
 export function proseSummary(text: string): string {
   const body = text.replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
   const paragraph = body.split(/\n\s*\n/).map((part) => part.trim()).find(Boolean) ?? '';
@@ -113,7 +113,7 @@ export type TrailItem =
 
 /**
  * Some agents stream private reasoning before their first words. It stays only while those words haven't come: when
- * text arrives before any call, the leading thoughts go (MonoCode's `withoutSupersededInitialThinking`); when a call
+ * text arrives before any call, the leading thoughts go, since the words replace them; when a call
  * comes first, they belong to its group.
  */
 function withoutSupersededInitialThinking(list: Indexed[]): Indexed[] {
@@ -131,7 +131,7 @@ function withoutSupersededInitialThinking(list: Indexed[]): Indexed[] {
 }
 
 /**
- * The trail of one agent message (MonoCode's `groupTurnItems`): runs of calls and thoughts become one `activity`;
+ * The trail of one agent message, in order: runs of calls and thoughts become one `activity`;
  * the bot's narration and its plan stand on their own and break a run, and so does anything the chat shows as the
  * reply (a question, a file, a message it sent you), so the trail keeps the order things happened in. A settled
  * turn's reply (its answer text) isn't in the trail at all.
@@ -165,18 +165,18 @@ export function trailItems(parts: Part[], opts: TrailOptions): TrailItem[] {
   return items;
 }
 
-/** Steps of a run, without the reply's parts (MonoCode's `foldedBlocks`, for the status line's summary). */
+/** Steps of a run, without the reply's parts (for the status line's summary). */
 export function trailSteps(items: TrailItem[]): TrailStep[] {
   return items.flatMap((item) => (item.type === 'activity' ? item.steps : []));
 }
 
-/** A run of work that is only thinking so far: the trail shows "Thinking…" for it (MonoCode's `initialThinkingIndex`). */
+/** A run of work that is only thinking so far: the trail shows "Thinking…" for it. */
 export function initialThinkingIndex(items: TrailItem[]): number {
   const first = items[0];
   return first?.type === 'activity' && first.steps.every((s) => s.part.type === 'thought') ? 0 : -1;
 }
 
-/** Whether a call in these steps is still running or waiting on you (MonoCode's `activityStillRunning`). */
+/** Whether a call in these steps is still running or waiting on you. */
 export function activityStillRunning(steps: TrailStep[], opts: TrailOptions): boolean {
   return steps.some((s) => s.part.type === 'tool_call' && toolState(s.part, opts) === 'pending');
 }
@@ -188,7 +188,7 @@ export function needsApproval(steps: TrailStep[], awaiting?: ReadonlySet<string>
 
 /**
  * What a call was for. Reads and searches are one thing, looking around, so a search followed by the file it turned
- * up stays one clause (MonoCode's `ActivityWorkKind`, with AppuBot's own kinds added).
+ * up stays one clause (plus AppuBot's own kinds: the computer, apps, the web, asking, sending, memory).
  */
 export type WorkKind = 'research' | 'edit' | 'run' | 'computer' | 'apps' | 'web' | 'agent' | 'ask' | 'send' | 'memory' | 'other';
 /** A kind of work, or a run that was only thinking. */
@@ -200,14 +200,14 @@ const WORK_KIND_ORDER: WorkKind[] = ['edit', 'run', 'computer', 'apps', 'agent',
 const MEMORY_TITLES = new Set(['Remember', 'Update memory', 'Forget', 'Read memory']);
 const SEND_BRIDGE = new Set(['send_message', 'notify_user', 'send_file', 'show_page', 'send_voice', 'message_bot', 'message_bots', 'post_to_group']);
 
-/** A call that handed work to a subagent (MonoCode's `isAgentTool`): by its name, or a Task call's brief. */
+/** A call that handed work to a subagent: by its name, or a Task call's brief. */
 function isDelegation(t: ToolCallPart): boolean {
   if (/^(?:task|agent|subagent)\b/i.test(t.title.trim())) return true;
   const r = t.rawInput && typeof t.rawInput === 'object' ? (t.rawInput as Record<string, unknown>) : {};
   return typeof r.subagent_type === 'string' || (typeof r.prompt === 'string' && typeof r.description === 'string');
 }
 
-/** The kind of a call (MonoCode's `toolCategory`, over AppuBot's tool kinds and its own bridge tools). */
+/** The kind of a call, from AppuBot's tool kinds and its own bridge tools. */
 export function workCategory(t: ToolCallPart): WorkKind {
   const bridge = bridgeTool(t.title);
   if (bridge) {
@@ -294,7 +294,7 @@ function tallySteps(steps: TrailStep[]): Tally {
     if (!tally.order.includes(kind)) tally.order.push(kind);
     const r = t.rawInput && typeof t.rawInput === 'object' ? (t.rawInput as Record<string, unknown>) : {};
     const bridge = bridgeTool(t.title);
-    // one file counts once however often it was read or edited (MonoCode keys by path, else by the call)
+    // one file counts once however often it was read or edited (keyed by path, else by the call)
     const target = () => {
       const paths = toolPaths(t);
       if (paths.length) return paths;
@@ -348,7 +348,7 @@ const listNames = (names: Set<string>, many: string) => {
   return `${list.length} ${many}`;
 };
 
-/** What the calls of one kind add up to: "Edited 2 files", "Ran 3 commands", "Used Numbers" (MonoCode's `workSummary`). */
+/** What the calls of one kind add up to: "Edited 2 files", "Ran 3 commands", "Used Numbers". */
 function workSummary(kind: WorkKind, tally: Tally, live: boolean): string {
   const v = (doing: string, done: string) => (live ? doing : done);
   switch (kind) {
@@ -380,7 +380,7 @@ function workSummary(kind: WorkKind, tally: Tally, live: boolean): string {
   }
 }
 
-/** The kind of work a run is in the middle of: its most recent call (MonoCode's `currentWorkKind`). */
+/** The kind of work a run is in the middle of: its most recent call. */
 function currentWorkKind(steps: TrailStep[]): WorkKind | undefined {
   for (let i = steps.length - 1; i >= 0; i--) {
     const p = steps[i]!.part;
@@ -392,7 +392,7 @@ function currentWorkKind(steps: TrailStep[]): WorkKind | undefined {
 /**
  * What a run of work adds up to, one clause per kind in the order the bot first did them: "Read 2 files · Ran a
  * command · Edited report.md". While live, only the clause of the call in flight is in the present tense, so
- * "Running 2 commands" settles to "Ran 2 commands" (MonoCode's `workSummaryLine`). A run of thoughts alone is
+ * "Running 2 commands" settles to "Ran 2 commands" once it is done. A run of thoughts alone is
  * "Thinking" / "Thought".
  */
 export function workSummaryLine(steps: TrailStep[], live = false): string {
@@ -407,7 +407,7 @@ export function failedCount(steps: TrailStep[], opts: TrailOptions): number {
   return steps.filter((s) => s.part.type === 'tool_call' && toolState(s.part, opts) === 'rejected').length;
 }
 
-/** The icon a run answers to: whatever it did most of, else thinking (MonoCode's `workKind`). */
+/** The icon a run answers to: whatever it did most of, else thinking. */
 export function workKind(steps: TrailStep[]): WorkGroupKind {
   const counts = new Map<WorkKind, number>();
   for (const { part } of steps) if (part.type === 'tool_call') counts.set(workCategory(part), (counts.get(workCategory(part)) ?? 0) + 1);
@@ -423,7 +423,7 @@ export function workKind(steps: TrailStep[]): WorkGroupKind {
 export interface WorkFold { start: number; end: number }
 
 /**
- * The work a turn can put away (MonoCode's `foldableWork`): from the first thing the bot did up to the last run of
+ * The work a turn can put away behind its status line: from the first thing the bot did up to the last run of
  * work it has already written past, so as it streams each new line it writes folds the work and narration before it,
  * and only the work it is doing now stays open. A run waiting on your approval stays out of the fold, and so does a
  * plan while the turn is live. A settled turn has answered for all of its work: its whole trail folds.

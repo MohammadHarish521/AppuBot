@@ -1,6 +1,7 @@
 /**
- * Presentation-only ticking (Synara's startVisibleInterval, MIT): pauses while the window is hidden and
+ * Presentation-only ticking: pauses while the window is hidden and
  * re-reads wall time on resume instead of replaying missed ticks. Not for anything but labels.
+ * Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
  */
 export function startVisibleInterval(onTick: () => void, intervalMs: number): () => void {
   let interval: ReturnType<typeof setInterval> | null = null;

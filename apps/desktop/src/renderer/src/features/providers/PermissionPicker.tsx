@@ -1,5 +1,5 @@
 /**
- * The permission mode as Synara's mode menu: a row per option with its icon, title and a two-line description, the
+ * The permission mode as a menu: a row per option with its icon, title and a two-line description, the
  * current one in the accent with a ✓. AppuBot offers only Auto ("Approve for me") and Bypass ("Full access"); their
  * names and descriptions are the agent runtime's (`PROVIDER_MODES`, through the modes a session or
  * `providers.choices` reports), only the icons are chosen here. Used by the composer (the running thread), the bot

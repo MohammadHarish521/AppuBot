@@ -1,4 +1,4 @@
-// Settings › Storage (after T3 Code's): how much room AppuBot takes on this computer (one figure, a bar split into its
+// Settings › Storage: how much room AppuBot takes on this computer (one figure, a bar split into its
 // parts and a row a part: `SpaceHead`, `PartRow`), and how long it keeps chat
 // files and its own logs (`settings.storage`; core `StorageService` deletes what's older, `storage.clean` at once).
 import { useEffect, useState } from 'react';

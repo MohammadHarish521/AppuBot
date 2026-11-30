@@ -1,6 +1,7 @@
-// Disclosure motion shared by the transcript (Synara's disclosureMotion + DisclosureRegion, MIT): height animates
+// Disclosure motion shared by the transcript: height animates
 // through grid-template-rows while the content fades and drifts; a closed region is inert. Children mount on first
 // open and unmount shortly after closing.
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, cn } from '../../components/ui';
 import { ChevronRight } from '../../components/ui/icons';

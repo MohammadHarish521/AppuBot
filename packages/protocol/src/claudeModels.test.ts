@@ -2,7 +2,7 @@ import { describe, expect, it, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { CLAUDE_MODEL_CATALOG, creditModelAllowed, modelDisplayName, tidyModels } from './index';
 
-test("Claude Code's list comes out in Synara's order: Default, then Fable, Opus, Sonnet, Haiku, newest first", () => {
+test("Claude Code's list comes out in family order: Default, then Fable, Opus, Sonnet, Haiku, newest first", () => {
   // as Claude Code reports it with the catalog: its own rows first, the catalog's after
   const reported = [
     ['default', 'Default (recommended)'], ['sonnet', 'Sonnet 5.5'], ['fable', 'Fable 5.1'], ['opus', 'Opus 5.5'], ['haiku', 'Haiku 5.5'],
@@ -22,7 +22,7 @@ test('a row left unnamed gets a name; other agents are untouched', () => {
   assert.deepEqual(tidyModels(codex), codex);
 });
 
-test("the catalog is Synara's: Fable 5.1 down to Haiku 4.5", () => {
+test("the catalog runs from Fable 5.1 down to Haiku 4.5", () => {
   assert.deepEqual(CLAUDE_MODEL_CATALOG.map((r) => r.model), [
     'claude-fable-5-1', 'claude-fable-5', 'claude-opus-5-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-opus-4-7',
     'claude-opus-4-6', 'claude-opus-4-5', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5',

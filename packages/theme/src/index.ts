@@ -97,7 +97,7 @@ export const type = {
 export const fonts = {
   display: 'InstrumentSans', // open substitute for Sarvam's Season Mix
   sans: 'system',            // the platform's UI font (SF Pro on Apple platforms), as on desktop
-  mono: 'JetBrainsMono',     // Synara's code face
+  mono: 'JetBrainsMono',     // the code face
 } as const;
 export const motion = {
   fast: 150, normal: 200, moderate: 300, slow: 500, entrance: 700,

@@ -9,7 +9,7 @@ import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
 import { machineParams, t } from '../../lib/i18n';
 
 /*
- * Settings taxonomy shared by the sidebar nav, the page header and the settings search (Synara's settingsNavigation).
+ * Settings taxonomy shared by the sidebar nav, the page header and the settings search.
  *
  * Pages (`SETTINGS_PAGES`, one per `SettingsSection`) are what deep links, `ui.openSettings` and the search name; the
  * sidebar (`SETTINGS_NAV_ITEMS`) has one row per page, in five groups, and no page hides behind tabs on another (the

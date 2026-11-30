@@ -20,7 +20,7 @@ import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 
 /*
- * Settings › Usage (T3 Code's Usage page, smaller): how much the bots used their agents (only requests run in a bot's
+ * Settings › Usage: how much the bots used their agents (only requests run in a bot's
  * folder: `scope: 'bots'`), from the agents' own
  * history (`usage.summary`), with what it would have cost at API prices. Three numbers, a bar per hour or day, then
  * the same by model and by agent.

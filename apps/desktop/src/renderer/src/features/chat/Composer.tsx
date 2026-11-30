@@ -1,11 +1,12 @@
 import { useT } from '../../lib/i18n';
-// Prompt composer (Synara's chat composer, MIT; behaviour from Akeru's BotPromptComposer): a raised glass pill with
+// Prompt composer: a raised glass pill with
 // + at the left (it attaches files, nothing else), the editor (one line, growing with the draft) and at the right the
 // mic (dictation: what you say is added to the draft) and the round button: send, voice mode while the draft is empty
 // and, while the bot works, Stop until something is typed (a message sent then still reaches it mid-task). The row of
 // pickers under it is off (COMPOSER_PICKERS). 43px tall on one line with 28px buttons; from a second line (or with
 // attachments) the draft takes the top and the buttons drop to a row under it, in the frame it wraps. Enter sends, Shift+Enter breaks the line (or ⌘Enter sends: Settings › Appearance);
 // slash commands, per-chat drafts, pasted/dropped images and files, and attached files carry over.
+// Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { Bot, SlashCommand, Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
@@ -155,7 +156,7 @@ function Tile({ onRemove, label, children }: { onRemove: () => void; label: stri
 }
 
 /**
- * Synara's prominent round button: send, voice mode and stop. `chat-send` / `chat-round`: the Messages theme's hooks
+ * The prominent round button: send, voice mode and stop. `chat-send` / `chat-round`: the Messages theme's hooks
  * (themes/messages.css), which draws the composer as floating pieces: send and stop a larger solid circle, the voice
  * button and + round glass, the field a pill of its own.
  */
@@ -251,7 +252,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const [active, setActive] = useState(0);
   const [dragging, setDragging] = useState(false);
   const ta = useRef<HTMLTextAreaElement>(null);
-  /** T3 Code's prompt recall: which sent prompt is in the box (index into `sentPrompts`), while it is unedited */
+  /** Prompt recall: which sent prompt is in the box (index into `sentPrompts`), while it is unedited */
   const recall = useRef<{ i: number; text: string } | null>(null);
   const running = thread?.status === 'running' || thread?.status === 'waiting';
   // a question waiting on an answer in this chat: what's typed answers it (lib/actions.ts `sendMessage`), so the box says so
@@ -346,7 +347,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const ROUND = cn(SEND, 'size-7 transition-[filter] duration-100 hover:brightness-90');
   const tone = bot ? sentBubble(bot.color) : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
-  // ChatGPT's composer: with nothing typed, send's slot starts voice mode instead
+  // with nothing typed, send's slot starts voice mode instead
   const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
 
   // the message shows in the chat at once and goes in the background (lib/outbox.ts): the box is free again now, and
@@ -490,7 +491,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       <div ref={box} className="relative">
         <SlashMenu items={commands} active={active} onPick={pick} onHover={setActive} />
         <MentionMenu items={mentions} active={mentionActive} at={menuAt} onPick={pickBot} onHover={setMentionActive} />
-        {/* Synara's pill: + (files) at the left, the editor, then the mic (dictation) and send (or voice mode) at the right */}
+        {/* the pill: + (files) at the left, the editor, then the mic (dictation) and send (or voice mode) at the right */}
         <div
           className={cn(
             'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[border-radius,border-color] duration-200 ease-rare',

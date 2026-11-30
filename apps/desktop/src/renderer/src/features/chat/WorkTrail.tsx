@@ -41,7 +41,7 @@ import './workTrail.css';
 /*
  * Calls often land in a burst. Each arrival waits for the one before it to finish its whole entrance (rail, branch,
  * row) before starting its own. The first few play at STEP_ENTRANCE_MS; a queue running past STEP_QUEUE_CALM_MS plays
- * the rest faster, down to STEP_ENTRANCE_MIN_MS by STEP_QUEUE_MS, so a long burst still catches up (MonoCode's numbers).
+ * the rest faster, down to STEP_ENTRANCE_MIN_MS by STEP_QUEUE_MS, so a long burst still catches up.
  */
 const STEP_ENTRANCE_MS = 480;
 const STEP_ENTRANCE_MIN_MS = 160;
@@ -55,7 +55,7 @@ const KIND_ICON: Record<WorkGroupKind, IconComponent | null> = {
   ask: MessageSquare, send: Send, memory: Brain, other: Hammer, think: null,
 };
 
-/** What a run was for, at a glance: look, change, run, use. A run of thinking has none (MonoCode's `ActivityPhaseIcon`). */
+/** What a run was for, at a glance: look, change, run, use. A run of thinking has none. */
 function KindIcon({ kind, className }: { kind: WorkGroupKind; className?: string }) {
   const icon = KIND_ICON[kind];
   if (!icon) return null;
@@ -72,7 +72,7 @@ type FoldState = 'open' | 'opening' | 'closing' | 'closed';
 
 /**
  * Animate one fold, then release its contents: closed work keeps no component or DOM tree for every step, only
- * opening builds those rows (MonoCode's `TurnRow`). `startOpen`: it mounts open and folds shut at once (a turn that
+ * opening builds those rows. `startOpen`: it mounts open and folds shut at once (a turn that
  * just ended, whose live work is putting itself away).
  */
 function FoldRegion({ folded, startOpen = false, children }: { folded: boolean; startOpen?: boolean; children: () => ReactNode }) {
@@ -108,7 +108,7 @@ function FoldRegion({ folded, startOpen = false, children }: { folded: boolean; 
 const STATUS_ROW = 'group flex w-full min-w-0 items-center gap-1.5 py-1 text-left';
 
 /**
- * The line a turn's work folds behind (MonoCode's `WorkFoldLine`): the bot, and the clock, ticking while it works,
+ * The line a turn's work folds behind: the bot, and the clock, ticking while it works,
  * how long it took once it is done. Hovered, an avatar it can open turns into the chevron; open, the chevron stays.
  */
 function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggle, botId }: {
@@ -149,7 +149,7 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
 
 /* ---------- the live window ---------- */
 
-/** True when a nested scroller should take this wheel rather than the chat (MonoCode's `nestedScrollAbsorbsWheel`). */
+/** True when a nested scroller should take this wheel rather than the chat. */
 function absorbsWheel(el: HTMLElement, deltaY: number): boolean {
   if (el.scrollHeight <= el.clientHeight + 1) return false;
   const atTop = el.scrollTop <= 0;
@@ -241,7 +241,7 @@ function useStepQueue() {
 /**
  * One step on a run's rail. One that lands while you watch makes room first (what is below glides down, the rail runs
  * into the gap and branches off) and only then fades in; one landing behind others stays out of the layout until its
- * turn. The clipping that does it comes off once the row has settled (MonoCode's `PhaseStep`).
+ * turn. The clipping that does it comes off once the row has settled.
  */
 function PhaseStep({ live, turn: arrival, children }: { live: boolean; turn?: StepTurn; children: ReactNode }) {
   const [turn] = useState(arrival);
@@ -278,7 +278,7 @@ function PhaseStep({ live, turn: arrival, children }: { live: boolean; turn?: St
 
 const ROW = 'flex min-w-0 items-center gap-1.5 py-1';
 
-/** Reasoning as one dim line; it opens only on purpose, onto the whole thought (MonoCode's `ActivityThinkingRow`). */
+/** Reasoning as one dim line; it opens only on purpose, onto the whole thought. */
 function ThoughtStep({ text, streaming }: { text: string; streaming: boolean }) {
   const [open, setOpen] = useState(false);
   const line = proseSummary(text) || 'Thinking';
@@ -294,7 +294,7 @@ function ThoughtStep({ text, streaming }: { text: string; streaming: boolean }) 
   );
 }
 
-/** A line the bot wrote while working, kept to one line; it opens onto the whole of it (MonoCode's `ActivityNoteRow`). */
+/** A line the bot wrote while working, kept to one line; it opens onto the whole of it. */
 function NoteStep({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   const line = proseSummary(text);
@@ -312,7 +312,7 @@ function NoteStep({ text }: { text: string }) {
 const FILE_KINDS = new Set<ToolCallPart['kind']>(['read', 'edit', 'delete', 'move']);
 
 /**
- * A call as one row (MonoCode's `ActivityToolRow` + `ToolCallSummary`): the verb, dim; what it acted on, a file as a
+ * A call as one row: the verb, dim; what it acted on, a file as a
  * chip, a command in mono; a red ✕ only for one that didn't work, never a mark for running or done. Any row with
  * something to show opens onto it.
  */
@@ -374,7 +374,7 @@ function StepRow({ step, opts, streaming }: { step: TrailStep; opts: TrailOption
 /**
  * One run: a header the run hangs off, and its steps under it on a rail. It opens while it is the live one and
  * closes when the bot moves on, until you click, after which it stays where you put it; a step waiting on you keeps it
- * open. While live the open body is a short window pinned to the newest step (MonoCode's `ActivityPhaseGroup`).
+ * open. While live the open body is a short window pinned to the newest step.
  */
 function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[]; opts: TrailOptions; active: boolean; lastIndex: number }) {
   const [override, setOverride] = useState<boolean | null>(null);
@@ -445,7 +445,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
   );
 }
 
-/** Thinking before the bot has said or done anything else (MonoCode's `InitialThinking`). */
+/** Thinking before the bot has said or done anything else. */
 function InitialThinking({ live }: { live: boolean }) {
   return (
     <div className={ROW}>

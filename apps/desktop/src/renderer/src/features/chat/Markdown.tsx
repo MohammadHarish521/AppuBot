@@ -1,7 +1,8 @@
-// Chat markdown (adapted from Synara's ChatMarkdown, MIT): safe GFM (no raw HTML), Shiki code blocks in Rare UI's
+// Chat markdown: safe GFM (no raw HTML), Shiki code blocks in Rare UI's
 // frame (components/rare/CodeBlock.tsx: language label, line numbers, soft wrap, copy), ```mermaid drawn as diagrams (MermaidDiagram.tsx), GitHub alerts, task lists, links through the
 // OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
 // Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
@@ -52,7 +53,7 @@ const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'tex
 
 function ShikiCode({ code: liveCode, lang }: { code: string; lang: string | null }) {
   const streaming = useContext(StreamingCtx);
-  // while streaming, re-tokenize the growing block at a cadence that stretches with its length (Synara)
+  // while streaming, re-tokenize the growing block at a cadence that stretches with its length
   const code = useThrottledStreamingValue(liveCode, streaming, streamingCodeHighlightIntervalMs(liveCode.length));
   const [html, setHtml] = useState<string | null>(() => (lang ? (cachedHighlight(code, lang) ?? null) : null));
 
@@ -213,7 +214,7 @@ export function markdownTree(text: string, math: boolean): ReactElement {
 }
 
 /**
- * Chat markdown. While `streaming`, text is revealed at Synara's steady adaptive cadence (not in network clumps),
+ * Chat markdown. While `streaming`, text is revealed at a steady adaptive cadence (not in network clumps),
  * the markdown re-parse is deferred/coalesced by React, and code blocks re-highlight on a throttle.
  */
 export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, variant = 'assistant', className }: {

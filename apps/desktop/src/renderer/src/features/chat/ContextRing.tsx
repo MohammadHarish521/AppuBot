@@ -6,7 +6,7 @@ import { call } from '../../lib/actions';
 import { wantCommands } from './threadCommands';
 
 /*
- * How full the chat's context is (Synara's ring beside the model): the agent's own count (`Thread.context`, from ACP
+ * How full the chat's context is (a small ring beside the model): the agent's own count (`Thread.context`, from ACP
  * `usage_update`). It fills as the conversation grows; near the top the agent compacts it (sums up the earlier turns to
  * make room). Clicking it says how full, and offers "Compact now" where the agent has a /compact command.
  */

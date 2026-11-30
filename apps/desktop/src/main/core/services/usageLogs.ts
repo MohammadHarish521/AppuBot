@@ -3,9 +3,8 @@
  * Gemini CLI's session files; OpenCode's and GitHub Copilot's rows, read from their SQLite databases by usageSqlite.ts),
  * the price table, and adding it all up by hour/day, model and agent. `UsageService` (usage.ts) does the file reading.
  *
- * Ported in spirit from T3 Code's usage readers (MIT; apps/server/src/provider/Drivers/claudeUsage.ts and
- * codexUsage.ts, packages/provider-grok, provider-opencode and provider-pi's src/server/usage.ts,
- * apps/server/src/usage/usagePricing.ts): Claude Code logs one line per content block, each repeating the message's
+ * Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md). How each agent's log reads, and what it means for
+ * the totals: Claude Code logs one line per content block, each repeating the message's
  * whole `usage`, so lines are deduplicated by message id + request id; Codex's `token_count` events carry no model
  * (it comes from the latest `turn_context`) and its `input_tokens` include the cached ones; Grok's `turn_completed`
  * updates carry a turn's usage per model with xAI's own cost; OpenCode's assistant messages and Pi's entries may carry

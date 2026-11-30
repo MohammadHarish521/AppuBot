@@ -1,4 +1,4 @@
-// Find in this chat (T3 Code's "Find in the current thread"): ⌘F opens a small bar over the transcript's top right;
+// Find in this chat: ⌘F opens a small bar over the transcript's top right;
 // typing marks every match in the messages loaded so far with the CSS Custom Highlight API (nothing in the messages is
 // rewritten), Enter / ↓ and Shift+Enter / ↑ step through them, scrolling each into view; Escape closes it.
 import { useEffect, useRef, useState } from 'react';

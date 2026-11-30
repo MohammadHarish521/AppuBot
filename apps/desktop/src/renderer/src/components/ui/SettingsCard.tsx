@@ -6,7 +6,7 @@ import { radioTarget } from './menuKeys';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from './Tabs';
 
 /*
- * The Settings window's building blocks (T3 Code's settingsLayout.tsx / SettingsGroup.tsx, in AppuBot colours), shared
+ * The Settings window's building blocks, in AppuBot colours, shared
  * by every dialog so a bot's editor, a routine or Add custom read like a Settings page: titled cards of rows with
  * hairlines between them, a 14px row title over a 12px description, the control at the right. The `settings-*` class
  * names mark the parts for Settings' own look (features/settings/settings.css); elsewhere they do nothing.
@@ -27,7 +27,7 @@ export const ROW_DIVIDERS = 'divide-y divide-[color-mix(in_srgb,var(--ab-fg)_5%,
 export const SETTINGS_ROW = 'settings-row px-4 py-3.5';
 export const SETTINGS_ROW_TITLE = 'settings-row-title text-copy font-semibold tracking-ui text-fg';
 export const SETTINGS_ROW_DESCRIPTION = 'settings-row-desc max-w-2xl text-ui leading-[18px] text-muted';
-/** A section's title above its card: T3 Code's 16px semibold heading. */
+/** A section's title above its card: a 16px semibold heading. */
 export const SETTINGS_SECTION_TITLE = 'settings-section-title flex min-h-7 items-center gap-2 text-title font-semibold tracking-ui text-fg';
 /** A row that is a button (a menu of choices drawn as a card): Settings' nav hover, a quiet fill. */
 export const SETTINGS_ROW_BUTTON =

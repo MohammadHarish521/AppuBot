@@ -1,6 +1,7 @@
-// Transcript work rows (Synara's TimelineWorkEntryRow / ToolCallGroupSummaryRow, MIT): one compact muted sentence
+// Transcript work rows: one compact muted sentence
 // per tool call whose icon and text brighten together on hover and expand inline; runs of calls fold into one
 // summary line; edits read "Edited <file> +3 -1", one row per file; thoughts read as their last line.
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useState, type ReactNode } from 'react';
 import {
   Brain, ComputerUse, File, Globe, Hammer, MessageSquare, PenLine, Search, Send, SquareTerminal, ToggleLeft,
@@ -63,7 +64,7 @@ function MetaTail({ meta }: { meta: ToolMeta | null }) {
   return <span className={meta.tone === 'failed' ? 'text-danger' : undefined}> · {meta.text}</span>;
 }
 
-/** A row that opens its details inline (Synara's ToolDetailsDisclosure): chevron after the text, details indented under it. */
+/** A row that opens its details inline: chevron after the text, details indented under it. */
 function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detailsClassName = 'ml-5 min-w-0 pt-2', title }: {
   summary: ReactNode; after?: ReactNode; children: ReactNode; rowClassName?: string; detailsClassName?: string; title?: string;
 }) {
@@ -177,7 +178,7 @@ export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, f
   );
 }
 
-/** Reasoning as a work row (Synara's reasoning entry): no icon, its last readable line, the whole text when opened. */
+/** Reasoning as a work row: no icon, its last readable line, the whole text when opened. */
 export const ThoughtRow = memo(function ThoughtRow({ text }: { text: string }) {
   const line = thoughtLine(text);
   if (!line) return null;

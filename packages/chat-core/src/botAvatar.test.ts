@@ -54,8 +54,8 @@ describe('bot avatar', () => {
 });
 
 describe('orbTones', () => {
-  it('draws every bot’s orb in ChatGPT’s style, in its own hue', () => {
-    // a blue bot gets ChatGPT's own sky
+  it('draws every bot’s orb as a light tone over a deep one, in its own hue', () => {
+    // a blue bot gets the plain blue sky
     expect(orbTones('#2E8EFF')).toEqual(['#b8e2ff', '#1c7ef2']);
     const [light, deep] = orbTones('#FF7A1F');
     expect(light).toBe('#ffcbb8');

@@ -77,7 +77,7 @@ export function builtinInstallHint(id: string, platform: NodeJS.Platform = proce
 /**
  * The agents AppuBot knows: Claude Code and Codex through their bundled ACP adapters, which drive the user's own
  * `claude` / `codex` (`adapterCli`: AppuBot doesn't ship those, so they install like any agent's CLI), the others
- * through their own CLI's ACP mode (commands as Synara runs them). Order is the order the app lists them in.
+ * through their own CLI's ACP mode (each CLI's own ACP command). Order is the order the app lists them in.
  */
 export const BUILTIN_PROVIDERS: ProviderSpec[] = [
   {
@@ -121,7 +121,7 @@ export function withStartEffort(spec: Pick<ProviderSpec, 'id'>, args: readonly s
 }
 
 /**
- * The permission modes AppuBot offers per agent, in picker order, with its own wording (Synara's): Auto as "Approve for
+ * The permission modes AppuBot offers per agent, in picker order, with its own wording: Auto as "Approve for
  * me" (the agent approves safe actions itself and asks about the rest) and Bypass as "Full access" (runs everything
  * without asking), nothing else. The app's pickers show these names and descriptions as they are. Claude Code's ask,
  * plan and accept-edits are hidden, as are Codex's read-only. Every other agent gets `APPROVAL_MODES`, which AppuBot
@@ -286,7 +286,7 @@ export async function adapterCli(spec: ProviderSpec, baseEnv: NodeJS.ProcessEnv 
 
 /**
  * Provider-specific runtime env (computed at spawn time, PATH-dependent): the user's own CLI for an adapter to drive
- * (`adapterCli`: `CLAUDE_CODE_EXECUTABLE` for Claude Code, `CODEX_PATH` for Codex, like Synara: the CLI you install
+ * (`adapterCli`: `CLAUDE_CODE_EXECUTABLE` for Claude Code, `CODEX_PATH` for Codex, so the CLI you install
  * and update is the one that runs). Values already present in the inherited/spec env win.
  */
 export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.ProcessEnv): Promise<Record<string, string>> {
@@ -298,7 +298,7 @@ export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.Pro
 
 /**
  * What a session of this agent starts with beyond plain ACP (`_meta` on session/new, load and resume): Claude Code
- * gets Synara's model catalog as extra picker rows (protocol `claudeSessionSettings`), so it lists the older versions
+ * gets the built-in model catalog as extra picker rows (protocol `claudeSessionSettings`), so it lists the older versions
  * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones).
  */
 export function providerSessionMeta(spec: ProviderSpec): Record<string, unknown> | undefined {

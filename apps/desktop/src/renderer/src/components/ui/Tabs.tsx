@@ -13,7 +13,7 @@ export const SEGMENT =
 export const SEGMENT_SIZE = { sm: 'h-6 px-2.5 text-note', md: 'h-7 px-3 text-ui' } as const;
 
 /**
- * The chosen segment's chip, in place: picking another moves it there at once (T3 Code's tabs: nothing slides).
+ * The chosen segment's chip, in place: picking another moves it there at once (nothing slides).
  * `raised`: a lifted chip on a track; else a flat fill, for a row with no track.
  */
 export function SegmentChip({ raised = true }: { raised?: boolean }) {

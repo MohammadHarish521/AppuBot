@@ -1,9 +1,10 @@
-// A sent message (after Synara's user bubble, MIT): right-aligned, in the bot's colour (chat-core `sentBubble`: a
+// A sent message: right-aligned, in the bot's colour (chat-core `sentBubble`: a
 // text-message chat with that bot), user-variant markdown in its ink; the pictures you sent (pasted or attached) right
 // over it in one box, their right edges on the bubble's, files as tiles; copy and (i) (where it was sent from, the exact time: MessageActions) show on hover to the bubble's
 // left. Under it only the bot's reaction and, for a routine's prompt, "Routine" (it reads as yours otherwise).
 // In the Messages theme (lib/appearance.ts) the bubble is the theme's own (`Bubble`: neutral, a tail, the time and
 // ticks inside) and the bot's reaction sits on its bottom edge.
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/icons';

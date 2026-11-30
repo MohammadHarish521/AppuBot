@@ -1,7 +1,7 @@
 // The composer's @ menu, at the @ being typed (like Slack's or Discord's): in a bot's chat the user's other bots, to
 // hand one a task (chat-core handoff.ts); in a group room its members and @everyone, who answer the message. Rows as a
 // group's + menu has them ("Ask Ada"); more letters filter it, ↑↓ move, Enter or Tab puts "@Name " in, Esc closes it.
-// A popover in T3 Code's manner (lib/motion.ts): a 150ms fade from 98%.
+// A popover (lib/motion.ts): a 150ms fade from 98%.
 import { memo } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { Users } from '../../components/ui/icons';

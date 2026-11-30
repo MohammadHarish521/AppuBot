@@ -52,7 +52,7 @@ describe('compareMessages / historyPage', () => {
   });
 });
 
-describe('separatorLabel (Akeru)', () => {
+describe('separatorLabel (day and gap separators)', () => {
   const now = at(2026, 10, 13, 15, 0);
   beforeEach(() => setClockStyle('12h'));
   afterEach(() => setClockStyle('auto'));

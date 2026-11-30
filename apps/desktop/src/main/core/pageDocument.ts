@@ -1,5 +1,5 @@
 /**
- * Visual replies (T3 Code's): a bot's `show_page` HTML made into the document the chat's frame loads from the gateway's
+ * Visual replies (pages a bot draws): a bot's `show_page` HTML made into the document the chat's frame loads from the gateway's
  * `/pages/:id`. Its head gets the app's look (the theme as CSS variables, so a chart follows light and dark, the app's
  * own face where the app sends it, and quiet defaults for headings, tables and buttons: the page's own styles win) and
  * a small script that tells the chat how tall the page is, hands link clicks to it (links open in the browser) and

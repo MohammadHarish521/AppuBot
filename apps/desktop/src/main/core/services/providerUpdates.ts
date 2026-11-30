@@ -1,6 +1,6 @@
 /**
- * Provider updates: is a newer version of an agent out, and installing it (like Synara's and T3 Code's "update
- * available"). What is compared:
+ * Provider updates: is a newer version of an agent out, and installing it (an "update
+ * available" offer per agent). What is compared:
  * - built-ins with a CLI of their own on PATH (Claude Code, Codex, Copilot, OpenCode): that CLI's `--version` against
  *   npm's `latest` for its package, or Homebrew's version when Homebrew installed it. The ACP adapters that drive
  *   Claude Code's and Codex's CLIs come with AppuBot; the CLIs don't, so one not on PATH isn't installed yet.

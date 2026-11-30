@@ -1,11 +1,12 @@
-// One agent reply, laid out like Synara's MessagesTimeline turn (MIT): flat (no bubble, no avatar); while it runs,
+// One agent reply, laid out flat (no bubble, no avatar); while it runs,
 // a live "Working for 12s" header over live rows and a shimmering "Thinking" line; once settled, the work folds
 // behind "Worked for 20s ˅" and the final answer reads below it, followed by the edited-files card and a footer
 // (copy, time). A turn you watched holds its live layout for a beat, then folds its work away with the disclosure
 // motion. In the answers-only chat view (settings.chatView, the default) none of the work shows: "Working for 12s"
 // and what the bot asks or sends while it runs, then just its reply, set in a text-message bubble (`ReplyBubble`).
 // The desktop always shows the answers view now; with Settings › Appearance › Chat shows: Everything, the bot's work
-// reads as a trail above it (WorkTrail.tsx, after MonoCode's), and the reply under the trail stays exactly the same.
+// reads as a trail above it (WorkTrail.tsx), and the reply under the trail stays exactly the same.
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Bot, Message, Part } from '@appubot/protocol';
 import { BotAvatar, cn } from '../../components/ui';
@@ -34,7 +35,7 @@ import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
 import { WorkTrail } from './WorkTrail';
 import { Bubble, type BubbleSpot } from './Bubble';
 
-/** How long a turn that just ended keeps its live layout before folding (Synara's ACTIVE_TURN_LAYOUT_SETTLE_DELAY_MS). */
+/** How long a turn that just ended keeps its live layout before folding. */
 export const SETTLE_HOLD_MS = 180;
 
 interface Ctx {
@@ -183,7 +184,7 @@ function chunkRow(c: Chunk, ctx: Ctx, liveTail: boolean): ReactNode {
   );
 }
 
-/** The folded work of a settled turn, in order (Synara's collapsed turn items). */
+/** The folded work of a settled turn, in order. */
 function foldedRows(list: Chunk[], ctx: Ctx): ReactNode[] {
   return list.map((c) => chunkRow(c, ctx, false));
 }
@@ -195,7 +196,7 @@ function WorkBlock({ list, ctx, tail, className }: { list: Chunk[]; ctx: Ctx; ta
   const last = list[list.length - 1];
   return (
     <div className={className}>
-      {/* a live turn's work is its own Synara work row (space-y-0.5); a settled answer's inline tools sit tighter */}
+      {/* a live turn's work is its own work row (space-y-0.5); a settled answer's inline tools sit tighter */}
       <div className={ctx.live ? 'space-y-0.5' : 'space-y-px'}>{cap.chunks.map((c) => chunkRow(c, ctx, tail && c === last))}</div>
       {cap.hidden ? (
         <div className="py-0.5">
@@ -208,7 +209,7 @@ function WorkBlock({ list, ctx, tail, className }: { list: Chunk[]; ctx: Ctx; ta
   );
 }
 
-/** Text and cards with their work between them, one Synara assistant row per segment. */
+/** Text and cards with their work between them, one assistant row per segment. */
 function Flow({ list, ctx }: { list: Chunk[]; ctx: Ctx }) {
   const segs = useMemo(() => segmentFlow(list), [list]);
   return (
@@ -412,7 +413,7 @@ function useSettlePhase(streaming: boolean): Phase {
 
 export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: Message; botName: string; cwd?: string }) {
   const streaming = msg.status === 'streaming';
-  // the answers view, always: `settings.chatView`'s Synara "everything" layout is no longer the desktop's (its switch was
+  // the answers view, always: `settings.chatView`'s "everything" layout is no longer the desktop's (its switch was
   // hidden and the store moves it back to answers); the bot's work shows as the trail above the reply instead
   const answers = true;
   const trail = useWorkTrail();

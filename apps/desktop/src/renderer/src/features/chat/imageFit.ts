@@ -6,9 +6,10 @@ import { readImage, type PendingImage } from './attachments';
 export const isImageFile = (f: File): boolean => f.type.startsWith('image/') || isHeic(f.name, f.type);
 
 /**
- * A picture as the agent can take it (after T3 Code's `imageCompression.ts`): a supported one within budget as is
+ * A picture as the agent can take it: a supported one within budget as is
  * (a GIF keeps its animation), anything else decoded and re-encoded down chat-core's `fitPlan` until it fits; what
  * the window can't decode (HEIC, TIFF…) main turns into a JPEG first. Null when it can't go in as an image.
+ * Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md).
  */
 export async function fitImage(file: File): Promise<PendingImage | null> {
   // decoding hundreds of megapixels could run the window out of memory

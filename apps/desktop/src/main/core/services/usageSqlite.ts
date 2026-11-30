@@ -5,7 +5,7 @@
  * gets in beside a running writer; a lock held anyway (a checkpoint) fails within `BUSY_MS` and that database is
  * skipped until the next look. Rows are read a page at a time with a yield between pages. Parsing is usageLogs.ts'.
  *
- * OpenCode's reading is ported from T3 Code's (MIT; packages/provider-opencode/src/server/usage.ts): both its tables
+ * OpenCode's reading is adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md): both its tables
  * (`message`, and `session_message` since its v2 sessions, which repeat migrated messages under the same ids) plus
  * the JSON files of its storage before the database.
  */

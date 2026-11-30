@@ -1,5 +1,5 @@
 /**
- * What's new (after Synara's `whatsNew/`): after an update the sidebar shows a card for the release's notes once;
+ * What's new: after an update the sidebar shows a card for the release's notes once;
  * pressing it opens them, ✕ or closing them counts as seen. The first time the app is loaded, in front and free of other
  * screens after an update, the dialog opens by itself (`useWhatsNewAutoOpen`; the card stays as the fallback).
  * The dialog also lists every release ("All updates"),

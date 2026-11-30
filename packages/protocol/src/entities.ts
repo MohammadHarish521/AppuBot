@@ -560,7 +560,7 @@ export const PartSchema = z.discriminatedUnion('type', [
    */
   z.object({ type: z.literal('voice'), file: FileAttachmentSchema, durationMs: z.number().nonnegative(), kind: z.enum(['recording', 'reply']), transcript: z.string().optional() }),
   /**
-   * A visual reply (the bot's `show_page`, T3 Code's visual replies): a self-contained HTML page (chart, table, diagram,
+   * A visual reply (the bot's `show_page`, drawn in the chat): a self-contained HTML page (chart, table, diagram,
    * collage) kept as a file and drawn in the chat in a sandbox that can't reach the network or the app.
    */
   z.object({ type: z.literal('page'), title: z.string(), file: FileAttachmentSchema }),

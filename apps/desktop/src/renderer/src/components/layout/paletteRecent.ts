@@ -1,9 +1,8 @@
 /*
- * What the ⌘K palette remembers you picked (T3 Code's palette keeps the same: its recent threads, and which thread you
- * picked for which query): the rows themselves, newest first, for its Recent section, and the query each was picked
+ * What the ⌘K palette remembers you picked: the rows themselves, newest first, for its Recent section, and the query each was picked
  * with, so typing that query again puts the same row first (paletteSearch.ts `pickedFor`). Kept on this device per
  * computer (a bot's or a chat's id means nothing on another), a few dozen at most, picks older than three weeks
- * forgotten as T3's are.
+ * forgotten.
  */
 import { activeComputer } from '../../lib/gateway';
 import type { PalettePick } from './paletteSearch';

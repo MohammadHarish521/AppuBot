@@ -5,7 +5,7 @@ import { settingAnchorId } from '../nav';
 /** Change settings at once and persist them, in order, putting them back only if the computer refuses (lib/choices.ts). */
 export { updateSettings } from '../../../lib/choices';
 
-/* T3 Code's settings tokens and card live in components/ui (SettingsCard.tsx), shared with the dialogs. */
+/* The settings tokens and card live in components/ui (SettingsCard.tsx), shared with the dialogs. */
 export {
   SETTINGS_CARD, ROW_DIVIDERS, SETTINGS_ROW, SETTINGS_ROW_TITLE, SETTINGS_ROW_DESCRIPTION, SETTINGS_SECTION_TITLE,
   SettingsCard, SettingsSegmented,

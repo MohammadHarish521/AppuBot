@@ -3,8 +3,8 @@
  * provider's page sends the browser there (`http://localhost:<port>/callback?code=…&state=…`). When the person signs in
  * on another device, that return reaches us instead (the desktop app catches it on the same port on its own machine, a
  * phone pastes the address its browser ended on), and is replayed here into the agent's own listener, which then
- * finishes the sign-in itself: its PKCE secret never leaves this computer, and the code is one-time. After T3 Code's
- * remote sign-in (its ChatGPT handoff and Antigravity's pasted return).
+ * finishes the sign-in itself: its PKCE secret never leaves this computer, and the code is one-time. It works for
+ * any agent whose sign-in page sends the browser back to a loopback port.
  */
 import { request } from 'node:http';
 

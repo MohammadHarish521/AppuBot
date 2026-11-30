@@ -11,7 +11,7 @@ const lit = (level: number, dx = 0, dy = 0) => {
   return n;
 };
 
-describe('the field (Synara’s)', () => {
+describe('the field', () => {
   it('value noise stays in 0..1 and is smooth', () => {
     for (let i = 0; i < 500; i++) {
       const v = valueNoise3(i * 0.37, i * 0.11, i * 0.05);
@@ -33,7 +33,7 @@ describe('the field (Synara’s)', () => {
     }
   });
 
-  it('dims the middle to 45% and reaches full ink away from it, as Synara does', () => {
+  it('dims the middle to 45% and reaches full ink away from it', () => {
     expect(inkLevel(1, 1, 400, 300, 800, 600)).toBeCloseTo(0.45);
     expect(inkLevel(1, 1, 20, 20, 800, 600)).toBeCloseTo(1);
     expect(inkLevel(0, 1, 20, 20, 800, 600)).toBe(0);

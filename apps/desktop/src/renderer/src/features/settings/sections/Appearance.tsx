@@ -1,4 +1,4 @@
-// Settings › Appearance (T3 Code's Appearance panel, in AppuBot's terms): the colour scheme as three preview tiles,
+// Settings › Appearance: the colour scheme as three preview tiles,
 // the background (the app's tones in a tint: packages/theme `backgrounds.ts`) as a tile each,
 // the window's glass (macOS), how solid menus and the chat box are, and how chats read: maths, the send
 // shortcut, 12/24-hour times, the empty chat's animated background, and whether a chat shows the bot's work as a trail. Everything but the scheme stays on this device (lib/appearance.ts).
@@ -73,7 +73,7 @@ function BackgroundTiles({ value, dark }: { value: BackgroundId; dark: boolean }
   );
 }
 
-/** T3 Code's mode tiles: System (half and half), Light and Dark, the chosen one ringed. */
+/** The mode tiles: System (half and half), Light and Dark, the chosen one ringed. */
 function SchemeTiles({ value, background }: { value: Theme; background: BackgroundId }) {
   const t = useT();
   const schemes: { value: Theme; label: string; aria: string }[] = [

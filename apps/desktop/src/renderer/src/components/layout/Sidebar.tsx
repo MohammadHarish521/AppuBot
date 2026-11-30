@@ -48,7 +48,7 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
-/** The chosen row's wash, in place (T3 Code's sidebar: nothing slides between rows). */
+/** The chosen row's wash, in place (nothing slides between rows). */
 function RowWash() {
   return <span aria-hidden className={cn('squircle pointer-events-none absolute inset-0 rounded-row', ROW_ON)} />;
 }
@@ -345,7 +345,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
 }
 
 /**
- * An expanded bot's threads under its row (Synara's sidebar threads under a project): the latest activity first, each
+ * An expanded bot's threads under its row, indented: the latest activity first, each
  * with its state, the one on screen in bold; then "Show more" while there are more. Expanding brings
  * the bot's whole list in (the snapshot carries 200 threads in all).
  */
@@ -391,7 +391,7 @@ function BotThreads({ bot }: { bot: Bot }) {
 
 /**
  * The sidebar's round buttons (search, +, Connect apps) are the app's secondary button (components/ui/Button.tsx): an
- * ink fill with the reference's hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
+ * ink fill with a hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
  * while pressed or while what they open is open.
  */
 const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';

@@ -37,7 +37,7 @@ describe('claude auth status', () => {
     expect(parseClaudeAuthStatus(out('{"loggedIn":true,"authMethod":"claude.ai"}\n'))).toEqual({ state: 'logged_in' });
     expect(parseClaudeAuthStatus(out('{"loggedIn":true,"authMethod":"api_key"}\n')).plan).toBe('API key');
   });
-  it('logged out (Synara fixtures)', () => {
+  it('logged out (each way the CLI says it)', () => {
     expect(parseClaudeAuthStatus(out('{"loggedIn":false}\n', 1)).state).toBe('logged_out');
     expect(parseClaudeAuthStatus(out('Not logged in\n', 1)).state).toBe('logged_out');
     expect(parseClaudeAuthStatus(out('{"loggedIn":false,"authMethod":"none","apiProvider":"firstParty"}\n', 0, 'Not logged in. Please run /login.\n')).state).toBe('logged_out');
@@ -106,7 +106,7 @@ describe('cursor-agent status', () => {
     const json = '{"status":"authenticated","isAuthenticated":true,"hasAccessToken":true,"userInfo":{"email":"dev@example.com","userId":1}}';
     expect(parseCursorStatus(out(json))).toEqual({ state: 'logged_in', account: 'd***@example.com' });
   });
-  it('logged out (Synara fixtures)', () => {
+  it('logged out (each way the CLI says it)', () => {
     expect(parseCursorStatus(out('', 1, "Error: Authentication required. Please run 'agent login' first, or set CURSOR_API_KEY environment variable.\n")).state).toBe('logged_out');
     expect(parseCursorStatus(out('Not authenticated\n', 1)).state).toBe('logged_out');
     expect(parseCursorStatus(out('Not logged in\n', 1)).state).toBe('logged_out');
@@ -119,7 +119,7 @@ describe('cursor-agent status', () => {
 
 describe('grok auth.json', () => {
   const now = Date.parse('2026-10-13T00:00:00Z');
-  it('a cached login (Synara fixture), the auth.x.ai scope first', () => {
+  it('a cached login under two scopes, the auth.x.ai scope first', () => {
     const file = JSON.stringify({
       'https://accounts.x.ai/sign-in': { key: 'legacy-token', email: 'old@x.ai' },
       'https://auth.x.ai::openid': { key: 'super-token', email: 'user@x.ai', auth_mode: 'oauth', expires_at: '2026-11-01T00:00:00Z', principal_type: 'User' },

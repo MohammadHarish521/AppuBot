@@ -42,7 +42,7 @@ export function clockTime(ts: number): string {
   return new Date(ts).toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit', ...clockHours() });
 }
 
-/** Live clocks (Synara's formatClockDuration, MIT): floored; "12s", "1m 4s", "1m", "1h 5m", "1h", "1d 2h", "1d". */
+/** Live clocks (adapted from Synara, MIT): floored; "12s", "1m 4s", "1m", "1h 5m", "1h", "1d 2h", "1d". */
 export function formatClockDuration(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   if (s < 60) return `${s}s`;
@@ -55,7 +55,7 @@ export function formatClockDuration(ms: number): string {
   return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
 }
 
-/** Settled spans (Synara's formatDuration): "850ms", "4.2s", "23s", then the clock format, rounded. */
+/** Settled spans, once a run ends: "850ms", "4.2s", "23s", then the clock format, rounded. */
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '0ms';
   if (ms < 1_000) return `${Math.max(1, Math.round(ms))}ms`;
@@ -128,7 +128,7 @@ export function cronToHuman(expr: string): string {
   return expr;
 }
 
-/** Sidebar stamp (Akeru roster): today → clock time, yesterday → "Yesterday", this week → weekday, this year → "23 Oct", else M/D/YY. */
+/** Sidebar stamp (the bot roster's): today → clock time, yesterday → "Yesterday", this week → weekday, this year → "23 Oct", else M/D/YY. */
 export function rosterTime(ts: number | undefined, now = Date.now()): string {
   if (!ts) return '';
   const d = new Date(ts);

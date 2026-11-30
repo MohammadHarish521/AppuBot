@@ -1,7 +1,8 @@
-// A message's image gallery (after T3 Code's markdownImageGallery, MIT): every image that opens larger carries
+// A message's image gallery: every image that opens larger carries
 // `data-gallery-src` (its full-size src) and `data-gallery-title`, the message's root carries `data-image-gallery`
 // (AgentTurn, UserMessage). Opening one collects them all from there, in document order (tiles, file previews,
 // markdown images), and `ImageGallery` (GalleryDialog.tsx, in ModalHost) shows them.
+// Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md).
 import type { MouseEvent } from 'react';
 import { create } from 'zustand';
 

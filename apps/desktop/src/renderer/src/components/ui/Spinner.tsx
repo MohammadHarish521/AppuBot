@@ -1,6 +1,6 @@
 import { cn } from './cn';
 
-/** Stepped rotation (Synara): repaints in 26 steps so the glass beneath is not recomposited every frame. */
+/** Stepped rotation: repaints in 26 steps so the glass beneath is not recomposited every frame. */
 export function Spinner({ size = 16, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" className={cn('animate-spin-stepped shrink-0 motion-reduce:animate-none', className)} role="status" aria-label="Loading">

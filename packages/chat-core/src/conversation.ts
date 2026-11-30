@@ -1,8 +1,8 @@
 /**
- * A thread's conversation (Akeru's bot chat, a messaging bot): what the Mac and both clients must agree on about it:
+ * A thread's conversation (adapted from Akeru Bot, MIT): what the Mac and both clients must agree on about it:
  * the order of its messages, the pages its history is read in, the separators that mark where a sitting resumes, and
- * the recent stretch a thread's replacement agent session is primed with when its own can't be resumed (Akeru's
- * RecentConversation, MIT). A bot has many threads; what carries over between them is its memory (`memory.ts`).
+ * the recent stretch a thread's replacement agent session is primed with when its own can't be resumed (its
+ * last answered turns). A bot has many threads; what carries over between them is its memory (`memory.ts`).
  */
 import type { Message, Part } from '@appubot/protocol';
 import { basename, clockTime, truncate } from './format';
@@ -57,7 +57,7 @@ export function historyPage(messages: Iterable<Message>, o: HistoryPageOptions):
 
 /* ------------------------------------------------------------- separators */
 
-/** A gap this long starts a new sitting (Akeru's SESSION_GAP_MS). */
+/** A gap this long starts a new sitting, with a separator above it. */
 export const SESSION_GAP_MS = 4 * 60 * 60 * 1000;
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -71,7 +71,7 @@ const clock = (d: Date): string => clockTime(d.getTime());
 /**
  * The label of the separator above a message ("Sun, Aug 16 1:54 PM", "Today 9:02 AM"; another year adds it), or
  * null when the message continues the sitting before it. A separator goes above the first message, where the day
- * changes, and after a gap of `SESSION_GAP_MS` or more (Akeru's conversationSeparatorLabel).
+ * changes, and after a gap of `SESSION_GAP_MS` or more (4 hours).
  */
 export function separatorLabel(createdAt: number, previousCreatedAt: number | null, now: number = Date.now()): string | null {
   const cur = new Date(createdAt);
@@ -93,9 +93,9 @@ export function conversationSeparators(messages: readonly Pick<Message, 'created
 
 /* ---------------------------------------------- priming a fresh agent session */
 
-/** At most this many whole turns go into a fresh session's preface (Akeru's AKERU_RECENT_TURN_LIMIT). */
+/** At most this many whole turns go into a fresh session's preface (newest first). */
 export const RECENT_TURN_LIMIT = 30;
-/** ... within this many tokens, estimated as characters / 4 (Akeru's AKERU_RECENT_TOKEN_LIMIT). */
+/** ... within this many tokens, estimated as characters / 4 (a rough count, no tokenizer). */
 export const RECENT_TOKEN_LIMIT = 64_000;
 /** One message never takes more than this many characters of the preface (the start and end are kept). */
 const MESSAGE_MAX_CHARS = 6_000;
@@ -187,7 +187,7 @@ export interface RecentOptions {
 }
 
 /**
- * The recent stretch of a conversation a fresh session is primed with (Akeru's selectRecentConversation): whole
+ * The recent stretch of a conversation a fresh session is primed with (its preface): whole
  * turns that got an answer, taken newest first while they fit `turnLimit` turns and `tokenLimit` tokens (the newest
  * one always), then put back in conversation order. `messages` must already be in conversation order.
  */

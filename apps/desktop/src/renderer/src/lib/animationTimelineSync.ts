@@ -1,6 +1,7 @@
 /**
- * Pin always-on CSS animations to the document timeline origin (Synara's animationTimelineSync, MIT), so every
+ * Pin always-on CSS animations to the document timeline origin, so every
  * shimmer steps in the same frame instead of each one repainting the glass under it on its own schedule.
+ * Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
  */
 export function syncAnimationsToTimelineOrigin(element: Element | null): void {
   if (!element || typeof element.getAnimations !== 'function') return;

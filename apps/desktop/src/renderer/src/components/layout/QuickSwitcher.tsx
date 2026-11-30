@@ -71,7 +71,7 @@ interface Page {
 const RECENT_THREADS = 5;
 /** rows picked lately, listed without a query */
 const RECENT_PICKS = 5;
-/** threads listed for a query (T3 lists 20; AppuBot's rows are taller) */
+/** threads listed for a query (fewer than 20: AppuBot's rows are taller) */
 const THREAD_LIMIT = 12;
 const SETTINGS_LIMIT = 6;
 /** chats found by their messages, under the rest */
@@ -111,7 +111,7 @@ function pages(botId: string | null): Record<PageId, Page | null> {
       title: 'Reasoning effort', icon: Zap, placeholder: 'Pick how hard it thinks…', nested: (x) => `Reasoning effort: ${x}`,
       rows: efforts.map((e) => pick(`effort:${e.id}`, e.name, () => void setThreadEffort(thread, e.id), { icon: Zap, checked: thread.effortId === e.id })),
     } : null,
-    // T3's "New thread in…" a project, in AppuBot's terms: with any bot
+    // "New thread in…", in AppuBot's terms: with any bot
     'new-thread': s.bots.length > 1 ? {
       title: 'New thread with', icon: SquarePen, placeholder: 'Pick a bot…', nested: (x) => `New thread with ${x}`,
       rows: s.bots.map((b) => pick(`new-thread:${b.id}`, b.name, () => void startThread(b.id), { bot: b, sub: b.job, checked: b.id === botId })),
@@ -123,7 +123,7 @@ function pages(botId: string | null): Record<PageId, Page | null> {
   };
 }
 
-/** Everything the palette can do (T3 Code's command palette, in AppuBot's terms). */
+/** Everything the palette can do (its commands, in AppuBot's terms). */
 function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] {
   const s = getState();
   // the cloud computer has no voice or teach recording (SystemInfo.cloud)
@@ -187,15 +187,15 @@ function threadRow(t: Thread, botName: string, withBot: boolean): Row {
   };
 }
 
-/** The name with what matched in semibold, as T3's palette marks it. */
+/** The name with what matched in semibold. */
 /**
- * ⌘K, the command palette (T3 Code's; the sidebar's search button opens it too): jump to a bot (its latest message
+ * ⌘K, the command palette (the sidebar's search button opens it too): jump to a bot (its latest message
  * shows), a group or a chat (the selected bot's latest; with a query any bot's, and chats whose messages say it), run
  * an action (voice, find, background mode…), open a setting, or pick from a sub-page (theme, the chat's model and
  * effort, a new thread with another bot, a settings page).
  *
- * Brought up to T3's on 2026-11-24: its sizes (576 wide, 420 at most, rows of 36, a footer of keys), its matching
- * and ranking (paletteSearch.ts) with the matched words in semibold, its Recent rows (paletteRecent.ts), its
+ * Reworked on 2026-11-24: 576 wide, 420 at most, rows of 36, a footer of keys; matching
+ * and ranking (paletteSearch.ts) with the matched words in semibold; Recent rows (paletteRecent.ts);
  * sub-pages (Backspace on an empty field or Escape goes back, Tab or Enter goes in) and its shortcuts inside the
  * palette (⌘1…⌘9 a bot, ⌘N, ⌘F, ⌘, as everywhere).
  */
@@ -208,7 +208,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   const convo = useStore((s) => s.convo);
   const theme = useStore((s) => macSettingsOf(s)?.theme);
   const [q, setQ] = useState('');
-  // the sub-pages gone into, each with the query it left behind (back restores it, as T3's does)
+  // the sub-pages gone into, each with the query it left behind (back restores it)
   const [stack, setStack] = useState<{ id: PageId; parentQuery: string }[]>([]);
   const [active, setActive] = useState(0);
   const [picks, setPicks] = useState<PalettePick[]>([]);
@@ -272,7 +272,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     });
 
     if (!n) {
-      // Recent: what was picked here lately, still there to pick (T3's Recent threads, any kind of row)
+      // Recent: what was picked here lately, still there to pick (any kind of row)
       const byKey = new Map<string, Row>();
       for (const r of [...botRows, ...groupRows, ...actionRows, ...nestedRows, ...settingRows()]) byKey.set(r.key, r);
       for (const t of threads) byKey.set(`thread:${t.id}`, threadRow(t, botName(t.botId), t.botId !== selectedBotId));
@@ -307,7 +307,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       rows: rows.slice(0, group.limit).map(({ item, match }) => ({ ...item, ranges: match.ranges })),
     }));
 
-    // In messages (T3's message search, over what this app holds: the chats opened or fetched ahead, ≤ 40): the
+    // In messages (a search of the messages this app holds: the chats opened or fetched ahead, ≤ 40): the
     // chats whose messages say it that aren't listed already, the best match of each, the closest and newest first
     const matcher = open ? messageMatcher(query) : null;
     if (!matcher) return out;
@@ -389,7 +389,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!rows.length) return;
-      // round the ends, as T3's list does
+      // round the ends: past the last row comes the first, and back
       setActive((at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length);
     } else if (e.key === 'Enter') {
       e.preventDefault();
@@ -493,7 +493,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
         {slow ? <PaletteSkeleton /> : null}
         {!rows.length && !slow ? <div role="presentation" className="px-3 py-10 text-center text-copy text-muted">{empty}</div> : null}
       </div>
-      {/* T3's footer: the keys the list answers to */}
+      {/* the footer: the keys the list answers to */}
       <PaletteFooter verb={slow ? undefined : current?.verb} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? 'Back' : 'Close'} />
     </Dialog>
   );

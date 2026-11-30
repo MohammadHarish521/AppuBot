@@ -8,8 +8,8 @@ export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'dang
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon' | 'icon-sm' | 'icon-xs';
 
 /*
- * Rare UI's controls at desktop density (the 2026-11-14 overhaul): filled, no border, a semibold label, and T3 Code's
- * press, to 97% and back (`.ab-press`). Pills, and circles for icon buttons, in the Round look (the
+ * Rare UI's controls at desktop density (the 2026-11-14 overhaul): filled, no border, a semibold label, and a
+ * press that dips to 97% and back (`.ab-press`). Pills, and circles for icon buttons, in the Round look (the
  * default: `ab-pill`, index.css); the squircles below in the Squircle look. Heights
  * 28 / 32 / 36 / 40 / 44 (Rare UI's are 40 / 48 / 56). An outline is a ring, never a border, so every variant is
  * the same size. Double focus ring as before.

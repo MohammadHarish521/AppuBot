@@ -1,6 +1,6 @@
 /**
- * Is each agent's own CLI signed in on this computer? Cheap, non-interactive checks, ported from Synara's ProviderHealth
- * where it has one: a status command with a timeout, or the CLI's own credential/config file read only for whether a
+ * Is each agent's own CLI signed in on this computer? Cheap, non-interactive checks (adapted from Synara, MIT;
+ * see THIRD_PARTY_NOTICES.md): a status command with a timeout, or the CLI's own credential/config file read only for whether a
  * login is there and the account's email or plan. Tokens never leave this module and emails are masked, so nothing
  * secret reaches the wire.
  *
@@ -96,7 +96,7 @@ function parseJsonOutput(text: string): Record<string, unknown> | undefined {
   }
 }
 
-/** Synara's auth marker walk: the first boolean login flag at the top level or under auth/status/session/account. */
+/** The auth marker walk: the first boolean login flag at the top level or under auth/status/session/account. */
 function authBoolean(o: Record<string, unknown>, depth = 0): boolean | undefined {
   for (const k of ['authenticated', 'isAuthenticated', 'loggedIn', 'isLoggedIn']) if (typeof o[k] === 'boolean') return o[k] as boolean;
   if (depth > 2) return undefined;
@@ -245,7 +245,7 @@ export function parseCursorStatus(r: CliResult): Login {
 
 /**
  * `$GROK_HOME/auth.json`: `{ "<issuer>::<scope>": { key, email, expires_at, refresh_token, … } }`. Logged in with a
- * key that has not expired, or can be refreshed (Synara's readGrokCachedLogin).
+ * key that has not expired, or can be refreshed (its `refresh_token`).
  */
 export function grokLoginFromAuthFile(text: string | undefined, now = Date.now()): Login {
   if (text === undefined) return LOGGED_OUT;

@@ -1,9 +1,10 @@
-// The chat column (Synara's MessagesTimeline frame, MIT): one thread of a bot, its whole history in order. It
+// The chat column: one thread of a bot, its whole history in order. It
 // follows the end while new content streams in until you scroll away yourself (only wheel, touch, drag and keys
 // detach it; growing content never does), offers a round "scroll to bottom" arrow while detached, renders the newest
-// messages and pages older ones in as you scroll up without moving what you are reading. Akeru's separators mark
+// messages and pages older ones in as you scroll up without moving what you are reading. Separators mark
 // where a sitting resumes (the first message, a new day, a gap of 4 hours); times also live in each message's footer.
 // A routine's prompt is one line, and its runs with nothing to say fold into one (chat-core `foldRoutineRuns`).
+// Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
 import { conversationSeparators, foldRoutineRuns, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
@@ -105,7 +106,7 @@ function foldItems(threadId: string, visible: readonly string[], separators: rea
 }
 const foldSignature = (items: readonly TranscriptItem[]) => items.map((x) => (x.kind === 'message' ? x.key : `${x.key}#${x.ids.length}#${x.routine.name}`)).join('|');
 
-/** Distance from the end that still counts as "at the end": Synara resumes following within a pixel. */
+/** Distance from the end that still counts as "at the end": following resumes within a pixel. */
 const AT_END_PX = 1;
 /** The arrow appears once you've been away from the end this long (debounced, so a flick doesn't flash it). */
 const SHOW_JUMP_DELAY_MS = 150;
@@ -504,7 +505,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         onTouchStart={detach}
         onTouchMove={detach}
         onTouchEnd={release}
-        // Synara's list: the 20px gutter and the scrollbar's own 10px track sit outside the chat's column (index.css .chat-column)
+        // the list: the 20px gutter and the scrollbar's own 10px track sit outside the chat's column (index.css .chat-column)
         className="h-full overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]"
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       >
@@ -524,7 +525,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           )))}
           {/* 8px under the last bubble: a turn leaves 14px under itself (`pb-3.5`), so the row is pulled up into it */}
           {footer ? <div className="-mt-1.5 px-1">{footer}</div> : null}
-          {/* room under the last turn: Synara's resting gap (its list's bottom inset less the 20px the transcript
+          {/* room under the last turn: the resting gap (the list's bottom inset less the 20px the transcript
               tucks under the floating composer) */}
           <div aria-hidden className="h-11 shrink-0" />
         </div>
@@ -537,7 +538,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       )}
       <div
         className={cn(
-          // Synara floats the arrow 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
+          // the arrow floats 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
           // column (the scrollbar's 10px track sits to its right)
           'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pr-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
           showJump ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
