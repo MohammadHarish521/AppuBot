@@ -173,20 +173,15 @@ export function providerBase(id: string): string {
   return at > 0 ? id.slice(0, at) : id;
 }
 
-/** Reasoning efforts offered before an agent's session has said which (Claude Code's and Codex's usual ones). */
-export const DEFAULT_EFFORTS: readonly { id: string; name: string }[] = [
-  { id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' },
-];
-
 /**
  * The models, reasoning efforts and permission modes an agent offers, as its latest session reported them (agents only list them in a
- * session): what the bot editors and Settings pick from. No session yet: no models (the agent's own default) and the
- * usual efforts.
+ * session): what the bot editors and Settings pick from. No session yet: no models (the agent's own default) and no
+ * efforts (the pickers know the levels of the agents whose levels are known, `effortLevels.ts`).
  */
 export function agentChoices(threads: readonly Pick<Thread, 'providerId' | 'models' | 'efforts' | 'modes' | 'updatedAt'>[], providerId: string): { models: Thread['models']; efforts: Thread['efforts']; modes: Thread['modes'] } {
   let best: (typeof threads)[number] | undefined;
   for (const t of threads) if (t.providerId === providerId && t.models.length && (!best || t.updatedAt > best.updatedAt)) best = t;
-  return { models: offeredModels(providerId, best?.models ?? []), efforts: best?.efforts.length ? best.efforts : [...DEFAULT_EFFORTS], modes: best?.modes ?? [] };
+  return { models: offeredModels(providerId, best?.models ?? []), efforts: best?.efforts ?? [], modes: best?.modes ?? [] };
 }
 
 /**

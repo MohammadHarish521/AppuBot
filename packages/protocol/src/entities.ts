@@ -218,9 +218,9 @@ export const BotSchema = z.object({
   modeId: z.string().optional(),
   /**
    * Reasoning effort (the agent's `thought_level` option, e.g. low/medium/high), applied to its chat's session when
-   * the model offers that level; otherwise the agent's own default applies.
+   * the model offers that level; otherwise, and when empty, the model's own default applies (`effortLevels.ts`).
    */
-  effort: z.string().default('medium'),
+  effort: z.string().default(''),
   /** fast mode (Claude Code's `fast` option), applied to its chat's session where the model offers it */
   fast: z.boolean().default(false),
   workspace: z.string(),                   // absolute dir (~/AppuBot/<slug>)
@@ -1068,8 +1068,8 @@ export const SettingsSchema = z.object({
   defaultProviderId: Id.default('claude-code'),
   /** the model new bots on the default agent start with; empty: the agent's own default */
   defaultModelId: z.string().default(''),
-  /** the reasoning effort new bots start with (`Bot.effort`) */
-  defaultEffort: z.string().default('medium'),
+  /** the reasoning effort new bots start with (`Bot.effort`); empty: each model's own default */
+  defaultEffort: z.string().default(''),
   /** fast mode for new bots (`Bot.fast`; applied where the model offers it) */
   defaultFast: z.boolean().default(false),
   /** the permission mode new bots start with (`Bot.modeId`; applied where the agent offers it, e.g. Claude Code's Bypass, "Full access") */
