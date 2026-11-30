@@ -117,8 +117,8 @@ function FastToggle({ on, onToggle }: { on: boolean; onToggle: (next: boolean) =
  * The effort track (Synara's): a rounded bar with a dot at every level, filled in the accent up to a white knob on
  * the chosen one. Click or drag to a level (it snaps), or ←/→ when focused; the pick lands on release.
  */
-function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueText }: {
-  count: number; value: number; disabled: boolean; onDraft: (i: number | null) => void; onCommit: (i: number) => void; label: string; valueText: string;
+function EffortTrack({ count, value, onDraft, onCommit, label, valueText }: {
+  count: number; value: number; onDraft: (i: number | null) => void; onCommit: (i: number) => void; label: string; valueText: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -132,7 +132,6 @@ function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueTe
     return Math.min(count - 1, Math.max(0, Math.round(f * (stops - 1))));
   };
   const onDown = (e: React.PointerEvent) => {
-    if (disabled) return;
     dragging.current = true;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     onDraft(stopAt(e.clientX));
@@ -144,7 +143,6 @@ function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueTe
     onCommit(stopAt(e.clientX));
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (disabled) return;
     const next = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? value + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? value - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? count - 1 : null;
     if (next === null) return;
     e.preventDefault();
@@ -159,8 +157,7 @@ function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueTe
       aria-valuemax={Math.max(count - 1, 0)}
       aria-valuenow={value}
       aria-valuetext={valueText}
-      aria-disabled={disabled || undefined}
-      tabIndex={disabled ? -1 : 0}
+      tabIndex={0}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -168,32 +165,29 @@ function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueTe
       onKeyDown={onKey}
       className={cn(
         'relative mt-2 h-7 w-full touch-none rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] outline-none select-none',
-        'focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
-        disabled ? 'opacity-45' : 'cursor-pointer',
+        'cursor-pointer focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
       )}
     >
       {/* the accent fill, from the left edge to the knob's centre */}
-      {!disabled ? <span aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-150 ease-out" style={{ width: `calc(${at(value)} + ${KNOB / 2}px)` }} /> : null}
+      <span aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-150 ease-out" style={{ width: `calc(${at(value)} + ${KNOB / 2}px)` }} />
       {Array.from({ length: stops }, (_, i) => (
         <span
           key={i}
           aria-hidden
-          className={cn('absolute top-1/2 size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full', !disabled && i < value ? 'bg-white/70' : 'bg-[color-mix(in_srgb,var(--ab-fg)_35%,transparent)]')}
+          className={cn('absolute top-1/2 size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full', i < value ? 'bg-white/70' : 'bg-[color-mix(in_srgb,var(--ab-fg)_35%,transparent)]')}
           style={{ left: at(i) }}
         />
       ))}
-      {!disabled ? (
-        <span
-          aria-hidden
-          className="absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_4px_rgba(0,0,0,0.3)] transition-[left] duration-150 ease-out"
-          style={{ left: at(value) }}
-        />
-      ) : null}
+      <span
+        aria-hidden
+        className="absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_4px_rgba(0,0,0,0.3)] transition-[left] duration-150 ease-out"
+        style={{ left: at(value) }}
+      />
     </div>
   );
 }
 
-function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
+export function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
   efforts: Option[]; value: string; defaultEffort: string; onPick: (id: string) => void;
   /** fast mode's toggle, where it applies */
   fast?: { on: boolean; onToggle: (next: boolean) => void };
@@ -201,9 +195,7 @@ function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
   const at = Math.max(efforts.findIndex((e) => e.id === value), 0);
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? at;
-  // an agent without a choice of effort keeps the same footer, still, so the panel never changes height
-  const none = efforts.length < 2;
-  const name = none ? 'Set by the model' : draft !== null ? efforts[draft]?.name : efforts.find((e) => e.id === value)?.name ?? value;
+  const name = draft !== null ? efforts[draft]?.name : efforts.find((e) => e.id === value)?.name ?? value;
   const resettable = value !== defaultEffort && efforts.some((e) => e.id === defaultEffort);
   const defaultName = efforts.find((e) => e.id === defaultEffort)?.name ?? defaultEffort;
   const commit = (i: number) => {
@@ -211,6 +203,16 @@ function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
     const e = efforts[i];
     if (e && e.id !== value) onPick(e.id);
   };
+  // a model without a choice of effort: one plain line, no bar
+  if (efforts.length < 2) {
+    return (
+      <div className="hairline-t flex items-center gap-1.5 px-3 py-2">
+        {fast ? <FastToggle on={fast.on} onToggle={fast.onToggle} /> : null}
+        <span className="text-note text-muted">Effort</span>
+        <span className="ml-auto text-note text-muted">Set by the model</span>
+      </div>
+    );
+  }
   return (
     <div className="hairline-t px-3 pt-2 pb-2.5">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
@@ -218,19 +220,19 @@ function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
           {fast ? <FastToggle on={fast.on} onToggle={fast.onToggle} /> : null}
           <span className="text-note text-muted">Effort</span>
         </span>
-        <span className={cn('text-ui font-medium', none ? 'text-muted' : 'text-accent')}>{name}</span>
+        <span className="text-ui font-medium text-accent">{name}</span>
         <button
           type="button"
           aria-label={`Reset effort to ${defaultName}`}
           title={resettable ? `Back to ${defaultName}` : undefined}
-          disabled={none || !resettable}
+          disabled={!resettable}
           onClick={() => onPick(defaultEffort)}
           className="ab-pill justify-self-end rounded-md p-1 text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:pointer-events-none disabled:opacity-35"
         >
           <Icon icon={Undo} size={13} />
         </button>
       </div>
-      <EffortTrack count={efforts.length} value={shown} disabled={none} onDraft={setDraft} onCommit={commit} label="Reasoning effort" valueText={name ?? ''} />
+      <EffortTrack count={efforts.length} value={shown} onDraft={setDraft} onCommit={commit} label="Reasoning effort" valueText={name ?? ''} />
     </div>
   );
 }

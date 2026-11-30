@@ -115,7 +115,7 @@ export class ProvidersService {
     for (const t of s.threads.list({ limit: 100_000 })) {
       if (!gone(t.providerId)) continue;
       const providerId = s.bots.get(t.botId)?.providerId ?? fallback;
-      s.threads.update(t.id, { providerId, acpSessionId: undefined, modes: [], models: [], commands: [], modeId: undefined, modelId: undefined }, false);
+      s.threads.update(t.id, { providerId, acpSessionId: undefined, modes: [], models: [], commands: [], modeId: undefined, modelId: undefined, efforts: [] }, false);
     }
   }
 
