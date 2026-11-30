@@ -611,8 +611,8 @@ export class ChatService {
     try {
       const said = this.ctx.s.threads.messages(thread.id, { limit: 30 }).filter((m) => m.role === 'user').slice(-6)
         .map((m) => m.parts.map((p) => (p.type === 'text' ? p.text : '')).join(' ')).join('\n').slice(-2000);
-      const { facts, total } = await this.ctx.s.bots.captureFacts(bot.id, said);
-      const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: renderMemorySavePrompt(bot, facts, total, why) }]);
+      const { facts, total, about } = await this.ctx.s.bots.captureFacts(bot.id, said);
+      const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: renderMemorySavePrompt(bot, facts, total, why, about) }]);
       if (result.stopReason === 'cancelled') return;
       const saved = this.ctx.s.bots.applyCapture(bot.id, thread.id, parseMemoryChanges(splitFollowUps(run.hidden.text).text), facts);
       if (!saved) return;

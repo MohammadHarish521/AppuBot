@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
 import type { Bot, Message } from '@appubot/protocol';
-import { memoryTemplate } from '@appubot/chat-core';
+import { aboutTemplate, memoryTemplate } from '@appubot/chat-core';
 import { createCore, type Core } from './app';
 import { FakeRuntime } from './testing/fakeRuntime';
 import { silentLogger } from './util';
@@ -103,6 +103,38 @@ describe('a bot saving to its memory on its own', () => {
     // asked once for those two messages: quiet again, it isn't asked again
     await new Promise((r) => setTimeout(r, 700));
     expect(captures()).toHaveLength(1);
+  });
+
+  it('keeps About you for every bot: edited in Settings, carried first in a new thread, added to by a capture, with Undo', async () => {
+    const about = () => readFileSync(join(root, 'bots', 'ABOUT-YOU.md'), 'utf8');
+    expect(await owner.call('user.about.get', {})).toEqual({ about: aboutTemplate(), path: join(root, 'bots', 'ABOUT-YOU.md') });
+    await owner.call('user.about.set', { about: `${aboutTemplate()}- Name is Rohan; lives in Pune` });
+    expect(about()).toBe(`${aboutTemplate()}- Name is Rohan; lives in Pune\n`);
+    const prompts: string[] = [];
+    runtime.reply = (text) => {
+      if (!quiet(text)) return undefined;
+      prompts.push(text);
+      return 'ABOUT Has a daughter, Meera, who is 7\nABOUT Name is Rohan; lives in Pune';
+    };
+    const thread = await owner.call('threads.start', { botId: bot.id });
+    await send(thread.id, 'Book a table for me and Meera, she turns 7 on Sunday');
+    // the first prompt of a fresh thread opens with About you, before the memory
+    const first = runtime.prompts.filter((p) => !quiet(p.blocks[0]?.type === 'text' ? p.blocks[0].text : '')).at(-1)!.blocks.map((b) => (b.type === 'text' ? b.text : '')).join('\n');
+    expect(first.indexOf('<about-you>')).toBeGreaterThanOrEqual(0);
+    expect(first.indexOf('Name is Rohan; lives in Pune')).toBeLessThan(first.indexOf('<memory>'));
+    await send(thread.id, 'thanks');
+    await vi.waitFor(() => expect(about()).toContain('Has a daughter, Meera, who is 7'), { timeout: 5000 });
+    expect(prompts[0]).toContain('ABOUT <fact>');
+    expect(prompts[0]).toContain('<about-you>');
+    expect(about().match(/Name is Rohan/g)).toHaveLength(1);
+    const line = await vi.waitFor(async () => {
+      const m = await lastMessage(thread.id);
+      expect(m.parts[0]).toMatchObject({ type: 'system', text: 'Saved 1 fact to memory' });
+      return m.parts[0]!;
+    });
+    if (line.type !== 'system' || !line.memory) throw new Error('no memory line');
+    await owner.call('bots.memory.undo', { id: bot.id, changeId: line.memory.changeId });
+    expect(about()).toBe(`${aboutTemplate()}- Name is Rohan; lives in Pune\n`);
   });
 
   it('saves nothing and says nothing when the bot has nothing to change', async () => {

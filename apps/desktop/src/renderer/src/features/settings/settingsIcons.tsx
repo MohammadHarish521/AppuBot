@@ -24,6 +24,7 @@ export const SettingsVault = lucide('SettingsVault',
 export const SettingsChart = lucide('SettingsChart', 'M5 21v-6', 'M12 21V3', 'M19 21V9');
 export const SettingsCloudDownload = lucide('SettingsCloudDownload', 'M12 13v8', 'M8 17l4 4 4-4', 'M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284');
 export const SettingsUser = lucide('SettingsUser', 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', circle(12, 7, 4));
+export const SettingsUserRound = lucide('SettingsUserRound', circle(12, 12, 10), 'M18 20a6 6 0 0 0-12 0', circle(12, 10, 4));
 export const SettingsUsers = lucide('SettingsUsers', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', circle(9, 7, 4), 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75');
 export const SettingsCard = lucide('SettingsCard', 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M2 10h20');
 export const SettingsBlocks = lucide('SettingsBlocks', 'M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z', 'M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3');

@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, sym
 import { join } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, slugify, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
-  MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, appendMemory, applyMemoryChanges, cleanEntry, forgetInMemory, keywordRecall, memoryFacts,
+  ABOUT_FILE, ABOUT_MAX, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutIsEmpty, aboutPreface, aboutTemplate, appendMemory, capMemory, applyMemoryChanges, cleanEntry, forgetInMemory, keywordRecall, memoryFacts,
   FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, relatedFacts, replaceInMemory, undoMemoryOps,
   type MemoryChange, type MemoryFact, type MemoryOp,
 } from '@appubot/chat-core';
@@ -247,7 +247,7 @@ Use no tools other than these in this turn (no computer use, no files). Mention 
  * AppuBot makes the changes, so no tool call (and no approval) is needed. The user never sees the prompt or the reply,
  * only a line in the thread saying what was saved, with Undo.
  */
-export function renderMemorySavePrompt(bot: Bot, related: readonly MemoryFact[], total: number, why: 'left' | 'idle'): string {
+export function renderMemorySavePrompt(bot: Bot, related: readonly MemoryFact[], total: number, why: 'left' | 'idle', about: string | null = null): string {
   const shown = !related.length ? '(nothing saved yet)'
     : related.map((f, i) => `${i + 1}. ${f.day ? `[${f.day}] ` : ''}${f.text}${f.pinned ? ' (pinned)' : ''}`).join('\n');
   const which = total > related.length ? `The saved facts closest to this conversation (${total} in all):` : 'Everything saved so far:';
@@ -262,10 +262,10 @@ ${shown}
 Reply with one change per line, at most 8:
 ADD <fact>: something new, short, in plain words
 PIN <fact>: something every thread must see: health and safety (an allergy), a hard rule ("never …")
-REPLACE <n> <fact>: fact n above is out of date; this is what's true now
+${about === null ? '' : 'ABOUT <fact>: who the user is, for all their bots (name, family, where they live, what they like), when About you below doesn\'t say it yet\n'}REPLACE <n> <fact>: fact n above is out of date; this is what's true now
 DROP <n>: fact n above is no longer true
 If nothing needs saving or changing, reply with only: NONE
-Don't use any tools: AppuBot makes the changes.`;
+Don't use any tools: AppuBot makes the changes.${about === null ? '' : `\n\nAbout you, which every bot of the user's reads:\n<about-you>\n${aboutIsEmpty(about) ? '(empty)' : capMemory(about, ABOUT_MAX).text}\n</about-you>`}`;
 }
 
 /** How many saved facts a capture turn is shown (the ones closest to its conversation, and the newest). */
@@ -284,6 +284,8 @@ interface MemoryCapture {
   before: string;
   after: string;
   ops: MemoryOp[];
+  /** what it added to About you, the file as it was before and after */
+  about?: { before: string; after: string; ops: MemoryOp[] };
   /** its line in the thread ("Saved 2 facts to memory") */
   line?: { messageId: string; partIndex: number };
   undone?: boolean;
@@ -520,7 +522,33 @@ export class BotsService {
       return null;
     }
     const relevant = query?.trim() && memory.trim().length > MEMORY_LOAD_MAX ? await this.ctx.s.memory?.relevantLines(bot.id, memory, query) : null;
-    return memoryPreface(memory, { botName: bot.name, ...(relevant ? { relevant } : {}) });
+    const about = this.aboutOf(bot);
+    const parts = [about && aboutPreface(about), memoryPreface(memory, { botName: bot.name, ...(relevant ? { relevant } : {}) })].filter(Boolean);
+    return parts.length ? parts.join('\n\n') : null;
+  }
+
+  /* ------------------------------------------------------------ About you */
+
+  private aboutPath(): string { return join(this.ctx.paths.botsRoot, ABOUT_FILE); }
+
+  private readAbout(): string {
+    try { return existsSync(this.aboutPath()) ? readFileSync(this.aboutPath(), 'utf8') : ''; } catch (e) {
+      this.ctx.log.warn('could not read About you', String(e));
+      return '';
+    }
+  }
+
+  /** About you as `bot` gets it: none for a team member's bot on a shared cloud computer (it is the owner's). */
+  private aboutOf(bot: Bot): string | null { return bot.memberId ? null : this.readAbout(); }
+
+  /** About you (`user.about.get`): a fresh template while there's no file. */
+  getAbout(): MethodResult<'user.about.get'> { return { about: this.readAbout() || aboutTemplate(), path: this.aboutPath() }; }
+
+  /** About you as the user wrote it in Settings (`user.about.set`); blank starts it over. Threads get it when they start. */
+  setAbout(about: string): { ok: true } {
+    mkdirSync(this.ctx.paths.botsRoot, { recursive: true });
+    writeFileAtomic(this.aboutPath(), about.trim() ? `${about.trimEnd()}\n` : aboutTemplate());
+    return { ok: true };
   }
 
   /** The facts of the bot's memory closest to `query` (`recall`): by meaning once the search model is here, else by shared words. */
@@ -585,28 +613,43 @@ export class BotsService {
   /* ------------------------------------------------- capture (automatic saves) */
 
   /** What a capture turn is shown: the saved facts closest to the thread's conversation (`query`) and the newest. */
-  async captureFacts(id: string, query: string): Promise<{ facts: MemoryFact[]; total: number }> {
+  async captureFacts(id: string, query: string): Promise<{ facts: MemoryFact[]; total: number; about: string | null }> {
     const bot = this.require(id);
     const memory = this.readMemory(bot);
     const total = memoryFacts(memory).length;
-    if (total <= CAPTURE_FACTS) return { facts: relatedFacts(memory, [], CAPTURE_FACTS), total };
+    const about = this.aboutOf(bot);
+    if (total <= CAPTURE_FACTS) return { facts: relatedFacts(memory, [], CAPTURE_FACTS), total, about };
     const lines = query.trim() ? await this.ctx.s.memory?.relevantLines(bot.id, memory, query, CAPTURE_SEARCH_WAIT_MS) : null;
-    return { facts: relatedFacts(memory, lines ?? keywordRecall(memory, query, CAPTURE_FACTS).map((f) => f.index), CAPTURE_FACTS), total };
+    return { facts: relatedFacts(memory, lines ?? keywordRecall(memory, query, CAPTURE_FACTS).map((f) => f.index), CAPTURE_FACTS), total, about };
   }
 
   /**
-   * Makes a capture turn's changes to the bot's memory (`related`: the facts it was shown), keeping the file as it was in
-   * `<dataDir>/memory-backups/<bot>/` so it can be undone. Null when nothing changed.
+   * Makes a capture turn's changes to the bot's memory (`related`: the facts it was shown) and to About you, keeping
+   * both files as they were in `<dataDir>/memory-backups/<bot>/` so it can be undone. Null when nothing changed.
    */
   applyCapture(id: string, threadId: string, changes: readonly MemoryChange[], related: readonly MemoryFact[]): { changeId: string; ops: MemoryOp[] } | null {
     const bot = this.require(id);
+    const day = todayStamp();
     const before = this.readMemory(bot) || memoryTemplate(bot.name);
-    const { memory: after, ops } = applyMemoryChanges(before, changes, related, todayStamp());
-    if (!ops.length) return null;
-    const change: MemoryCapture = { id: newId('mch'), botId: bot.id, threadId, at: Date.now(), before, after, ops };
+    const { memory: after, ops } = applyMemoryChanges(before, changes, related, day);
+    let about: MemoryCapture['about'];
+    const aboutBefore = this.aboutOf(bot);
+    if (aboutBefore !== null) {
+      let next = aboutBefore || aboutTemplate();
+      const aboutOps: MemoryOp[] = [];
+      for (const c of changes) {
+        if (c.kind !== 'about') continue;
+        const r = appendMemory(next, c.text, day);
+        if (r.added) { next = r.memory; aboutOps.push({ kind: 'add', line: r.entry }); }
+      }
+      if (aboutOps.length) about = { before: aboutBefore || aboutTemplate(), after: next, ops: aboutOps };
+    }
+    if (!ops.length && !about) return null;
+    const change: MemoryCapture = { id: newId('mch'), botId: bot.id, threadId, at: Date.now(), before, after, ops, ...(about ? { about } : {}) };
     this.saveCapture(change);
-    this.writeMemory(bot, after);
-    return { changeId: change.id, ops };
+    if (ops.length) this.writeMemory(bot, after);
+    if (about) writeFileAtomic(this.aboutPath(), about.after);
+    return { changeId: change.id, ops: [...ops, ...(about?.ops ?? [])] };
   }
 
   /** Where the thread's line about a capture is, so Undo can mark it. */
@@ -621,7 +664,8 @@ export class BotsService {
     const change = this.readCapture(bot.id, changeId);
     if (!change) throw notFound('Memory change', changeId);
     if (change.undone) return { ok: true };
-    this.writeMemory(bot, undoMemoryOps(this.readMemory(bot) || memoryTemplate(bot.name), change.before, change.after, change.ops));
+    if (change.ops.length) this.writeMemory(bot, undoMemoryOps(this.readMemory(bot) || memoryTemplate(bot.name), change.before, change.after, change.ops));
+    if (change.about) writeFileAtomic(this.aboutPath(), undoMemoryOps(this.readAbout() || aboutTemplate(), change.about.before, change.about.after, change.about.ops));
     this.saveCapture({ ...change, undone: true });
     const line = change.line;
     const part = line && this.ctx.s.threads.findMessage(change.threadId, line.messageId)?.parts[line.partIndex];

@@ -258,12 +258,13 @@ export function memoryPreface(memory: string, o: { botName: string; max?: number
 
 /**
  * One change a capture turn asks for (the desktop's `renderMemorySavePrompt`): a new fact (`pin`: one every thread
- * must see, under the Pinned heading), or the related fact numbered `n` in the prompt replaced or dropped.
+ * must see, under the Pinned heading; `about`: one about the user themselves, for About you), or the related fact
+ * numbered `n` in the prompt replaced or dropped.
  */
-export type MemoryChange = { kind: 'add'; text: string } | { kind: 'pin'; text: string } | { kind: 'replace'; n: number; text: string } | { kind: 'drop'; n: number };
+export type MemoryChange = { kind: 'add'; text: string } | { kind: 'pin'; text: string } | { kind: 'about'; text: string } | { kind: 'replace'; n: number; text: string } | { kind: 'drop'; n: number };
 
 /**
- * The changes in a reply to AppuBot's capture turn: `ADD …`, `PIN …`, `REPLACE n …`, `DROP n` lines (a bullet in
+ * The changes in a reply to AppuBot's capture turn: `ADD …`, `PIN …`, `ABOUT …`, `REPLACE n …`, `DROP n` lines (a bullet in
  * front is fine; a plain bulleted line counts as ADD, as replies once were), cleaned, at most `max`, one per
  * numbered fact. None when it said NONE or asked for nothing.
  */
@@ -275,7 +276,7 @@ export function parseMemoryChanges(reply: string, max = 8): MemoryChange[] {
     const line = raw.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '').replace(/\*\*/g, '').trim();
     let m: RegExpExecArray | null;
     let change: MemoryChange | null = null;
-    if ((m = /^(ADD|PIN)\b\s*[:\-–—]?\s*(.+)$/i.exec(line))) change = { kind: m[1]!.toLowerCase() as 'add' | 'pin', text: cleanEntry(m[2]!) };
+    if ((m = /^(ADD|PIN|ABOUT)\b\s*[:\-–—]?\s*(.+)$/i.exec(line))) change = { kind: m[1]!.toLowerCase() as 'add' | 'pin' | 'about', text: cleanEntry(m[2]!) };
     else if ((m = /^REPLACE\s*#?(\d+)\b\s*[:\-–—]?\s*(.+)$/i.exec(line))) change = { kind: 'replace', n: Number(m[1]), text: cleanEntry(m[2]!) };
     else if ((m = /^DROP\s*#?(\d+)\b/i.exec(line))) change = { kind: 'drop', n: Number(m[1]) };
     else if (isEntry(raw)) change = { kind: 'add', text: cleanEntry(raw) };
@@ -326,13 +327,15 @@ function pinEntry(lines: string[], entry: string): void {
 /**
  * Makes a capture turn's changes to the memory: new facts at the end (pinned ones under the Pinned heading), and the
  * `related` facts it numbered replaced or dropped where they still stand (a line changed since is left alone).
- * Repeats of what the memory says already are skipped. `ops` lists what changed, for `undoMemoryOps`.
+ * Repeats of what the memory says already are skipped, and so are `about` changes (About you is its own file:
+ * `appendMemory` adds them there). `ops` lists what changed, for `undoMemoryOps`.
  */
 export function applyMemoryChanges(memory: string, changes: readonly MemoryChange[], related: readonly MemoryFact[], day: string): { memory: string; ops: MemoryOp[] } {
   const lines = memory.split('\n');
   const ops: MemoryOp[] = [];
   const has = (text: string) => { const k = entryKey(text); return lines.some((l) => isEntry(l) && entryKey(l) === k); };
   for (const c of changes) {
+    if (c.kind === 'about') continue;
     if (c.kind === 'add' || c.kind === 'pin') {
       if (has(c.text)) continue;
       const entry = memoryEntry(c.text, day);
@@ -413,4 +416,26 @@ export const MEMORY_CAP_LABEL = `${Math.round(MEMORY_LOAD_MAX / 1000)} KB`;
 export function memoryStatsLine(st: MemoryStats): string {
   if (st.empty) return '';
   return `${st.entries} entr${st.entries === 1 ? 'y' : 'ies'} · ${st.size}${st.overCap ? ` · a new chat loads the ${MEMORY_CAP_LABEL} closest to it` : ''}`;
+}
+
+/** About you: one file for every bot (beside their folders), what they know about the user themselves. */
+export const ABOUT_FILE = 'ABOUT-YOU.md';
+/** How much of it a new thread's first prompt carries (characters); it is meant to stay short. */
+export const ABOUT_MAX = 3_000;
+const ABOUT_INTRO = 'What every bot knows about you. Bots add what they learn; edit it any time.';
+
+/** A fresh About you file. */
+export function aboutTemplate(): string {
+  return `# About you\n\n${ABOUT_INTRO}\n\n`;
+}
+
+/** Nothing in it but headings, blank lines and the template's intro line. */
+export function aboutIsEmpty(about: string): boolean {
+  return about.split('\n').every((l) => { const t = l.trim(); return !t || t.startsWith('#') || t === ABOUT_INTRO; });
+}
+
+/** What a fresh agent session's first prompt opens with, before the bot's memory: About you, cut to `ABOUT_MAX`. */
+export function aboutPreface(about: string): string | null {
+  if (aboutIsEmpty(about)) return null;
+  return ['<about-you>', 'About the user, for every one of their bots (ABOUT-YOU.md, which they edit in Settings).', '', capMemory(about, ABOUT_MAX).text, '</about-you>'].join('\n');
 }

@@ -2,7 +2,7 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
-import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
+import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify,
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
@@ -174,6 +174,8 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'bots.memory.get': (p) => ({ memory: g.memory[p.id] ?? '', path: `${bot(p.id).workspace}/MEMORY.md` }),
     'bots.memory.undo': () => OK,
+    'user.about.get': () => ({ about: g.about ?? `${aboutTemplate()}- [2026-11-02] Name is Sarthak; lives in Bengaluru with his wife Ananya\n- [2026-11-12] Prefers short replies, in English\n`, path: '/Users/sarthak/AppuBot/ABOUT-YOU.md' }),
+    'user.about.set': (p) => { g.about = p.about; return OK; },
     'bots.memory.set': (p) => { const b = bot(p.id); g.memory[p.id] = p.memory.trim() ? p.memory : memoryTemplate(b.name); return OK; },
     'bots.history': (p) => {
       bot(p.id);
