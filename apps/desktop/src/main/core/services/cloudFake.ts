@@ -80,8 +80,9 @@ const PLAN_ORDER: CloudPlanId[] = ['starter', 'pro', 'max', 'ultra'];
 const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];
 /** what each member after the first adds a month (the base includes the first) */
 const MEMBER_USD = 20;
-/** the free trial a first plan starts with, as the real backend's config has it */
+/** the trial a first plan starts with, as the real backend's config has it: 3 days for $1 */
 const FAKE_TRIAL_DAYS = 3;
+const FAKE_TRIAL_PRICE: CloudPrice = { amount: 100, currency: 'USD', display: '$1', interval: 'once', taxInclusive: false };
 const usd = (n: number, interval: CloudPrice['interval']): CloudPrice => ({ amount: Math.round(n * 100), currency: 'USD', display: `$${Number.isInteger(n) ? n : n.toFixed(2)}`, interval, taxInclusive: false });
 const per = (interval: CloudInterval): CloudPrice['interval'] => (interval === 'yearly' ? 'year' : 'month');
 const price = (plan: CloudPlanId, interval: CloudInterval): CloudPrice => usd(PLANS[plan].monthlyUsd * (interval === 'yearly' ? 10 : 1), per(interval));
@@ -248,7 +249,7 @@ export class CloudFakeBackend {
       teams: this.teams.map((t) => this.teamSummary(t)),
       invites: this.invitesForMe.filter((i) => i.expiresAt > now).map(({ team: _t, ...i }) => i),
     };
-    // a first plan starts with the free trial (as the real backend offers it)
+    // a first plan starts with the trial (as the real backend offers it)
     if (['no-plan', 'sold-out'].includes(this.state)) return { ...base, trialDays: this.teams.length ? 0 : FAKE_TRIAL_DAYS };
     if (this.state === 'deleted') return { ...base, status: 'deleted' };
     const p = this.currentPlan();
@@ -349,6 +350,7 @@ export class CloudFakeBackend {
         members: { ...CLOUD_TEAM_MEMBERS },
       },
       trialDays: FAKE_TRIAL_DAYS,
+      trialPrice: FAKE_TRIAL_PRICE,
     };
   }
 
