@@ -262,7 +262,7 @@ Each bot can use a different AI. Use the plans you already pay for, and switch a
 | **Cursor** | Your Cursor account |
 | **Grok** | Your Grok account (xAI) |
 | **OpenCode** | The models you set up in OpenCode |
-| **AppuBot AI** | On AppuBot Cloud plans: a Claude allowance included as a limited-time launch offer, with nothing to sign in to |
+| **AppuBot AI** | On AppuBot Cloud plans: Claude included every month, with nothing to sign in to |
 
 You can add more than one account of the same AI, say a work and a personal Claude, and choose which bot uses which.
 

@@ -54,6 +54,10 @@ const Email = z.string().trim().toLowerCase().email().max(254);
 export const CLOUD_CREDIT_SHARE = 0.25;
 /** a month's credit in whole US dollars for a monthly price: `CLOUD_CREDIT_SHARE` of it, to the nearest dollar ($4.75 → $5, $12.25 → $12, $22.25 → $22) */
 export const cloudCreditUsd = (monthlyUsd: number): number => Math.round(monthlyUsd * CLOUD_CREDIT_SHARE);
+/** how many times `cloudCreditUsd` production gives for now (the backend's `credit.boost`, twice since 2026-11-14): the amount the plan cards say */
+export const CLOUD_CREDIT_BOOST = 2;
+/** the Claude credit a monthly price comes with as production gives it, in whole US dollars (Starter $19 → $10, Pro $49 → $24, Ultra $109 → $54) */
+export const cloudCreditIncludedUsd = (monthlyUsd: number, boost = CLOUD_CREDIT_BOOST): number => Math.round(cloudCreditUsd(monthlyUsd) * boost);
 /** the agent that runs on the included credit: a Claude Code profile of AppuBot's own (`providerBase` = `claude-code`) */
 export const APPUBOT_AI_PROVIDER_ID = 'claude-code@appubot-ai';
 export const APPUBOT_AI_NAME = 'AppuBot AI';

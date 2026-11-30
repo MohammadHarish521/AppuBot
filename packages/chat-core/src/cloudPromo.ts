@@ -33,7 +33,7 @@ export function cloudPromoShows(s: { eligible: boolean; loaded: boolean; snoozed
 
 /**
  * Setup's cloud offer (desktop onboarding): what an AppuBot computer gives, for people without one. `{machine}` is
- * "Mac" / "PC" / "computer". The Claude line is the launch bonus (it may change or end, so it never names an amount).
+ * "Mac" / "PC" / "computer". The Claude line is the plans' included Claude (its amount is on the plan cards).
  */
 export const CLOUD_ONBOARDING = {
   eyebrow: 'AppuBot Cloud',
@@ -42,7 +42,7 @@ export const CLOUD_ONBOARDING = {
   points: [
     { id: 'always', title: 'Always on', line: 'Routines, Telegram and long tasks keep going with your {machine} shut.' },
     { id: 'screen', title: 'A screen of their own', line: 'Bots use apps on their computer while you use yours. Watch or take over from here or your phone.' },
-    { id: 'claude', title: 'Claude included', line: 'Launch offer: every plan comes with a Claude allowance, so bots work without your own account.' },
+    { id: 'claude', title: 'Claude included', line: 'Every plan includes Claude each month, so bots work without your own account.' },
   ],
   cta: 'See plans',
   later: 'Maybe later',

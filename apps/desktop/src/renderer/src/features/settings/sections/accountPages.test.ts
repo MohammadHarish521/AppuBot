@@ -52,15 +52,16 @@ describe('account pages', async () => {
     });
   }
 
-  it('Billing: no plan shows the site-style cards, Pro highlighted, Free as a wide card under them', () => {
+  it('Billing: no plan shows the site-style cards, Free first, Pro highlighted, Max no longer offered', () => {
     // the mock keeps one team for the whole run: no plan and no team here
     Object.assign(cloudState, { view: { ...mockCloudView('no-plan'), teams: [] }, supported: true, busy: {} });
     const free = renderToStaticMarkup(createElement(BillingSection));
-    const order = ['Starter plan', 'Pro plan', 'Max plan', 'Ultra plan', 'Free plan'].map((n) => free.indexOf(`aria-label="${n}"`));
+    const order = ['Free plan', 'Starter plan', 'Pro plan', 'Ultra plan'].map((n) => free.indexOf(`aria-label="${n}"`));
     expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
+    expect(free).not.toContain('aria-label="Max plan"');
     expect(free).toContain('Most popular');
-    expect(free).toContain('Your AppuBot computer in the cloud');
-    expect(free).toContain('Launch offer: higher Claude allowance');
+    expect(free).toContain('Everything in Starter, and:');
+    expect(free).toContain('of Claude a month included');
     expect(free).toContain('2 months free');
     expect(free).toContain('Start a team');
     expect(free).not.toContain('Cancel plan');

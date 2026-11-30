@@ -1,8 +1,8 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  CUSTOM_CARD, FREE_CARD, PAYWALL_INTERVAL_LABELS, PAYWALL_KIND_LABELS, PAYWALL_SPEC_LABEL, PAYWALL_WHERE,
+  CUSTOM_CARD, FREE_CARD, PAYWALL_INTERVAL_LABELS, PAYWALL_KIND_LABELS,
   YEARLY_SAVING, clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf, trialPriceOf,
-  type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PaywallWhere, type PlanRow,
+  type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PlanGroup,
 } from '@appubot/chat-core';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
@@ -17,8 +17,9 @@ import { SOLD_OUT_TEXT } from './names';
  * chat-core `paywall.ts` exactly as the backend's account page draws them (`paywallView` for the cells, `paywallCss`
  * for the site's classes, colours, type and breakpoints, Geist as the site sets it). The control row (Personal | Work
  * at the left; "− 1 person +", whose steps across 1 and 2 switch Personal and Work, and Monthly | Yearly "2 months
- * free" at the right), then one bordered grid of cells: Free first, Pro's or Scale's accent top edge, Custom last on
- * Work, the launch-bonus line under it. Every price is the backend's catalog. A first plan's buttons read
+ * free" at the right), then the cards in one row: Free first on Personal, Custom last on Work, Pro's or Scale's with
+ * the stronger edge and the filled button; each with its price, its big AI figure, "Everything in …, and:" and its
+ * rows in groups. Every price is the backend's catalog. A first plan's buttons read
  * "Start 3-day free trial", or "Start 3-day trial for $1" where the catalog prices it (chat-core `trialDaysOf`, `trialPriceOf`), with the trial's terms said once under the cards. Someone changing a plan sees theirs
  * marked "Current plan" and the others labelled Upgrade / Downgrade / Switch to yearly; what a pick does is the
  * caller's (`onPick`). A checkout's cards take a discount code too (`code`): "Have a code?" under the grid.
@@ -100,17 +101,17 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
 
       <div className="pw-grid">
         <div className="pw-cols" data-cols={v.columns >= 4 ? 4 : v.columns}>
+          {v.free ? <FreeCell onPick={onFree} label={freeLabel} /> : null}
           {v.cells.map((c) => (
             <Cell
               key={c.id}
               name={c.name}
-              where="cloud"
-              specLabel={PAYWALL_SPEC_LABEL[v.kind]}
               highlight={c.highlight}
               off={c.off}
-              badge={c.badge ? <span className="pw-badge" data-tone={c.badge.tone}>{c.badge.text}</span> : null}
+              badge={c.badge?.text}
               price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} />}
-              blurb={c.blurb}
+              stat={c.stat ? { big: c.stat } : undefined}
+              after={c.after}
               cta={(
                 <button
                   type="button"
@@ -124,7 +125,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
                   {c.button.label}
                 </button>
               )}
-              rows={c.rows}
+              groups={c.groups}
             />
           ))}
           {v.custom ? <CustomCell /> : null}
@@ -132,7 +133,6 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
       </div>
 
       {code && !soldOut ? <CodeField value={code.value} onChange={code.onChange} trial={v.trialDays ? (v.trialPrice ?? '') : undefined} /> : null}
-      {v.free ? <FreeCard onPick={onFree} label={freeLabel} /> : null}
       {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{SOLD_OUT_TEXT}</p> : null}
     </div>
   );
@@ -201,12 +201,12 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
   );
 }
 
-/* ---------- one plan's cell ---------- */
+/* ---------- one plan's card ---------- */
 
-function Price({ price, per, struck, sub, forever }: { price: string; per?: string; struck?: string; sub: string; forever?: boolean }) {
+function Price({ price, per, struck, sub }: { price: string; per?: string; struck?: string; sub: string }) {
   return (
     <>
-      <div className="pw-price" data-forever={forever || undefined}>
+      <div className="pw-price">
         {struck ? <span className="pw-struck" aria-hidden="true">{struck}</span> : null}
         <span className="pw-amount">{price}</span>
         {per ? <span className="pw-per">{per}</span> : null}
@@ -216,52 +216,48 @@ function Price({ price, per, struck, sub, forever }: { price: string; per?: stri
   );
 }
 
-function Cell({ name, badge, where, specLabel, highlight, off, price, blurb, cta, rows }: {
-  name: string; badge?: ReactNode; where: PaywallWhere; specLabel?: string; highlight?: boolean; off?: boolean;
-  price: ReactNode; blurb: string; cta: ReactNode; rows: PlanRow[];
+/** A plan as the site draws it: name and badge, price, button, the big figure, "Everything in …, and:", the rows in groups. */
+function Cell({ name, badge, highlight, off, price, cta, stat, after, groups }: {
+  name: string; badge?: string | undefined; highlight?: boolean; off?: boolean;
+  price: ReactNode; cta: ReactNode; stat?: { big: string; sub?: string } | undefined; after?: string | undefined; groups: readonly PlanGroup[];
 }) {
-  const w = PAYWALL_WHERE[where];
   return (
     <article className="pw-cell" data-highlight={highlight || undefined} data-off={off || undefined} aria-label={`${name} plan`}>
       <div className="pw-head">
         <h3>{name}</h3>
-        <span className="pw-tags">
-          {badge}
-          <span role="img" aria-label={w.label} title={w.label} className="pw-where"><Icon name={w.icon} /></span>
-        </span>
+        {badge ? <span className="pw-badge">{badge}</span> : null}
       </div>
       {price}
-      <p className="pw-blurb">{blurb}</p>
       <div className="pw-cta">{cta}</div>
-      {specLabel ? <p className="pw-spec">{specLabel}</p> : null}
-      <ul className="pw-rows" data-top={specLabel ? undefined : ''}>
-        {rows.map((r) => <li key={r.text}><Icon name={r.icon} />{r.text}</li>)}
-      </ul>
+      {stat ? (
+        <div className="pw-stat">
+          <p className="pw-stat-big">{stat.big}</p>
+          {stat.sub ? <p className="pw-stat-sub">{stat.sub}</p> : null}
+        </div>
+      ) : null}
+      {after ? <p className="pw-after">{after}</p> : null}
+      {groups.map((g) => (
+        <div key={g.title} className="pw-group">
+          <p className="pw-group-title">{g.title}</p>
+          <ul className="pw-rows">
+            {g.rows.map((r) => <li key={r.text}><Icon name={r.icon} />{r.text}</li>)}
+          </ul>
+        </div>
+      ))}
     </article>
   );
 }
 
-/** Free, as a wide card under the plans: bots on this computer, no account or card. The person's plan until they pick another. */
-function FreeCard({ onPick, label }: { onPick?: () => void; label?: string }) {
-  const w = PAYWALL_WHERE.own;
+/** Free, the first card of the Personal row: bots on this computer, on the AI plan you already have. The person's plan until they pick another. */
+function FreeCell({ onPick, label }: { onPick?: (() => void) | undefined; label?: string | undefined }) {
   return (
-    <section className="pw-free" aria-label={`${FREE_CARD.name} plan`}>
-      <div>
-        <div className="pw-head">
-          <h3>{FREE_CARD.name}</h3>
-          <span className="pw-tags">
-            <span className="pw-badge">Current plan</span>
-            <span role="img" aria-label={w.label} title={w.label} className="pw-where"><Icon name={w.icon} /></span>
-          </span>
-        </div>
-        <Price price={FREE_CARD.price} per={FREE_CARD.per} sub={FREE_CARD.sub} forever />
-        <p className="pw-blurb">{FREE_CARD.blurb}</p>
-      </div>
-      <ul className="pw-rows">
-        {FREE_CARD.rows.map((r) => <li key={r.text}><Icon name={r.icon} />{r.text}</li>)}
-      </ul>
-      <div className="pw-free-cta"><button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : 'Your plan'}</button></div>
-    </section>
+    <Cell
+      name={FREE_CARD.name}
+      badge="Current plan"
+      price={<Price price={FREE_CARD.price} per={FREE_CARD.per} sub={FREE_CARD.sub} />}
+      cta={<button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : 'Your plan'}</button>}
+      groups={FREE_CARD.groups}
+    />
   );
 }
 
@@ -270,16 +266,15 @@ function CustomCell() {
   return (
     <Cell
       name={CUSTOM_CARD.name}
-      where="cloud"
-      price={<Price price={CUSTOM_CARD.price} sub={CUSTOM_CARD.sub} forever />}
-      blurb={CUSTOM_CARD.blurb}
+      price={<Price price={CUSTOM_CARD.price} sub={CUSTOM_CARD.sub} />}
       cta={(
         <div className="pw-cta-stack">
           <button type="button" className="pw-btn" data-primary onClick={() => openSupport()}>{CUSTOM_CARD.talk}</button>
           <button type="button" className="pw-btn" onClick={() => void native().openExternal('mailto:sarthak@appubot.com')}>{CUSTOM_CARD.email}</button>
         </div>
       )}
-      rows={CUSTOM_CARD.rows}
+      stat={CUSTOM_CARD.stat}
+      groups={CUSTOM_CARD.groups}
     />
   );
 }

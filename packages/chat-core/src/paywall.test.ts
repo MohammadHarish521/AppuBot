@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { CloudCatalog, CloudShape } from '@appubot/protocol';
-import { CREDIT_BONUS_NOTE, FREE_CARD, CUSTOM_CARD, PAYWALL_BREAKPOINTS, paywallCss, paywallView, stepPeople, trialBadge, trialCtaYour, trialDaysOf, trialNote, trialPriceOf, trialThen, trialTry } from './paywall';
+import { AI_TIMES, CREDIT_BONUS_NOTE, FREE_CARD, CUSTOM_CARD, PAYWALL_BREAKPOINTS, paywallCss, paywallView, stepPeople, trialBadge, trialCtaYour, trialDaysOf, trialNote, trialPriceOf, trialThen, trialTry } from './paywall';
 
 const price = (cents: number, interval: 'month' | 'year') => ({ amount: cents, currency: 'USD', display: `$${(cents / 100).toLocaleString('en-US')}`, interval, taxInclusive: false });
 const shape = (cpu: number, memory: number, disk: number): CloudShape => ({ cpu, memory, disk });
@@ -25,28 +25,48 @@ const CATALOG: CloudCatalog = {
   },
   asOf: 0,
 };
+const texts = (c: { groups: { rows: { text: string }[] }[] }) => c.groups.flatMap((g) => g.rows.map((r) => r.text));
 const buy = (o: Partial<Parameters<typeof paywallView>[1]> = {}) => paywallView(CATALOG, { mode: 'buy', kind: 'personal', interval: 'monthly', members: 2, ...o });
 
 describe('the paywall', () => {
-  it('Personal: Starter, Pro (most popular), Max and Ultra, four in a row, specs RAM first; Free as a wide card under them', () => {
+  it('Personal: Free, Starter, Pro (most popular) and Ultra, four in a row; Max is no longer offered', () => {
     const v = buy();
     expect(v).toMatchObject({ kind: 'personal', free: true, custom: false, columns: 4, showKinds: true, showStepper: true, people: 1, intervals: ['monthly', 'yearly'] });
-    expect(v.cells.map((c) => c.name)).toEqual(['Starter', 'Pro', 'Max', 'Ultra']);
+    expect(v.cells.map((c) => c.name)).toEqual(['Starter', 'Pro', 'Ultra']);
     const pro = v.cells[1]!;
     expect(pro).toMatchObject({ price: '$49', per: '/ month', struck: '', sub: 'Billed monthly', highlight: true, badge: { text: 'Most popular', tone: 'accent' } });
     expect(pro.button).toEqual({ label: 'Choose Pro', aria: 'Choose Pro', primary: true, disabled: false });
     expect(v.cells[0]!.button.primary).toBe(false);
-    expect(pro.rows.map((r) => r.text)).toEqual([
-      '8 GB memory · 4 vCPU', '20 GB storage', 'Sleeps when idle, wakes in seconds', 'No hour limits',
-      'Launch offer: higher Claude allowance', 'Unlimited bots, about 8 working at once', 'Phone and desktop apps',
+    expect(v.cells.map((c) => [c.stat, c.after])).toEqual([['1×', 'Everything in Free, and:'], ['2.5×', 'Everything in Starter, and:'], ['5.5×', 'Everything in Pro, and:']]);
+    // what every cloud computer does is said once, on the first card
+    expect(v.cells[0]!.groups.map((g) => [g.title, g.rows.map((r) => r.text)])).toEqual([
+      ['AppuBot computer', ['4 GB memory · 2 vCPU', '12 GB storage', 'Sleeps when idle, wakes in seconds', 'No hour limits']],
+      ['AI', ['$10 of Claude a month included', 'Or use your ChatGPT, Claude, Google AI or SuperGrok plan', 'Unlimited bots, about 3–4 working at once']],
     ]);
+    expect(texts(pro)).toEqual([
+      '8 GB memory · 4 vCPU', '20 GB storage',
+      '$24 of Claude a month included', 'Or use your ChatGPT, Claude, Google AI or SuperGrok plan', 'Unlimited bots, about 8 working at once',
+    ]);
+    expect(texts(v.cells[2]!)[2]).toBe('$54 of Claude a month included');
     expect(FREE_CARD).toMatchObject({ price: '$0', per: '/ forever', sub: 'On your own computer' });
+    expect(FREE_CARD.groups.flatMap((g) => g.rows.map((r) => r.text))).toEqual([
+      'Unlimited bots on your own computer', 'Computer use in your real apps', 'A Telegram line to every bot', 'Routines, teach mode and memory',
+      'Mac, Windows, Linux and phone apps', 'Uses your own ChatGPT, Claude, Google AI or SuperGrok plan',
+    ]);
+  });
+
+  it('the included Claude follows the backend’s boost when it passes one, and a Max plan still shows to its own person', () => {
+    expect(texts(buy({ creditBoost: 1 }).cells[1]!)).toContain('$12 of Claude a month included');
+    const onMax = paywallView(CATALOG, { mode: 'personal', kind: 'personal', interval: 'monthly', members: 2, current: { plan: 'max', interval: 'monthly' } });
+    expect(onMax.cells.map((c) => [c.name, c.button.label])).toEqual([['Starter', 'Downgrade to Starter'], ['Pro', 'Downgrade to Pro'], ['Max', 'Your plan'], ['Ultra', 'Upgrade to Ultra']]);
+    expect(onMax.cells[2]!.stat).toBeUndefined();
+    expect(AI_TIMES.max).toBeUndefined();
   });
 
   it('a first plan’s free trial: every button starts it, the line under the price says what follows, a plan change says nothing of it', () => {
     const v = buy({ trialDays: 3 });
     expect(v.trialDays).toBe(3);
-    expect(v.cells.map((c) => c.button.label)).toEqual(Array(4).fill('Start 3-day free trial'));
+    expect(v.cells.map((c) => c.button.label)).toEqual(Array(3).fill('Start 3-day free trial'));
     expect(v.cells[1]).toMatchObject({ price: '$49', sub: '3 days free, then billed monthly' });
     expect(v.cells[1]!.button).toMatchObject({ aria: 'Start 3-day free trial of Pro', primary: true });
     expect(buy({ trialDays: 3, interval: 'yearly' }).cells[1]!.sub).toBe('3 days free, then billed yearly');
@@ -55,7 +75,7 @@ describe('the paywall', () => {
     expect(team.cells[1]!.button.aria).toBe('Start 3-day free trial of Business for 8 members');
     const change = paywallView(CATALOG, { mode: 'personal', kind: 'personal', interval: 'monthly', members: 2, current: { plan: 'pro', interval: 'monthly' }, trialDays: 3 });
     expect(change.trialDays).toBe(0);
-    expect(change.cells.map((c) => c.button.label)).toEqual(['Downgrade to Starter', 'Your plan', 'Upgrade to Max', 'Upgrade to Ultra']);
+    expect(change.cells.map((c) => c.button.label)).toEqual(['Downgrade to Starter', 'Your plan', 'Upgrade to Ultra']);
     expect(change.cells[1]!.sub).toBe('Billed monthly');
     expect(buy({ trialDays: 0 }).cells[1]!.button.label).toBe('Choose Pro');
   });
@@ -105,10 +125,18 @@ describe('the paywall', () => {
     ]);
     expect(at5.cells[2]).toMatchObject({ highlight: true, badge: { text: 'Best value' } });
     expect(at5.cells[0]!.button.aria).toBe('Choose Team for 5 members');
-    expect(at5.cells[0]!.rows.map((r) => r.text)).toContain('Up to 5 members');
-    expect(at5.cells[0]!.rows.map((r) => r.text)).toContain('$49 + $20 per extra member');
+    expect(at5.cells.map((c) => [c.stat, c.after])).toEqual([['1×', undefined], ['1.5×', 'Everything in Team, and:'], ['2×', 'Everything in Business, and:']]);
+    // the team's price: a quarter of it, twice, shared
+    expect(texts(at5.cells[0]!)).toContain('$64 of Claude a month included, shared');
+    expect(texts(at5.cells[0]!)).toContain('5 members · full');
+    expect(texts(at5.cells[0]!)).toContain('$129 = $49 + $80 for 4 extra members');
+    expect(texts(at5.cells[0]!)).toContain('Admin and member roles');
+    expect(texts(at5.cells[1]!)).toContain('5 members · room for 10 more at $20 each');
+    expect(texts(at5.cells[1]!)).not.toContain('Admin and member roles');
+    expect(texts(buy({ kind: 'work', members: 2, interval: 'yearly' }).cells[0]!)).toContain('2 members · room for 3 more at $200 each a year');
     const at12 = buy({ kind: 'work', members: 12 });
     expect(at12.cells[0]).toMatchObject({ off: true, button: { label: 'Up to 5 members', disabled: true, primary: false } });
+    expect(at12.cells[0]!.groups[2]!.rows.slice(0, 2).map((r) => r.text)).toEqual(['Up to 5 members, too small for 12', '$49 + $20 each per extra member']);
     expect(at12.cells[1]).toMatchObject({ off: false, price: '$299', button: { label: 'Choose Business', disabled: false } });
     expect(CUSTOM_CARD).toMatchObject({ price: 'Let\'s talk', sub: 'Priced for your team', talk: 'Talk to us', email: 'Email us' });
   });
@@ -122,8 +150,8 @@ describe('the paywall', () => {
 
   it('someone on a plan: theirs marked, the rest Upgrade / Downgrade / Switch to yearly; no Free, no switch', () => {
     const v = paywallView(CATALOG, { mode: 'personal', kind: 'personal', interval: 'monthly', members: 2, current: { plan: 'pro', interval: 'monthly' } });
-    expect(v).toMatchObject({ free: false, showKinds: false, showStepper: false, columns: 4 });
-    expect(v.cells.map((c) => c.button.label)).toEqual(['Downgrade to Starter', 'Your plan', 'Upgrade to Max', 'Upgrade to Ultra']);
+    expect(v).toMatchObject({ free: false, showKinds: false, showStepper: false, columns: 3 });
+    expect(v.cells.map((c) => c.button.label)).toEqual(['Downgrade to Starter', 'Your plan', 'Upgrade to Ultra']);
     expect(v.cells[1]).toMatchObject({ current: true, highlight: true, badge: { text: 'Current plan' }, button: { disabled: true } });
     expect(v.cells[2]!.button.primary).toBe(true);
     const yearly = paywallView(CATALOG, { mode: 'personal', kind: 'personal', interval: 'yearly', members: 2, current: { plan: 'pro', interval: 'monthly' } });
@@ -134,23 +162,15 @@ describe('the paywall', () => {
     expect(buy({ soldOut: true }).cells.every((c) => c.button.disabled)).toBe(true);
   });
 
-  it('the CSS: one row down to a 900px window, a sideways row on tablets, one column on phones, never 2×2', () => {
+  it('the CSS: separate cards, one column on phones, two across on tablets, the whole row from 976px; the desktop one row always', () => {
     const css = paywallCss({ light: '.light', dark: '.dark' });
     const b = PAYWALL_BREAKPOINTS;
-    expect(b.row).toBe(868); // a 900px window less the site's 16px a side
-    // the site's and account pages' row from the tablet edge up (the scroll rules below override it until `row`)
-    expect(css).toContain(`@container (min-width:${b.stack}px){\n.pw:not([data-row]) .pw-cols[data-cols="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}`);
-    expect(css).toContain(`@container (min-width:${b.stack}px) and (max-width:${b.row - 0.02}px){\n.pw:not([data-row]) .pw-grid{overflow-x:auto`);
-    expect(css).toMatch(/scroll-snap-type:x mandatory/);
-    // the desktop's one-row mode: four across at every width
+    expect(css).toContain(`@container (min-width:${b.two}px){.pw:not([data-row]) .pw-cols:not([data-cols="1"]){grid-template-columns:repeat(2,minmax(0,1fr))}}`);
+    expect(css).toContain(`@container (min-width:${b.full}px){\n.pw:not([data-row]) .pw-cols[data-cols="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}`);
     expect(css).toMatch(/\n\.pw\[data-row\] \.pw-cols\[data-cols="4"\]\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/);
-    // nothing anywhere steps down to two columns of four cards
-    expect(css).not.toMatch(/\.pw-cols\[data-cols="4"\]\{grid-template-columns:repeat\(2/);
-    // shrinking, not wrapping, between `row` and `full`
-    expect(css).toContain(`@container (min-width:${b.stack}px) and (max-width:${b.full - 0.02}px){\n.pw:not([data-row]) .pw-seg`);
-    expect(css).toContain(`@container (min-width:${b.row}px) and (max-width:${b.tight - 0.02}px){\n.pw:not([data-row]) .pw-cell{padding:16px 12px}`);
-    expect(CREDIT_BONUS_NOTE).toMatch(/launch offer for a limited time/);
-    expect(buy().cells.map((c) => c.rows[4]!.text)).toEqual(['Launch offer: generous Claude allowance', 'Launch offer: higher Claude allowance', 'Launch offer: much higher Claude allowance', 'Launch offer: highest Claude allowance']);
-    expect(buy({ kind: 'work', members: 5 }).cells.map((c) => c.rows[4]!.text)).toEqual(['Launch offer: generous Claude allowance, shared', 'Launch offer: higher Claude allowance, shared', 'Launch offer: highest Claude allowance, shared']);
+    expect(css).toContain(`@container (max-width:${b.full - 0.02}px){\n.pw[data-row] .pw-seg`);
+    // flat fills: no gradient anywhere
+    expect(css).not.toMatch(/gradient/);
+    expect(CREDIT_BONUS_NOTE).toBe('How much AI each plan includes can change; we tell you before it does.');
   });
 });

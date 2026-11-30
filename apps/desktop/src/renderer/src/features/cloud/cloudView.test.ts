@@ -128,14 +128,16 @@ describe('the paywall', async () => {
   const { personalPaywall, workPaywall, paywallIntervals, paywallNote } = await import('./cloudView');
   it('prices the personal plans from the catalog, Pro the popular one, yearly with the twelve months struck', () => {
     const m = personalPaywall(noPlan(), 'monthly');
-    expect(m.map((c) => [c.name, c.price, c.per, c.sub])).toEqual([['Starter', '$19', '/ month', 'Billed monthly'], ['Pro', '$49', '/ month', 'Billed monthly'], ['Max', '$89', '/ month', 'Billed monthly']]);
-    expect(m.map((c) => c.highlight)).toEqual([false, true, false]);
+    // Max is no longer offered (only to someone already on it)
+    expect(m.map((c) => [c.name, c.price, c.per, c.sub])).toEqual([['Starter', '$19', '/ month', 'Billed monthly'], ['Pro', '$49', '/ month', 'Billed monthly']]);
+    expect(m.map((c) => c.highlight)).toEqual([false, true]);
     expect(m[1]!.badge).toEqual({ text: 'Most popular', tone: 'accent' });
-    expect(m.map((c) => c.rows[5]!.text)).toEqual(['Unlimited bots, about 3–4 working at once', 'Unlimited bots, about 8 working at once', 'Unlimited bots, about 15 or more working at once']);
-    // the site's rows: the launch bonus before the bots line, then the apps line, and nothing else
-    expect(m.map((c) => c.rows[4]!.text)).toEqual(['Launch offer: generous Claude allowance', 'Launch offer: higher Claude allowance', 'Launch offer: much higher Claude allowance']);
-    expect(m.map((c) => c.rows.slice(6).map((r) => r.text))).toEqual([['Phone and desktop apps'], ['Phone and desktop apps'], ['Phone and desktop apps']]);
-    // Max isn't sold yearly in this catalog: only the plans with a price show
+    // the site's AI group: the included Claude, your own plan, the bots line
+    expect(m.map((c) => c.groups[1]!.rows.map((r) => r.text))).toEqual([
+      ['$10 of Claude a month included', 'Or use your ChatGPT, Claude, Google AI or SuperGrok plan', 'Unlimited bots, about 3–4 working at once'],
+      ['$24 of Claude a month included', 'Or use your ChatGPT, Claude, Google AI or SuperGrok plan', 'Unlimited bots, about 8 working at once'],
+    ]);
+    expect(m.map((c) => [c.stat, c.after])).toEqual([['1×', 'Everything in Free, and:'], ['2.5×', 'Everything in Starter, and:']]);
     const y = personalPaywall(noPlan(), 'yearly');
     expect(y.map((c) => c.name)).toEqual(['Starter', 'Pro']);
     expect(y[1]).toMatchObject({ price: '$490', per: '/ year', struck: '$588', sub: '$40.83 a month, billed yearly' });
@@ -150,8 +152,8 @@ describe('the paywall', async () => {
     // a plan right at its limit still fits: no limit words on it
     expect(at(5)[0]!.offText).toBeUndefined();
     expect(at(30)[2]!.price).toBe('$729');
-    expect(at(5)[0]!.rows.map((r) => r.text)).toContain('$29 + $20 per extra member');
-    expect(at(5).map((c) => c.rows[5]!.text)).toEqual(['Unlimited bots, about 8 working at once, shared by the team', 'Unlimited bots, about 15 or more working at once, shared by the team', 'Unlimited bots, about 30 or more working at once, shared by the team']);
+    expect(at(5)[0]!.groups[2]!.rows.map((r) => r.text)).toContain('$109 = $29 + $80 for 4 extra members');
+    expect(at(5).map((c) => c.groups[1]!.rows[2]!.text)).toEqual(['Unlimited bots, about 8 working at once, shared by the team', 'Unlimited bots, about 15 or more working at once, shared by the team', 'Unlimited bots, about 30 or more working at once, shared by the team']);
     // yearly is ten months of the same sum
     expect(workPaywall(noPlan(), 'yearly', 5)[0]).toMatchObject({ price: '$1,090', struck: '$1,308' });
   });

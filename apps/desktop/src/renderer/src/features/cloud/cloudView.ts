@@ -134,7 +134,7 @@ export function cloudLacks(system: Pick<SystemInfo, 'cloud'> | null | undefined)
 
 /** The paywall's cards come from chat-core (`paywall.ts`, the landing page's PlanCards); these read the Mac's view. */
 export type { PaywallKind, PlanRow, PaywallCard, PlanMove } from '@appubot/chat-core';
-export { BEST_VALUE, WORK_CREDIT_ROW, creditRowText, planMove, planMoveLabel } from '@appubot/chat-core';
+export { BEST_VALUE, planMove, planMoveLabel } from '@appubot/chat-core';
 
 /** The personal plans the catalog sells at an interval, as the website's cards (Pro is the popular one). */
 export const personalPaywall = (v: CloudAccountView | null | undefined, interval: CloudInterval): PaywallCard[] => cardsPersonal(v?.catalog, interval);

@@ -1,17 +1,19 @@
 /**
- * The paywall: ONE design, the landing page's (its plan cards, plans and the `.seg`,
- * `.plan-members`, `.plan-grid`, `.plan-cell` styles in its globals.css, as appubot.com/pricing shows them). Every
- * other surface draws its cards from here so they can't drift: the desktop's Settings › Billing (`Paywall.tsx`) and
- * the backend's account and team pages.
+ * The paywall: ONE design, the landing page's plan cards (appubot.com/pricing). Every other surface draws its cards
+ * from here so they can't drift: the desktop's Settings › Billing (`Paywall.tsx`), the backend's account and team
+ * pages, and the phone's paywall.
  *
  * What lives here: the cards' words, rows, badges and prices from the backend's catalog (`paywallView`: the control
- * row, the cells, what each button says and does for someone already on a plan), the Free card (a wide one under the
- * plans) and the Custom card, the note
- * under them, the website's line icons as SVG markup, and the website's colours and type (`PAYWALL_TOKENS`,
- * `paywallCss`: the same CSS for every surface, scoped to `.pw`). Pure: no DOM, no React.
+ * row, the cards, what each button says and does for someone already on a plan), the Free card (the first of the
+ * Personal row) and the Custom card, the note under them, the website's line icons as SVG markup, and the website's
+ * colours and type (`PAYWALL_TOKENS`, `paywallCss`: the same CSS for every surface, scoped to `.pw`). Pure: no DOM,
+ * no React.
+ *
+ * A card, as the site draws it: its name and badge, the price, the button, one big figure (how much AI it gives next
+ * to the first plan of its row, `AI_TIMES`), "Everything in Pro, and:", then its rows in groups under small headings.
  */
-import type { CloudCatalog, CloudInterval, CloudPlanId, CloudPrice, CloudShape } from '@appubot/protocol';
-import { CLOUD_TEAM_MEMBERS } from '@appubot/protocol';
+import type { CloudCatalog, CloudInterval, CloudPlanId, CloudPrice, CloudShape, CloudWorkCatalogPlan } from '@appubot/protocol';
+import { CLOUD_CREDIT_BOOST, CLOUD_INCLUDED_MEMBERS, CLOUD_TEAM_MEMBERS, cloudCreditIncludedUsd } from '@appubot/protocol';
 import { fitsMembers, moneyText, upToMembersText, workPrice, YEARLY_SAVING } from './cloud';
 import { PROVIDER_MARKS } from './providers';
 
@@ -21,16 +23,17 @@ export type PaywallKind = 'personal' | 'work';
 export type PaywallIcon =
   | 'send' | 'key' | 'sparkle' | 'shield' | 'grid' | 'check' | 'minus' | 'plus' | 'chip' | 'storage' | 'users'
   | 'infinity' | 'tag' | 'moonSleep' | 'phone' | 'cloud' | 'laptop' | 'bolt' | 'apple' | 'windows' | 'linux' | 'download'
-  /** Claude's own mark, filled in its clay (the Claude allowance's row; the one icon that isn't a line drawing) */
+  /** Claude's own mark, filled in its clay (the included Claude's row; the one icon that isn't a line drawing) */
   | 'claude';
 
 /** one line of a plan card, with the website's icon beside it */
 export interface PlanRow { icon: PaywallIcon; text: string }
+/** a card's rows under a small heading ("AppuBot computer", "AI", "Team") */
+export interface PlanGroup { title: string; rows: PlanRow[] }
 
 export interface PaywallCard {
   id: CloudPlanId;
   name: string;
-  blurb: string;
   /** "$49", "$490" (the interval's own price; for a team: base + (members − 1) × per member, the first included) */
   price: string;
   /** "/ month", "/ year" */
@@ -39,16 +42,20 @@ export interface PaywallCard {
   struck: string;
   /** "Billed monthly" / "$40.83 a month, billed yearly" */
   sub: string;
-  /** "Most popular" / "Best value" (accent) */
+  /** "Most popular" / "Best value" */
   badge?: { text: string; tone: 'accent' | 'muted' };
-  /** the card the eye goes to (Pro, the biggest team plan), with the accent's top edge */
+  /** the card the eye goes to (Pro, the biggest team plan): a stronger edge and the filled button */
   highlight: boolean;
   /** too small for the team: greyed, can't be chosen */
   off: boolean;
   /** what its (disabled) button says while `off`: "Up to 5 members" */
   offText?: string;
+  /** the big figure: how much AI it gives next to the first plan of its row ("2.5×"; absent on a plan no longer offered) */
+  stat?: string;
+  /** "Everything in Starter, and:" (absent on the first Work card) */
+  after?: string;
   /** what the computer is and what the plan gives, as the website's cards say it */
-  rows: PlanRow[];
+  groups: PlanGroup[];
 }
 
 export const MOST_POPULAR = 'Most popular';
@@ -56,23 +63,32 @@ export const MOST_POPULAR = 'Most popular';
 export const BEST_VALUE = 'Best value';
 export const CURRENT_PLAN = 'Current plan';
 
-/** where a card's bots run, the icon at its top right */
-export type PaywallWhere = 'cloud' | 'own';
-export const PAYWALL_WHERE: Record<PaywallWhere, { icon: PaywallIcon; label: string }> = {
-  cloud: { icon: 'cloud', label: 'Runs on your AppuBot computer in the cloud' },
-  own: { icon: 'laptop', label: 'Runs on your own computer' },
-};
-/** the muted line over a paid card's rows: whose computer the specs describe */
-export const PAYWALL_SPEC_LABEL: Record<PaywallKind, string> = {
-  personal: 'Your AppuBot computer in the cloud',
-  work: 'Your team’s AppuBot computer in the cloud',
-};
 export const PAYWALL_KIND_LABELS: Record<PaywallKind, string> = { personal: 'Personal', work: 'Work' };
 export const PAYWALL_INTERVAL_LABELS: Record<CloudInterval, string> = { monthly: 'Monthly', yearly: 'Yearly' };
 export { YEARLY_SAVING };
 
-/** under the cards, said once (the site's `CREDIT_BONUS_NOTE`): the included Claude allowance is a launch offer */
-export const CREDIT_BONUS_NOTE = 'The Claude allowance is a launch offer for a limited time; we may change or end it with notice. Your plan price doesn’t include it.';
+/** under the cards, said once (the site's `CREDIT_BONUS_NOTE`): the included AI can change, and how */
+export const CREDIT_BONUS_NOTE = 'How much AI each plan includes can change; we tell you before it does.';
+
+/** each paid card's big figure: how much AI it gives next to the first plan of its row (the owner's figures, 2026-11-30; the site's `AI_TIMES`) */
+export const AI_TIMES: Partial<Record<CloudPlanId, string>> = {
+  starter: '1×', pro: '2.5×', ultra: '5.5×',
+  team: '1×', business: '1.5×', scale: '2×',
+};
+/** plans no longer on the cards (Max, 2026-11-30): offered to nobody new, still shown to someone already on one */
+export const RETIRED_PLANS: readonly CloudPlanId[] = ['max'];
+
+/** the plans the agents sign in with (Codex: ChatGPT; Claude Code: Claude; Antigravity: Google AI; Grok: SuperGrok), usable on a cloud plan too */
+export const OWN_PLANS_LINE = 'Or use your ChatGPT, Claude, Google AI or SuperGrok plan';
+/** the Free card's AI row: the same plans, its only AI */
+export const OWN_PLANS_USE_LINE = 'Uses your own ChatGPT, Claude, Google AI or SuperGrok plan';
+/**
+ * A paid card's AI row, drawn with Claude's own mark (icon `claude`): "$24 of Claude a month included" (a team's
+ * "…, shared"), from the plan's monthly price in US dollars as the backend works it out (protocol
+ * `cloudCreditIncludedUsd`). `boost`: how many times the share production gives (the backend passes its own).
+ */
+export const creditRowText = (monthlyUsd: number, shared = false, boost = CLOUD_CREDIT_BOOST): string =>
+  `$${cloudCreditIncludedUsd(monthlyUsd, boost)} of Claude a month included${shared ? ', shared' : ''}`;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The free trial (2026-11-12): a first plan, any plan, starts with a few days free. A card is taken at checkout, the
@@ -123,34 +139,19 @@ export const stepperText = (n: number) => (n === 1 ? '1 person' : `${n} people`)
 const PER: Record<CloudInterval, string> = { monthly: '/ month', yearly: '/ year' };
 /** roughly how many bots work at once on each plan (the website's cards say the same) */
 const AT_ONCE: Record<CloudPlanId, string> = { starter: 'about 3–4', pro: 'about 8', max: 'about 15 or more', ultra: 'about 30 or more', team: 'about 8', business: 'about 15 or more', scale: 'about 30 or more' };
-/** "Unlimited bots, about 8 working at once" (a team's: "…, shared by the team") */
 /** the same, for a surface that lays the plans out its own way (the phone's compare table) */
 export const PLAN_BOTS_AT_ONCE: Readonly<Record<CloudPlanId, string>> = AT_ONCE;
+/** "Unlimited bots, about 8 working at once" (a team's: "…, shared by the team") */
 const botsRow = (id: CloudPlanId, team = false): PlanRow[] => AT_ONCE[id] ? [{ icon: 'bolt', text: `Unlimited bots, ${AT_ONCE[id]} working at once${team ? ', shared by the team' : ''}` }] : [];
-/** the computer's rows, RAM first (the site's `computerRows`) */
-const computerRows = (s: CloudShape): PlanRow[] => [
+/** the computer's rows, RAM first; the first card of a row adds what every cloud computer does */
+const computerRows = (s: CloudShape, first: boolean): PlanRow[] => [
   { icon: 'chip', text: `${s.memory} GB memory · ${s.cpu} vCPU` },
   { icon: 'storage', text: `${s.disk} GB storage` },
-  { icon: 'moonSleep', text: 'Sleeps when idle, wakes in seconds' },
-  { icon: 'infinity', text: 'No hour limits' },
+  ...(first ? [{ icon: 'moonSleep' as const, text: 'Sleeps when idle, wakes in seconds' }, { icon: 'infinity' as const, text: 'No hour limits' }] : []),
 ];
-/**
- * How big each plan's Claude allowance is, in words (the owner's call, 2026-11-06: no share or amount on the cards; the
- * amount is protocol `cloudCreditUsd`, shown in Billing once bought). The site's `ALLOWANCE` says the same.
- */
-export const CREDIT_ALLOWANCE: Record<CloudPlanId, string> = {
-  starter: 'generous', pro: 'higher', max: 'much higher', ultra: 'highest',
-  team: 'generous', business: 'higher', scale: 'highest',
-};
-/** a paid card's credit row, drawn with Claude's own mark (icon `claude`): "Launch offer: higher Claude allowance" (a team's ", shared") */
-export function creditRowFor(id: CloudPlanId, team = false): string {
-  const size = CREDIT_ALLOWANCE[id];
-  return `Launch offer: ${size ? `${size} ` : ''}Claude allowance${team ? ', shared' : ''}`;
-}
-/** @deprecated the row depends on the plan now: `creditRowFor` */
-export const creditRowText = (_monthly?: CloudPrice): string => 'Launch offer: Claude allowance';
-/** @deprecated a Work card's row depends on the plan now: `creditRowFor(id, true)` */
-export const WORK_CREDIT_ROW = 'Launch offer: Claude allowance, shared';
+/** what a card adds to the one before it */
+const afterText = (name: string): string => `Everything in ${name}, and:`;
+const memberWord = (n: number): string => `${n} member${n === 1 ? '' : 's'}`;
 
 /** the yearly sub-line and struck price from a plan's monthly and yearly prices */
 function priceLines(monthly: CloudPrice | undefined, shown: CloudPrice, interval: CloudInterval): Pick<PaywallCard, 'struck' | 'sub'> {
@@ -159,46 +160,99 @@ function priceLines(monthly: CloudPrice | undefined, shown: CloudPrice, interval
   return { struck: struck && struck !== shown.display ? struck : '', sub: `${moneyText(Math.round(shown.amount / 12), shown.currency)} a month, billed yearly` };
 }
 
-/** The personal plans the catalog sells at an interval, as the website's cards (Pro is the popular one). */
-export function personalPaywall(catalog: CloudCatalog | null | undefined, interval: CloudInterval): PaywallCard[] {
-  const plans = (catalog?.plans ?? []).filter((p) => p[interval]);
-  return plans.map((p) => {
+/**
+ * The personal plans the catalog sells at an interval, as the website's cards (Pro is the popular one). A retired plan
+ * (`RETIRED_PLANS`) shows only as `keep`, the person's own plan. `boost`: the included Claude's (`creditRowText`).
+ */
+export function personalPaywall(catalog: CloudCatalog | null | undefined, interval: CloudInterval, keep?: CloudPlanId | null, boost = CLOUD_CREDIT_BOOST): PaywallCard[] {
+  const plans = (catalog?.plans ?? []).filter((p) => p[interval] && (p.id === keep || !RETIRED_PLANS.includes(p.id)));
+  return plans.map((p, i) => {
     const shown = p[interval]!;
     const popular = p.id === 'pro' && plans.length > 1;
+    const stat = AI_TIMES[p.id];
     return {
-      id: p.id, name: p.name, blurb: p.blurb, price: shown.display, per: PER[interval], ...priceLines(p.monthly, shown, interval),
+      id: p.id, name: p.name, price: shown.display, per: PER[interval], ...priceLines(p.monthly, shown, interval),
       highlight: popular,
       ...(popular ? { badge: { text: MOST_POPULAR, tone: 'accent' as const } } : {}),
       off: false,
-      rows: [...computerRows(p.shape), { icon: 'claude', text: creditRowFor(p.id) }, ...botsRow(p.id), { icon: 'phone', text: 'Phone and desktop apps' }],
+      ...(stat ? { stat } : {}),
+      after: afterText(plans[i - 1]?.name ?? FREE_CARD.name),
+      groups: [
+        { title: 'AppuBot computer', rows: computerRows(p.shape, i === 0) },
+        {
+          title: 'AI',
+          rows: [
+            ...(p.monthly ? [{ icon: 'claude' as const, text: creditRowText(p.monthly.amount / 100, false, boost) }] : []),
+            { icon: 'key', text: OWN_PLANS_LINE },
+            ...botsRow(p.id),
+          ],
+        },
+      ],
     };
   });
 }
 
+/** A team card's member rows for the team size: who it holds, the room left, and how the price adds up (the site's). */
+function memberRows(p: CloudWorkCatalogPlan, members: number, interval: CloudInterval): PlanRow[] {
+  const base = p.base[interval]!, per = p.perMember[interval]!;
+  const each = `${per.display} each${interval === 'yearly' ? ' a year' : ''}`;
+  if (!fitsMembers(p, members)) {
+    return [
+      { icon: 'users', text: `Up to ${p.maxMembers} members, too small for ${members}` },
+      { icon: 'tag', text: `${base.display} + ${each} per extra member` },
+    ];
+  }
+  const room = p.maxMembers - members;
+  const extra = Math.max(0, members - CLOUD_INCLUDED_MEMBERS);
+  return [
+    { icon: 'users', text: `${memberWord(members)} · ${room > 0 ? `room for ${room} more at ${each}` : 'full'}` },
+    {
+      icon: 'tag',
+      text: extra > 0
+        ? `${workPrice(p, members, interval)!.display} = ${base.display} + ${moneyText(per.amount * extra, per.currency)} for ${extra} extra member${extra === 1 ? '' : 's'}`
+        : `${base.display} with the first member included`,
+    },
+  ];
+}
+
 /** The Work plans the catalog sells at an interval for a team of `members`: priced, greyed when too small, the biggest highlighted ("Best value"). */
-export function workPaywall(catalog: CloudCatalog | null | undefined, interval: CloudInterval, members: number): PaywallCard[] {
+export function workPaywall(catalog: CloudCatalog | null | undefined, interval: CloudInterval, members: number, boost = CLOUD_CREDIT_BOOST): PaywallCard[] {
   const plans = (catalog?.work?.plans ?? []).filter((p) => p.base[interval] && p.perMember[interval]);
   return plans.map((p, i) => {
     const shown = workPrice(p, members, interval)!;
     const off = !fitsMembers(p, members);
     const best = !off && i === plans.length - 1 && plans.length > 1;
     const monthly = workPrice(p, members, 'monthly');
-    // the row says the monthly base and seat on either interval, as the site does
-    const base = p.base.monthly ?? p.base[interval]!, per = p.perMember.monthly ?? p.perMember[interval]!;
+    const stat = AI_TIMES[p.id];
+    const before = plans[i - 1];
     return {
-      id: p.id, name: p.name, blurb: p.blurb, price: shown.display, per: PER[interval], ...priceLines(monthly, shown, interval),
+      id: p.id, name: p.name, price: shown.display, per: PER[interval], ...priceLines(monthly, shown, interval),
       highlight: best, off,
       ...(off ? { offText: upToMembersText(p.maxMembers) } : {}),
       ...(best ? { badge: { text: BEST_VALUE, tone: 'accent' as const } } : {}),
-      rows: [
-        ...computerRows(p.shape),
-        { icon: 'claude', text: creditRowFor(p.id, true) },
-        ...botsRow(p.id, true),
-        { icon: 'users', text: upToMembersText(p.maxMembers) },
-        { icon: 'tag', text: `${base.display} + ${per.display} per extra member` },
-        { icon: 'grid', text: 'Shared bots, routines and apps' },
-        { icon: 'key', text: 'Everyone signs in with their own email' },
-        { icon: 'shield', text: 'Admin and member roles' },
+      ...(stat ? { stat } : {}),
+      ...(before ? { after: afterText(before.name) } : {}),
+      groups: [
+        { title: 'AppuBot computer', rows: computerRows(p.shape, !before) },
+        {
+          title: 'AI',
+          rows: [
+            ...(monthly ? [{ icon: 'claude' as const, text: creditRowText(monthly.amount / 100, true, boost) }] : []),
+            { icon: 'key', text: OWN_PLANS_LINE },
+            ...botsRow(p.id, true),
+          ],
+        },
+        {
+          title: 'Team',
+          rows: [
+            ...memberRows(p, members, interval),
+            ...(before ? [] : [
+              { icon: 'grid', text: 'Shared bots, routines and apps' },
+              { icon: 'key', text: 'Everyone signs in with their own email' },
+              { icon: 'shield', text: 'Admin and member roles' },
+            ] satisfies PlanRow[]),
+          ],
+        },
       ],
     };
   });
@@ -210,7 +264,7 @@ export function paywallIntervals(catalog: CloudCatalog | null | undefined, kind:
 }
 
 /**
- * What choosing a card does for someone already on a plan: "Upgrade to Max", "Downgrade to Starter", "Switch to yearly",
+ * What choosing a card does for someone already on a plan: "Upgrade to Ultra", "Downgrade to Starter", "Switch to yearly",
  * "Change seats" (the team's own plan at another size), or nothing (their plan as it is). By the catalog's order.
  */
 export type PlanMove = 'current' | 'upgrade' | 'downgrade' | 'interval' | 'seats';
@@ -234,7 +288,7 @@ export function planMoveLabel(move: PlanMove, name: string, interval: CloudInter
 // The whole paywall for a state: the control row and every cell, ready to draw.
 
 /**
- * `buy`: no plan yet (the Personal | Work switch, the people stepper, Free as a wide card under the Personal plans,
+ * `buy`: no plan yet (the Personal | Work switch, the people stepper, Free as the first card of the Personal row,
  * Custom last on Work);
  * `personal`: changing one's own plan (no switch, no stepper, no Free); `team`: a team's plan, or a new team (Work
  * only; the stepper is its people, 2 and up).
@@ -260,12 +314,12 @@ export interface PaywallView {
   showKinds: boolean;
   showStepper: boolean;
   stepper: { min: number; max: number };
-  /** Free as a wide card under the plans (buy mode, Personal; not one of the grid's columns) */
+  /** Free as the first card of the row (buy mode, Personal; `FREE_CARD`, not one of `cells`) */
   free: boolean;
   /** Custom last (Work) */
   custom: boolean;
   cells: PaywallCell[];
-  /** how many cards in the grid (Free isn't one): its columns follow it, 4 at most across */
+  /** how many cards in the row, Free and Custom included: its columns follow it, 4 at most across */
   columns: number;
   /** the free trial a pick starts with, in days (0: none, or this is a plan change) */
   trialDays: number;
@@ -280,6 +334,8 @@ export function paywallView(catalog: CloudCatalog | null | undefined, o: {
   trialDays?: number;
   /** what the trial's days cost (`trialPriceOf`: "$1"); absent, the buttons say "free" */
   trialPrice?: string;
+  /** how many times the share of the price the included Claude is (the backend passes its own; else `CLOUD_CREDIT_BOOST`) */
+  creditBoost?: number;
 }): PaywallView {
   const hasWork = !!catalog?.work?.plans.length;
   const kind: PaywallKind = o.mode === 'team' ? 'work' : o.mode === 'personal' || !hasWork ? 'personal' : o.kind;
@@ -287,7 +343,8 @@ export function paywallView(catalog: CloudCatalog | null | undefined, o: {
   const interval = intervals.includes(o.interval) ? o.interval : (intervals[0] ?? 'monthly');
   const bounds = catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
   const members = Math.min(bounds.max, Math.max(bounds.min, Math.round(o.members)));
-  const cards = kind === 'work' ? workPaywall(catalog, interval, members) : personalPaywall(catalog, interval);
+  const boost = o.creditBoost ?? CLOUD_CREDIT_BOOST;
+  const cards = kind === 'work' ? workPaywall(catalog, interval, members, boost) : personalPaywall(catalog, interval, o.current?.plan, boost);
   const order = cards.map((c) => c.id);
   const current = o.current ?? undefined;
   const trialDays = !current && o.trialDays && o.trialDays > 0 ? Math.round(o.trialDays) : 0;
@@ -320,7 +377,7 @@ export function paywallView(catalog: CloudCatalog | null | undefined, o: {
     showKinds: o.mode === 'buy' && hasWork,
     showStepper: o.mode !== 'personal' && hasWork,
     stepper: { min: o.mode === 'team' ? bounds.min : 1, max: bounds.max },
-    free, custom, cells, columns: cells.length + (custom ? 1 : 0), trialDays, ...(trialPrice ? { trialPrice } : {}),
+    free, custom, cells, columns: cells.length + (custom || free ? 1 : 0), trialDays, ...(trialPrice ? { trialPrice } : {}),
   };
 }
 
@@ -343,27 +400,33 @@ export const FREE_CARD = {
   price: '$0',
   per: '/ forever',
   sub: 'On your own computer',
-  blurb: 'Bots that work on your Mac or PC while it\'s on. No account, no card.',
-  rows: [
-    { icon: 'laptop', text: 'Your own computer' },
-    ...['Unlimited bots on your own computer', 'Computer use in your real apps', 'A Telegram line to every bot', 'Routines, teach mode and memory', 'Mac, Windows and Linux']
-      .map((text) => ({ icon: 'check' as const, text })),
-  ] as PlanRow[],
+  groups: [
+    {
+      title: 'Your computer',
+      rows: ['Unlimited bots on your own computer', 'Computer use in your real apps', 'A Telegram line to every bot', 'Routines, teach mode and memory', 'Mac, Windows, Linux and phone apps']
+        .map((text) => ({ icon: 'check' as const, text })),
+    },
+    { title: 'AI', rows: [{ icon: 'key', text: OWN_PLANS_USE_LINE }] },
+  ] as PlanGroup[],
 } as const;
 
+/** The last Work card: bigger or unusual teams, priced in a conversation. Its figure is people, not AI. */
 export const CUSTOM_CARD = {
   name: 'Custom',
   price: 'Let\'s talk',
   sub: 'Priced for your team',
-  blurb: 'For bigger teams, or a setup that needs something different.',
   talk: 'Talk to us',
   email: 'Email us',
-  rows: [
-    { icon: 'users', text: `More than ${CLOUD_TEAM_MEMBERS.max} people` },
-    { icon: 'chip', text: 'A bigger computer for your team' },
-    { icon: 'sparkle', text: 'Help setting up your bots' },
-    { icon: 'send', text: 'A direct line to us for support' },
-  ] as PlanRow[],
+  stat: { big: `${CLOUD_TEAM_MEMBERS.max}+`, sub: 'people, on a computer sized for you' },
+  groups: [{
+    title: 'Team',
+    rows: [
+      { icon: 'users', text: `More than ${CLOUD_TEAM_MEMBERS.max} people` },
+      { icon: 'chip', text: 'A bigger computer for your team' },
+      { icon: 'sparkle', text: 'Help setting up your bots' },
+      { icon: 'send', text: 'A direct line to us for support' },
+    ],
+  }] as PlanGroup[],
 } as const;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -412,16 +475,20 @@ export const paywallIconPaths = (name: PaywallIcon): string => ICON_PATHS[name];
 /** the site's palette for the paywall: dark (the site's own) and light (its `.light` set) */
 export const PAYWALL_TOKENS: Record<'dark' | 'light', Record<string, string>> = {
   dark: {
-    '--pw-bg': '#0a0a0a', '--pw-card': '#1a1a1a', '--pw-card-2': '#2c2c2c', '--pw-fg': '#ffffff', '--pw-muted': '#7d8187', '--pw-border': '#1f2228',
+    '--pw-bg': '#0a0a0a', '--pw-card': '#1a1a1a', '--pw-fg': '#ffffff', '--pw-muted': '#7d8187',
+    '--pw-ring': 'rgba(255, 255, 255, .06)', '--pw-ring-strong': 'rgba(255, 255, 255, .18)', '--pw-rule': 'rgba(255, 255, 255, .07)',
+    '--pw-badge': 'rgba(255, 255, 255, .08)', '--pw-badge-ring': 'rgba(255, 255, 255, .12)',
     '--pw-btn-primary': '#ffffff', '--pw-btn-primary-fg': '#0a0a0a', '--pw-btn-primary-hover': '#e9e9e9',
-    '--pw-btn-soft': '#2c2c2c', '--pw-btn-soft-fg': '#d5d9e2', '--pw-btn-soft-hover': 'rgba(255, 255, 255, .1)',
-    '--pw-accent': '#ee7944', '--pw-accent-soft': 'rgba(238, 121, 68, .16)', '--pw-seg': 'rgba(255, 255, 255, .05)',
+    '--pw-btn-ring': 'rgba(255, 255, 255, .16)', '--pw-btn-hover': 'rgba(255, 255, 255, .06)',
+    '--pw-accent': '#ee7944', '--pw-seg': 'rgba(255, 255, 255, .05)',
   },
   light: {
-    '--pw-bg': '#ffffff', '--pw-card': '#f9f8f6', '--pw-card-2': '#ecebe8', '--pw-fg': '#0a0a0a', '--pw-muted': '#6b7079', '--pw-border': '#d9dde6',
+    '--pw-bg': '#ffffff', '--pw-card': '#f9f8f6', '--pw-fg': '#0a0a0a', '--pw-muted': '#6b7079',
+    '--pw-ring': 'rgba(0, 0, 0, .06)', '--pw-ring-strong': 'rgba(0, 0, 0, .2)', '--pw-rule': 'rgba(0, 0, 0, .08)',
+    '--pw-badge': 'rgba(0, 0, 0, .04)', '--pw-badge-ring': 'rgba(0, 0, 0, .14)',
     '--pw-btn-primary': '#0a0a0a', '--pw-btn-primary-fg': '#ffffff', '--pw-btn-primary-hover': '#262a31',
-    '--pw-btn-soft': '#ecebe8', '--pw-btn-soft-fg': '#0a0a0a', '--pw-btn-soft-hover': 'rgba(0, 0, 0, .08)',
-    '--pw-accent': '#ee7944', '--pw-accent-soft': 'rgba(238, 121, 68, .16)', '--pw-seg': 'rgba(0, 0, 0, .05)',
+    '--pw-btn-ring': 'rgba(0, 0, 0, .14)', '--pw-btn-hover': 'rgba(0, 0, 0, .05)',
+    '--pw-accent': '#ee7944', '--pw-seg': 'rgba(0, 0, 0, .05)',
   },
 };
 
@@ -431,98 +498,65 @@ export const PAYWALL_FONT_FAMILY = '"Geist Variable", "Geist", -apple-system, Bl
 const vars = (t: Record<string, string>) => Object.entries(t).map(([k, v]) => `${k}:${v}`).join(';');
 
 /**
- * The paywall's CSS, the site's values (globals.css + the Tailwind classes PlanCards.tsx uses), as one stylesheet:
- * `light` and `dark` are the selectors (or `@media` wrappers) that pick the palette. Breakpoints are
- * `PAYWALL_BREAKPOINTS`, measured on the paywall's own width (a container query), so every surface lays the cards out
- * alike at the same width; the site and the account pages hold the plans at the viewport less their side padding.
+ * Where the cards change layout, in px of the paywall's own width (a container query), so every surface lays the cards
+ * out alike at the same width. The site and the account pages: one column below `two`, two across from it, the whole
+ * row (`data-cols`, 4 at most) from `full`. The desktop's Settings (`data-row`) keeps one row at every width,
+ * shrinking step by step below `full`, `tight` and `narrow`.
  */
-/**
- * Where the cards change layout, in px of the paywall's own width (the site and the account pages: the viewport less
- * 32px of side padding below 1024px, 48px from there, so `row` 868 is a 900px window, `full` 976 a 1024px one, `stack`
- * 608 a 640px phone-or-tablet edge). The ONE place these numbers live: appubot.com's PlanCards and the account pages
- * draw from `paywallCss`, the desktop's Billing too.
- * - `full` and wider: the site's own sizes, every card in one row.
- * - `row` to `full`: still one row, the cards shrunk step by step (`tight` and below tighter again) rather than wrapped.
- * - `stack` to `row` (tablets): one row that scrolls sideways, each card `snapCol` wide and snapping, never 2×2.
- * - below `stack` (phones): one column.
- * The desktop's Settings (`data-row`) keeps one row at every width, shrinking further below `narrow`.
- */
-export const PAYWALL_BREAKPOINTS = { stack: 608, row: 868, tight: 920, full: 976, narrow: 760, snapCol: 252 } as const;
+export const PAYWALL_BREAKPOINTS = { two: 608, full: 976, tight: 920, narrow: 760 } as const;
 
 const below = (px: number) => `${px - 0.02}px`;
 
-/** the row layout: the columns, and each card's parts sharing rows across the cards (subgrid) */
-const rowRules = (p: string) => `${p} .pw-cols[data-cols="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
-${p} .pw-cols[data-cols="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
-${p} .pw-cols[data-cols="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-${p} .pw-cols{grid-template-rows:repeat(7,auto)}
-${p} .pw-cell{display:grid;grid-row:span 7;grid-template-rows:subgrid;row-gap:0;align-content:start}
-${p} .pw-cta:has(.pw-cta-stack),${p} .pw-cell>.pw-cta+.pw-rows[data-top]{grid-row:span 2}
-${p} .pw-cta:has(.pw-cta-stack)+.pw-rows[data-top]{grid-row:span 1}
-${p} .pw-head{align-self:start;flex-wrap:wrap;row-gap:4px}`;
+/** the whole row: as many columns as cards */
+const rowRules = (p: string) => [4, 3, 2].map((n) => `${p} .pw-cols[data-cols="${n}"]{grid-template-columns:repeat(${n},minmax(0,1fr))}`).join('\n');
 
-/** first step down from the site's sizes: tighter padding, a smaller price, smaller rows and badges */
+/** first step down from the site's sizes: tighter gaps and padding, a smaller price and figure, smaller rows */
 const shrink1 = (p: string) => `${p} .pw-seg>button,${p} .pw-seg>a{padding:6px 14px}
-${p} .pw-cell{padding:18px 14px}
-${p} .pw-tags{gap:6px}
-${p} .pw-badge{padding:1px 8px;font-size:11px;line-height:18px}
-${p} .pw-price{margin-top:14px;column-gap:6px}
-${p} .pw-amount{font-size:28px;line-height:32px}
+${p} .pw-cols{gap:10px}
+${p} .pw-cell{padding:18px 14px;border-radius:18px}
+${p} .pw-head h3{font-size:15px;line-height:22px}
+${p} .pw-badge{padding:2px 8px;font-size:11px}
+${p} .pw-price{margin-top:14px;column-gap:5px}
+${p} .pw-amount,${p} .pw-stat-big{font-size:32px;line-height:36px}
 ${p} .pw-struck{font-size:15px}
 ${p} .pw-per,${p} .pw-sub{font-size:12.5px;line-height:18px}
-${p} .pw-sub{min-height:18px}
-${p} .pw-blurb{margin-top:12px;font-size:12.5px;line-height:18px}
 ${p} .pw-cta{margin-top:14px}
 ${p} .pw-btn{height:auto;min-height:36px;padding:8px 10px;font-size:13px;line-height:18px;white-space:normal;text-align:center}
-${p} .pw-spec{margin-top:18px;padding-top:14px;font-size:11px;line-height:14px}
-${p} .pw-rows{gap:7px;margin-top:10px}
-${p} .pw-rows[data-top]{margin-top:18px;padding-top:14px}
+${p} .pw-stat{margin-top:18px}
+${p} .pw-stat-sub,${p} .pw-after{font-size:12.5px;line-height:18px}
+${p} .pw-after{margin-top:14px}
+${p} .pw-group{margin-top:14px}
+${p} .pw-group-title{font-size:11px;line-height:14px;padding-bottom:6px;margin-bottom:8px}
+${p} .pw-rows{gap:7px}
 ${p} .pw-rows li{gap:7px;font-size:12px;line-height:17px}
 ${p} .pw-rows li svg{width:14px;height:14px;margin-top:1.5px}`;
 
-/** the second step: less padding again and a smaller price */
+/** the second step: less padding again and a smaller price and figure */
 const shrink2 = (p: string) => `${p} .pw-cell{padding:16px 12px}
-${p} .pw-amount{font-size:26px;line-height:30px}
+${p} .pw-amount,${p} .pw-stat-big{font-size:28px;line-height:32px}
 ${p} .pw-struck{font-size:14px}`;
 
 /** the narrowest one-row step (the desktop's Settings only) */
-const shrink3 = (p: string) => `${p} .pw-amount{font-size:24px;line-height:28px}
+const shrink3 = (p: string) => `${p} .pw-amount,${p} .pw-stat-big{font-size:24px;line-height:28px}
 ${p} .pw-rows li{font-size:11.5px;line-height:16px}`;
 
-/** the sideways row on tablets: fixed-width cards that snap, the grid wider than the paywall */
-const scrollRules = (p: string, col: number) => `${p} .pw-grid{overflow-x:auto;overflow-y:clip;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-${p} .pw-grid::-webkit-scrollbar{display:none}
-${[4, 3, 2].map((n) => `${p} .pw-cols[data-cols="${n}"]{grid-template-columns:repeat(${n},minmax(${col}px,1fr));min-width:${n * col + n - 1}px}`).join('\n')}
-${p} .pw-cell{scroll-snap-align:start}`;
-
-/** every layout rule for the cards: the site's and account pages' four steps, and the desktop's always-one-row */
+/** every layout rule for the cards: the site's and account pages' three steps, and the desktop's always-one-row */
 export function paywallLayoutCss(): string {
   const b = PAYWALL_BREAKPOINTS;
   const site = '.pw:not([data-row])';
   const row = '.pw[data-row]';
-  return `/* one row from ${b.row}px of plans (a 900px window), shrinking below ${b.full}px; a sideways row of snapping
-   cards from ${b.stack}px; one column below. Each card's parts share rows across the cards (subgrid: head, price, its
-   line, blurb, button, spec label, rows), so a badge that wraps under its name, or a blurb a line longer, moves the
-   whole row, never one card; Free's rows (no spec label) and Custom's two buttons span the spec label's row. */
-@container (min-width:${b.full}px){.pw-blurb{min-height:40px}}
-@container (min-width:${b.stack}px){
+  return `/* the site and the account pages: one column, two across from ${b.two}px of plans, the whole row from ${b.full}px.
+   The desktop's Settings: one row at every width, shrinking below ${b.full}px. */
+@container (min-width:${b.two}px){${site} .pw-cols:not([data-cols="1"]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:${b.full}px){
 ${rowRules(site)}
 }
 ${rowRules(row)}
-@container (min-width:${b.stack}px) and (max-width:${below(b.row)}){
-${scrollRules(site, b.snapCol)}
-}
 @container (max-width:${below(b.full)}){
 ${shrink1(row)}
 }
-@container (min-width:${b.stack}px) and (max-width:${below(b.full)}){
-${shrink1(site)}
-}
 @container (max-width:${below(b.tight)}){
 ${shrink2(row)}
-}
-@container (min-width:${b.row}px) and (max-width:${below(b.tight)}){
-${shrink2(site)}
 }
 @container (max-width:${below(b.narrow)}){
 ${shrink3(row)}
@@ -559,56 +593,42 @@ ${scheme(o.dark, PAYWALL_TOKENS.dark)}
 .pw .pw-members>button:disabled,.pw .pw-members>a[aria-disabled="true"]{opacity:.35;cursor:not-allowed;pointer-events:auto}
 .pw .pw-members>button:focus-visible,.pw .pw-members>a:focus-visible{outline:2px solid var(--pw-accent);outline-offset:1px;box-shadow:none}
 .pw-members output{min-width:76px;text-align:center;font-variant-numeric:tabular-nums}
-.pw-grid{overflow:clip;padding:0;border:1px solid var(--pw-border);border-radius:24px;background:var(--pw-card)}
-.pw-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;background:var(--pw-border)}
-.pw-cell{position:relative;display:flex;flex-direction:column;min-width:0;padding:24px;background:var(--pw-card);transition:background-color .25s ease-out,opacity .25s ease-out}
-.pw-cell[data-highlight]{background:color-mix(in srgb,var(--pw-accent) 5%,var(--pw-card))}
-.pw-cell[data-highlight]::before{content:"";position:absolute;inset:0 0 auto;height:2px;background:var(--pw-accent)}
-.pw-cell>*{transition:opacity .25s ease-out}
-.pw-cell[data-off]>:not(:first-child),.pw-cell[data-off]>:first-child h3{opacity:.4}
-.pw-head{display:flex;min-height:24px;align-items:center;justify-content:space-between;gap:8px}
-.pw-head h3{font-size:16px;line-height:26px;font-weight:500;color:var(--pw-fg)}
-.pw-tags{display:flex;align-items:center;gap:8px}
-.pw-where{display:flex;flex-shrink:0;color:var(--pw-muted)}
-.pw-badge{flex-shrink:0;border-radius:9999px;padding:2px 10px;font-size:12px;line-height:20px;font-weight:500;background:var(--pw-card-2);color:var(--pw-muted)}
-.pw-badge[data-tone="accent"]{background:var(--pw-accent-soft);color:var(--pw-accent)}
-.pw-price{margin-top:20px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
-.pw-price[data-forever]{gap:6px}
-.pw-amount{font-size:30px;line-height:36px;letter-spacing:-.01em;font-weight:500;font-variant-numeric:tabular-nums;color:var(--pw-fg)}
-.pw-struck{font-size:16px;line-height:1.625;color:color-mix(in oklab,var(--pw-muted) 80%,transparent);text-decoration:line-through;text-decoration-thickness:1px}
-.pw-per,.pw-sub{font-size:14px;line-height:20px;color:var(--pw-muted)}
-.pw-sub{margin-top:4px;min-height:20px}
-@container (min-width:608px){.pw-amount{font-size:36px;line-height:40px}.pw-struck{font-size:18px}}
-.pw-blurb{margin-top:16px;font-size:14px;line-height:20px;color:color-mix(in oklab,var(--pw-fg) 90%,transparent)}
+.pw-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.pw-cell{position:relative;display:flex;flex-direction:column;min-width:0;padding:22px;border-radius:22px;background:var(--pw-card);box-shadow:inset 0 0 0 1px var(--pw-ring);transition:opacity .2s}
+.pw-cell[data-highlight]{box-shadow:inset 0 0 0 1px var(--pw-ring-strong)}
+.pw-cell[data-off]{opacity:.5}
+.pw-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;min-height:26px}
+.pw-head h3{font-size:17px;line-height:24px;font-weight:500;letter-spacing:-.01em;color:var(--pw-fg)}
+.pw-badge{flex-shrink:0;border-radius:9999px;padding:3px 10px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.01em;white-space:nowrap;color:var(--pw-fg);background:var(--pw-badge);box-shadow:inset 0 0 0 1px var(--pw-badge-ring)}
+.pw-price{margin-top:18px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
+.pw-amount{font-size:44px;line-height:48px;letter-spacing:-.03em;font-weight:500;font-variant-numeric:tabular-nums;color:var(--pw-fg)}
+.pw-struck{font-size:18px;color:var(--pw-muted);text-decoration:line-through;text-decoration-thickness:1px}
+.pw-per,.pw-sub{font-size:15px;line-height:20px;color:var(--pw-muted)}
+.pw-sub{margin-top:6px;font-size:14px}
 .pw-cta{margin-top:20px}
 .pw-cta-stack{display:flex;flex-direction:column;gap:8px}
-.pw .pw-btn{appearance:none;display:inline-flex;width:100%;align-items:center;justify-content:center;gap:6px;height:40px;margin:0;padding:0 18px;border:0;border-radius:9999px;font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;user-select:none;cursor:pointer;text-decoration:none;box-shadow:none;background:var(--pw-btn-soft);color:var(--pw-btn-soft-fg);transition:background-color .2s ease-out,color .2s ease-out,filter .15s}
-.pw .pw-btn:hover{background:var(--pw-btn-soft-hover);text-decoration:none}
-.pw .pw-btn[data-primary]{background:var(--pw-btn-primary);color:var(--pw-btn-primary-fg)}
+.pw .pw-btn{appearance:none;display:inline-flex;width:100%;align-items:center;justify-content:center;gap:8px;height:42px;margin:0;padding:0 18px;border:0;border-radius:9999px;font-size:15px;line-height:20px;font-weight:500;white-space:nowrap;user-select:none;cursor:pointer;text-decoration:none;background:transparent;color:var(--pw-fg);box-shadow:inset 0 0 0 1px var(--pw-btn-ring);transition:background-color .2s,box-shadow .2s}
+.pw .pw-btn:hover{background:var(--pw-btn-hover);text-decoration:none}
+.pw .pw-btn[data-primary]{background:var(--pw-btn-primary);color:var(--pw-btn-primary-fg);box-shadow:none}
 .pw .pw-btn[data-primary]:hover{background:var(--pw-btn-primary-hover)}
-.pw .pw-btn:disabled,.pw .pw-btn[aria-disabled="true"]{cursor:not-allowed;opacity:1;pointer-events:auto}
-.pw .pw-btn:disabled:hover{background:var(--pw-btn-soft)}
-.pw .pw-btn:focus-visible{outline:none;box-shadow:0 0 0 2px var(--pw-bg),0 0 0 4px rgba(255,255,255,.3)}
+.pw .pw-btn:disabled,.pw .pw-btn[aria-disabled="true"]{cursor:default;color:var(--pw-muted);background:transparent;pointer-events:auto}
+.pw .pw-btn:focus-visible{outline:2px solid var(--pw-ring-strong);outline-offset:2px}
 .pw .pw-btn[aria-busy="true"]::before{content:"";width:14px;height:14px;flex-shrink:0;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:pw-spin .7s linear infinite}
 @keyframes pw-spin{to{transform:rotate(360deg)}}
-.pw-spec{margin-top:24px;border-top:1px dashed var(--pw-border);padding-top:20px;font-size:12px;line-height:16px;font-weight:500;color:var(--pw-muted)}
-.pw-rows{display:flex;flex-direction:column;gap:10px;margin-top:12px}
-.pw-rows[data-top]{margin-top:24px;border-top:1px dashed var(--pw-border);padding-top:20px}
-.pw-rows li{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:20px;color:color-mix(in oklab,var(--pw-fg) 85%,transparent)}
+.pw-stat{margin-top:24px}
+.pw-stat-big{font-size:44px;line-height:48px;font-weight:500;letter-spacing:-.025em;color:var(--pw-fg)}
+.pw-stat-sub{margin-top:4px;font-size:13px;line-height:18px;color:var(--pw-muted)}
+.pw-after{margin-top:20px;font-size:14px;line-height:20px;font-weight:500;color:var(--pw-fg)}
+.pw-group{margin-top:18px}
+.pw-after+.pw-group{margin-top:12px}
+.pw-cta+.pw-group{margin-top:24px}
+.pw-group-title{padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--pw-rule);font-size:12px;line-height:16px;font-weight:500;letter-spacing:.02em;color:var(--pw-muted)}
+.pw-rows{display:flex;flex-direction:column;gap:9px}
+.pw-rows li{display:flex;align-items:flex-start;gap:8px;font-size:13.5px;line-height:20px;color:color-mix(in srgb,var(--pw-fg) 88%,transparent)}
 .pw-rows li svg{margin-top:2px;color:var(--pw-muted)}
-/* Free: a wide card under the plans. Its name, price and blurb, its rows (two columns once there's room) and its button.
-   Side by side, its mark and badge sit right after the name (the card's corner is the button's then, not this column's
-   end), and the rows are two text columns that each stack by themselves, so a row that wraps never stretches the one
-   beside it; the space between rows is padding, which a column break keeps. */
-.pw-free{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:24px;border:1px solid var(--pw-border);border-radius:24px;background:var(--pw-card)}
-.pw-free .pw-price{margin-top:12px}
-.pw-free .pw-blurb{margin-top:12px;min-height:0}
-.pw-free .pw-rows{margin-top:0}
-@container (min-width:608px){.pw-free{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center;column-gap:32px}.pw-free .pw-head{justify-content:flex-start;gap:10px}.pw-free .pw-rows{display:block;columns:2;column-gap:24px;grid-row:span 2;margin-bottom:-10px}.pw-free .pw-rows li{break-inside:avoid;padding-bottom:10px}.pw-free-cta{grid-column:1}}
-@container (min-width:868px){.pw-free{grid-template-columns:minmax(0,.85fr) minmax(0,1.65fr) minmax(180px,.6fr)}.pw-free .pw-rows{grid-row:auto}.pw-free-cta{grid-column:auto}}
 .pw-note{margin-top:12px;padding:0 4px;font-size:14px;line-height:20px;color:var(--pw-muted)}
 .pw-warn{padding:0 4px;font-size:14px;line-height:20px;color:var(--pw-accent)}
 ${paywallLayoutCss()}
-@media (prefers-reduced-motion:reduce){.pw-cell,.pw-cell>*,.pw-members>button,.pw-seg>button{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.pw-cell,.pw-members>button,.pw-seg>button,.pw-btn{transition:none!important}}
 `;
 }
