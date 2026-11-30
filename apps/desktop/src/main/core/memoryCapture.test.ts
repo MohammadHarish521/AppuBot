@@ -1,0 +1,119 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import WebSocket from 'ws';
+import { GatewayClient } from '@appubot/client';
+import type { Bot, Message } from '@appubot/protocol';
+import { memoryTemplate } from '@appubot/chat-core';
+import { createCore, type Core } from './app';
+import { FakeRuntime } from './testing/fakeRuntime';
+import { silentLogger } from './util';
+
+const WS = WebSocket as unknown as typeof globalThis.WebSocket;
+let core: Core;
+let runtime: FakeRuntime;
+let owner: GatewayClient;
+let root: string;
+let bot: Bot;
+
+const connect = (token: string, id: string): Promise<GatewayClient> => {
+  const c = new GatewayClient({ baseUrl: `http://127.0.0.1:${core.gateway.port}`, token, device: { id, name: id, platform: 'cli' }, WebSocketImpl: WS, callTimeoutMs: 10_000 });
+  return new Promise((resolve, reject) => {
+    const off = c.onState((s, err) => { if (s === 'connected') { off(); resolve(c); } if (s === 'unauthorized') { off(); reject(new Error(err)); } });
+    c.connect();
+  });
+};
+const memory = () => readFileSync(join(bot.workspace, 'MEMORY.md'), 'utf8');
+const quiet = (text: string) => text.includes('has gone quiet');
+const captures = () => runtime.prompts.filter((p) => p.blocks[0]?.type === 'text' && quiet(p.blocks[0].text));
+
+async function send(threadId: string, text: string): Promise<void> {
+  const done = new Set<string>();
+  const off = owner.on('message.completed', (p) => { done.add(p.messageId); });
+  const sent = await owner.call('chat.send', { threadId, text });
+  await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true), { timeout: 8000 });
+  off();
+}
+const lastMessage = async (threadId: string): Promise<Message> => (await owner.call('threads.history', { id: threadId, limit: 5 })).messages.at(-1)!;
+
+const MEMORY = [memoryTemplate('x').trimEnd(), '- [2026-01-02] Is vegetarian; no eggs.', '- [2026-01-03] Lives in Pune.', '- [2026-01-04] Uses Zoho Books.', ''].join('\n');
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), 'appubot-capture-'));
+  core = createCore({
+    paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+    runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
+    openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+    version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
+    computerBackends: () => [], helperTransport: () => null, memoryIdleSaveMs: 300,
+  });
+  await core.start();
+  await core.services.providers.refresh();
+  owner = await connect(core.ownerToken, 'capture');
+  owner.on('permission.requested', (p) => { void owner.call('permissions.respond', { id: p.id, optionId: 'allow' }); });
+  bot = (await owner.call('bots.list'))[0]!;
+});
+
+afterAll(async () => {
+  owner?.close();
+  await core?.stop();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('a bot saving to its memory on its own', () => {
+  it('asks a thread that went quiet, once it answered two messages, and changes what it says is out of date; Undo takes it back', async () => {
+    await owner.call('bots.memory.set', { id: bot.id, memory: MEMORY });
+    const prompts: string[] = [];
+    runtime.reply = (text) => {
+      if (!quiet(text)) return undefined;
+      prompts.push(text);
+      return 'REPLACE 1 Eats eggs now; still no meat\nDROP 3\nPIN Allergic to peanuts\nADD Moved to Bengaluru in November';
+    };
+    const thread = await owner.call('threads.start', { botId: bot.id });
+    await send(thread.id, 'I eat eggs now, and we moved to Bengaluru');
+    // one message answered: not yet
+    await new Promise((r) => setTimeout(r, 700));
+    expect(captures()).toHaveLength(0);
+    await send(thread.id, 'Also I stopped using Zoho; peanuts make me ill');
+    await vi.waitFor(() => expect(memory()).toContain('Moved to Bengaluru in November'), { timeout: 5000 });
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain('Everything saved so far:\n1. [2026-01-02] Is vegetarian; no eggs.\n2. [2026-01-03] Lives in Pune.\n3. [2026-01-04] Uses Zoho Books.');
+    expect(memory()).not.toMatch(/vegetarian|Zoho/);
+    expect(memory()).toMatch(/## Pinned\n\n- \[\d{4}-\d{2}-\d{2}\] Allergic to peanuts\n/);
+    const line = await vi.waitFor(async () => {
+      const m = await lastMessage(thread.id);
+      expect(m.parts[0]).toMatchObject({ type: 'system', text: 'Updated memory: 2 saved, 1 changed, 1 removed' });
+      return m;
+    });
+    const part = line.parts[0]!;
+    if (part.type !== 'system' || !part.memory) throw new Error('no memory line');
+    // the user edits a line meanwhile: Undo takes the capture's changes back and leaves the edit
+    await owner.call('bots.memory.set', { id: bot.id, memory: memory().replace('Lives in Pune.', 'Lives in Pune (Baner).') });
+    await owner.call('bots.memory.undo', { id: bot.id, changeId: part.memory.changeId });
+    expect(memory()).toContain('Is vegetarian; no eggs.');
+    expect(memory()).toContain('Uses Zoho Books.');
+    expect(memory()).toContain('Lives in Pune (Baner).');
+    expect(memory()).not.toMatch(/eggs now|peanuts|Bengaluru/);
+    expect((await lastMessage(thread.id)).parts[0]).toMatchObject({ text: 'Updated memory: 2 saved, 1 changed, 1 removed (undone)', memory: { changeId: part.memory.changeId, undone: true } });
+    // once is enough
+    await owner.call('bots.memory.undo', { id: bot.id, changeId: part.memory.changeId });
+    expect(memory()).toContain('Lives in Pune (Baner).');
+    await expect(owner.call('bots.memory.undo', { id: bot.id, changeId: 'mch_nothing' })).rejects.toMatchObject({ code: 'not_found' });
+    // asked once for those two messages: quiet again, it isn't asked again
+    await new Promise((r) => setTimeout(r, 700));
+    expect(captures()).toHaveLength(1);
+  });
+
+  it('saves nothing and says nothing when the bot has nothing to change', async () => {
+    runtime.reply = (text) => (quiet(text) ? 'NONE' : undefined);
+    const thread = await owner.call('threads.start', { botId: bot.id });
+    const before = memory();
+    await send(thread.id, 'what time is it');
+    await send(thread.id, 'thanks');
+    await vi.waitFor(() => expect(captures()).toHaveLength(2), { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(memory()).toBe(before);
+    expect((await lastMessage(thread.id)).parts.some((p) => p.type === 'system')).toBe(false);
+  });
+});

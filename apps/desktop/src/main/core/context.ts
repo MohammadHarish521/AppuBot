@@ -291,6 +291,8 @@ export interface CoreDeps {
   voiceEngine?: VoiceEngine;
   /** what turns memory facts into vectors (tests: a fake; else the worker on the downloaded model, memorySearch.ts) */
   memoryEmbedder?: Embedder;
+  /** how long a thread is quiet before its bot is asked what to remember (20 minutes; tests shorten it) */
+  memoryIdleSaveMs?: number;
   /**
    * Decodes a compressed recording (WebM/Opus, MP3, M4A, WAV…) to 16 kHz mono PCM (Electron offscreen window; absent
    * in tests, where only PCM and OGG/Opus are read).

@@ -280,6 +280,8 @@ export const Methods = {
   'bots.memory.get': { params: z.object({ id: Id }), result: z.object({ memory: z.string(), path: z.string() }) },
   /** Replaces the whole memory; a blank one clears it (a fresh file). Sessions already running aren't restarted. */
   'bots.memory.set': { params: z.object({ id: Id, memory: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  /** Takes back what a capture saved to the bot's memory (the thread's "Saved 2 facts to memory" line, its `changeId`). */
+  'bots.memory.undo': { params: z.object({ id: Id, changeId: Id }), result: z.object({ ok: z.literal(true) }) },
   /**
    * All of a bot's threads as one history (Telegram chats aside), a page at a time from the newest backwards, in
    * conversation order (`compareMessages` in chat-core): what phones on older builds show, and what a bot reads with

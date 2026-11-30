@@ -257,17 +257,134 @@ export function memoryPreface(memory: string, o: { botName: string; max?: number
 }
 
 /**
- * Facts in a reply to AppuBot's "anything to remember?" turn (see the desktop's `renderMemorySavePrompt`): its
- * bulleted lines, cleaned, at most `max`; none when it said NONE or listed nothing.
+ * One change a capture turn asks for (the desktop's `renderMemorySavePrompt`): a new fact (`pin`: one every thread
+ * must see, under the Pinned heading), or the related fact numbered `n` in the prompt replaced or dropped.
  */
-export function parseMemoryFacts(reply: string, max = 8): string[] {
-  if (/^\s*none\.?\s*$/i.test(reply)) return [];
-  return reply
-    .split('\n')
-    .filter(isEntry)
-    .map(cleanEntry)
-    .filter((t) => t && t.length <= MEMORY_ENTRY_MAX && !/^none\.?$/i.test(t))
-    .slice(0, max);
+export type MemoryChange = { kind: 'add'; text: string } | { kind: 'pin'; text: string } | { kind: 'replace'; n: number; text: string } | { kind: 'drop'; n: number };
+
+/**
+ * The changes in a reply to AppuBot's capture turn: `ADD …`, `PIN …`, `REPLACE n …`, `DROP n` lines (a bullet in
+ * front is fine; a plain bulleted line counts as ADD, as replies once were), cleaned, at most `max`, one per
+ * numbered fact. None when it said NONE or asked for nothing.
+ */
+export function parseMemoryChanges(reply: string, max = 8): MemoryChange[] {
+  const out: MemoryChange[] = [];
+  const numbered = new Set<number>();
+  const fits = (t: string) => !!t && t.length <= MEMORY_ENTRY_MAX && !/^none\.?$/i.test(t);
+  for (const raw of reply.split('\n')) {
+    const line = raw.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '').replace(/\*\*/g, '').trim();
+    let m: RegExpExecArray | null;
+    let change: MemoryChange | null = null;
+    if ((m = /^(ADD|PIN)\b\s*[:\-–—]?\s*(.+)$/i.exec(line))) change = { kind: m[1]!.toLowerCase() as 'add' | 'pin', text: cleanEntry(m[2]!) };
+    else if ((m = /^REPLACE\s*#?(\d+)\b\s*[:\-–—]?\s*(.+)$/i.exec(line))) change = { kind: 'replace', n: Number(m[1]), text: cleanEntry(m[2]!) };
+    else if ((m = /^DROP\s*#?(\d+)\b/i.exec(line))) change = { kind: 'drop', n: Number(m[1]) };
+    else if (isEntry(raw)) change = { kind: 'add', text: cleanEntry(raw) };
+    if (!change || ('text' in change && !fits(change.text))) continue;
+    if ('n' in change) { if (numbered.has(change.n)) continue; numbered.add(change.n); }
+    out.push(change);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/**
+ * The facts a capture turn is shown, in file order: all of them while there are at most `max`, else the ones
+ * `relevant` names (line numbers, best first) and the newest to make up `max`.
+ */
+export function relatedFacts(memory: string, relevant: readonly number[], max = 12): MemoryFact[] {
+  const facts = memoryFacts(memory);
+  if (facts.length <= max) return facts;
+  const byIndex = new Map(facts.map((f) => [f.index, f]));
+  const chosen = new Set<number>();
+  for (const i of relevant) { if (chosen.size >= max - 3) break; if (byIndex.has(i)) chosen.add(i); }
+  for (let j = facts.length - 1; j >= 0 && chosen.size < max; j--) chosen.add(facts[j]!.index);
+  for (const i of relevant) { if (chosen.size >= max) break; if (byIndex.has(i)) chosen.add(i); }
+  return facts.filter((f) => chosen.has(f.index));
+}
+
+/** What a capture changed, line by line, so it can be undone: a line added, a line replaced, a line dropped. */
+export type MemoryOp = { kind: 'add'; line: string } | { kind: 'replace'; old: string; line: string } | { kind: 'drop'; old: string };
+
+/** Adds an entry under the Pinned heading, making that section above the other entries if there is none yet. */
+function pinEntry(lines: string[], entry: string): void {
+  const h = lines.findIndex((l) => isHeading(l) && headingText(l).toLowerCase() === PINNED_HEADING.toLowerCase());
+  if (h >= 0) {
+    let at = h + 1;
+    for (let i = h + 1; i < lines.length && !isHeading(lines[i]!); i++) if (isEntry(lines[i]!)) at = i + 1;
+    if (at === h + 1 && lines[at]?.trim() === '') at++;
+    lines.splice(at, 0, entry);
+    return;
+  }
+  let at = 1;
+  while (at < lines.length && !isEntry(lines[at]!) && !isHeading(lines[at]!)) at++;
+  // entries straight under the title would land in the new section: they get a heading of their own
+  const block = ['## Pinned', '', entry, '', ...(isEntry(lines[at] ?? '') ? ['## Facts', ''] : [])];
+  if (at > 0 && lines[at - 1]!.trim() !== '') block.unshift('');
+  lines.splice(at, 0, ...block);
+}
+
+/**
+ * Makes a capture turn's changes to the memory: new facts at the end (pinned ones under the Pinned heading), and the
+ * `related` facts it numbered replaced or dropped where they still stand (a line changed since is left alone).
+ * Repeats of what the memory says already are skipped. `ops` lists what changed, for `undoMemoryOps`.
+ */
+export function applyMemoryChanges(memory: string, changes: readonly MemoryChange[], related: readonly MemoryFact[], day: string): { memory: string; ops: MemoryOp[] } {
+  const lines = memory.split('\n');
+  const ops: MemoryOp[] = [];
+  const has = (text: string) => { const k = entryKey(text); return lines.some((l) => isEntry(l) && entryKey(l) === k); };
+  for (const c of changes) {
+    if (c.kind === 'add' || c.kind === 'pin') {
+      if (has(c.text)) continue;
+      const entry = memoryEntry(c.text, day);
+      if (c.kind === 'pin') pinEntry(lines, entry);
+      else {
+        if (lines.length && lines[lines.length - 1] === '') lines.splice(lines.length - 1, 0, entry);
+        else lines.push(entry, '');
+      }
+      ops.push({ kind: 'add', line: entry });
+      continue;
+    }
+    const fact = related[c.n - 1];
+    const i = fact ? lines.indexOf(fact.line) : -1;
+    if (i < 0) continue;
+    if (c.kind === 'drop') { lines.splice(i, 1); ops.push({ kind: 'drop', old: fact!.line }); continue; }
+    if (entryKey(c.text) === entryKey(fact!.line)) continue;
+    const line = `${/^\s*/.exec(fact!.line)![0]}${memoryEntry(c.text, day)}`;
+    lines[i] = line;
+    ops.push({ kind: 'replace', old: fact!.line, line });
+  }
+  return { memory: lines.join('\n'), ops };
+}
+
+/**
+ * Takes back what a capture changed (`ops` from `applyMemoryChanges`) in the memory as it is now: the file it was
+ * before when nothing else changed it since (`after` is what the capture left), else line by line, leaving the
+ * user's own edits in place.
+ */
+export function undoMemoryOps(current: string, before: string, after: string, ops: readonly MemoryOp[]): string {
+  if (current === after) return before;
+  const lines = current.split('\n');
+  const putBack = (line: string) => {
+    const k = entryKey(line);
+    if (lines.some((l) => isEntry(l) && entryKey(l) === k)) return;
+    if (lines.length && lines[lines.length - 1] === '') lines.splice(lines.length - 1, 0, line);
+    else lines.push(line);
+  };
+  for (const op of [...ops].reverse()) {
+    if (op.kind === 'drop') { putBack(op.old); continue; }
+    const i = lines.indexOf(op.line);
+    if (op.kind === 'add') { if (i >= 0) lines.splice(i, 1); continue; }
+    if (i >= 0) lines[i] = op.old; else putBack(op.old);
+  }
+  return lines.join('\n');
+}
+
+/** The thread's line about a capture: "Saved 2 facts to memory", or what changed when it did more than add. */
+export function memoryOpsText(ops: readonly MemoryOp[]): string {
+  const n = (k: MemoryOp['kind']) => ops.filter((o) => o.kind === k).length;
+  const [added, changed, removed] = [n('add'), n('replace'), n('drop')];
+  if (!changed && !removed) return `Saved ${added} ${added === 1 ? 'fact' : 'facts'} to memory`;
+  return `Updated memory: ${[added && `${added} saved`, changed && `${changed} changed`, removed && `${removed} removed`].filter(Boolean).join(', ')}`;
 }
 
 /** What the bot editors and memory panels say about a bot's memory: its facts, its size, whether it all loads. */

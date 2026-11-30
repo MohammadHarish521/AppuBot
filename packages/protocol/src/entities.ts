@@ -545,7 +545,14 @@ export const PartSchema = z.discriminatedUnion('type', [
     declined: z.boolean().optional(),
     savedId: Id.optional(),
   }),
-  z.object({ type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info') }),
+  /**
+   * A line from AppuBot. `memory`: it says what the bot saved to its memory on its own (a capture, after a thread goes
+   * idle or is left), which the user can take back (`bots.memory.undo`); `undone` once they did. Older apps show the text.
+   */
+  z.object({
+    type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'),
+    memory: z.object({ changeId: Id, undone: z.boolean().optional() }).optional(),
+  }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the
    * reading of a bot's reply (`kind: 'reply'`), an OGG/Opus or WebM/Opus file any client plays. `transcript`: what was

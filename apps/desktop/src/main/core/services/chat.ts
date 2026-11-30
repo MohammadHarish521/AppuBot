@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyDelta, computerUseSupported, currentChat, effortSteps, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, memoryOpsText, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -100,6 +100,8 @@ interface ThreadRun {
   userTurns: number;
   /** the user left this thread while it was busy: ask what to remember once it is idle */
   leaving?: boolean;
+  /** asks what to remember once the thread has been quiet a while (`armIdleSave`) */
+  idleSave?: NodeJS.Timeout;
   /** the agent refused a model/mode/effort switch mid-turn: it restarts (resuming) with the pick before the next turn */
   restart?: boolean;
   /** a session being started (a warm-up and the first turn share it instead of starting two) */
@@ -147,6 +149,10 @@ const CLIENT_SEND_MAX = 500;
 const APPROVED_KINDS: ReadonlySet<string> = new Set(['read', 'search', 'think']);
 /** A hidden "what to remember?" turn is given up after this long. */
 const HIDDEN_TURN_MS = 120_000;
+/** A thread quiet this long has its idle agent asked what to remember (`CoreDeps.memoryIdleSaveMs` in tests)... */
+const IDLE_SAVE_MS = 20 * 60_000;
+/** ...once it has answered at least this many of the user's messages since it was last asked. */
+const IDLE_SAVE_MIN_TURNS = 2;
 /** How long a job runs past its first step before the line the bot wrote ahead of it shows as a note (`armOpeningNote`). */
 export const OPENING_NOTE_AFTER_MS = 20_000;
 const TERMINAL_MAX = 64 * 1024;
@@ -578,7 +584,7 @@ export class ChatService {
     if (run) run.leaving = false;
     try {
       // back in it already: nothing to wrap up
-      if (run && currentChat(this.ctx.s.threads.conversationThreads(botId), botId)?.id !== threadId) await this.saveMemoryFrom(run);
+      if (run && currentChat(this.ctx.s.threads.conversationThreads(botId), botId)?.id !== threadId) await this.saveMemoryFrom(run, 'left');
     } catch (e) {
       this.ctx.log.warn(`asking thread ${threadId} what to remember failed`, errMsg(e));
     }
@@ -586,28 +592,33 @@ export class ChatService {
   }
 
   /**
-   * Asks the thread's idle agent, in a turn nobody sees, what from it is worth remembering, and saves what it lists
-   * (`renderMemorySavePrompt`: a plain-text reply, so no tool call and no approval). Only when the agent is up and
-   * answered the user since it last did; a message sent to the thread meanwhile cancels it.
+   * Asks the thread's idle agent, in a turn nobody sees, what from it is worth remembering and which saved facts it
+   * shows are out of date (`renderMemorySavePrompt`: the saved facts closest to the conversation, numbered; a
+   * plain-text reply, so no tool call and no approval), makes those changes, and says so in the thread with Undo.
+   * Only when the agent is up (never started for this) and answered the user since it last did, twice for a thread
+   * that went quiet; a message sent to the thread meanwhile cancels it.
    */
-  private async saveMemoryFrom(run: ThreadRun): Promise<void> {
+  private async saveMemoryFrom(run: ThreadRun, why: 'left' | 'idle'): Promise<void> {
     const thread = this.ctx.s.threads.get(run.threadId);
     const sid = this.liveSession(run.threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
-    if (!thread || !bot || !sid || run.inflight || run.queue.length || run.userTurns === 0 || this.ctx.s.appUpdate?.stopped) return;
+    if (!thread || !bot || !sid || run.inflight || run.queue.length || this.ctx.s.appUpdate?.stopped) return;
+    if (run.userTurns < (why === 'idle' ? IDLE_SAVE_MIN_TURNS : 1)) return;
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
     run.userTurns = 0;
     const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), HIDDEN_TURN_MS);
     try {
-      const prompt = renderMemorySavePrompt(bot, this.ctx.s.bots.getMemory(bot.id).memory);
-      const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: prompt }]);
+      const said = this.ctx.s.threads.messages(thread.id, { limit: 30 }).filter((m) => m.role === 'user').slice(-6)
+        .map((m) => m.parts.map((p) => (p.type === 'text' ? p.text : '')).join(' ')).join('\n').slice(-2000);
+      const { facts, total } = await this.ctx.s.bots.captureFacts(bot.id, said);
+      const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: renderMemorySavePrompt(bot, facts, total, why) }]);
       if (result.stopReason === 'cancelled') return;
-      let added = 0;
-      for (const fact of parseMemoryFacts(splitFollowUps(run.hidden.text).text)) {
-        try { if (this.ctx.s.bots.remember(bot.id, fact).added) added++; } catch { /* a fact it can't take */ }
-      }
-      this.ctx.log.info(`thread ${thread.id}: ${bot.name} saved ${added} new fact(s) to memory on leaving it`);
+      const saved = this.ctx.s.bots.applyCapture(bot.id, thread.id, parseMemoryChanges(splitFollowUps(run.hidden.text).text), facts);
+      if (!saved) return;
+      const line = this.appendPart(thread.id, { type: 'system', text: memoryOpsText(saved.ops), level: 'info', memory: { changeId: saved.changeId } });
+      this.ctx.s.bots.noteCaptureLine(bot.id, saved.changeId, line);
+      this.ctx.log.info(`thread ${thread.id}: ${bot.name} changed ${saved.ops.length} memory line(s) (${why})`);
     } catch (e) {
       this.ctx.log.info(`thread ${thread.id}: asking ${bot.name} what to remember failed`, errMsg(e));
     } finally {
@@ -617,6 +628,17 @@ export class ChatService {
       const next = this.closing ? undefined : run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
     }
+  }
+
+  /** Once the thread has been quiet `IDLE_SAVE_MS`, its agent is asked what to remember (a new turn calls it off). */
+  private armIdleSave(run: ThreadRun): void {
+    clearTimeout(run.idleSave);
+    if (run.userTurns < IDLE_SAVE_MIN_TURNS || this.closing) return;
+    run.idleSave = setTimeout(() => {
+      run.idleSave = undefined;
+      if (!this.closing) void this.saveMemoryFrom(run, 'idle');
+    }, this.ctx.deps.memoryIdleSaveMs ?? IDLE_SAVE_MS);
+    run.idleSave.unref?.();
   }
 
   /**
@@ -676,6 +698,7 @@ export class ChatService {
   }
 
   private async runTurn(run: ThreadRun, job: Job): Promise<void> {
+    clearTimeout(run.idleSave);
     run.inflight = true;
     run.cancelled = false;
     run.job = job;
@@ -743,6 +766,7 @@ export class ChatService {
       const thread = this.ctx.s.threads.get(run.threadId);
       if (next && thread) void this.runTurn(run, next);
       else if (run.leaving && thread) void this.wrapUp(thread.id, thread.botId);
+      else if (thread) this.armIdleSave(run);
     }
   }
 

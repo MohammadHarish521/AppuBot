@@ -173,6 +173,7 @@ export function createHandlers(g: MockGateway): Handlers {
       return OK;
     },
     'bots.memory.get': (p) => ({ memory: g.memory[p.id] ?? '', path: `${bot(p.id).workspace}/MEMORY.md` }),
+    'bots.memory.undo': () => OK,
     'bots.memory.set': (p) => { const b = bot(p.id); g.memory[p.id] = p.memory.trim() ? p.memory : memoryTemplate(b.name); return OK; },
     'bots.history': (p) => {
       bot(p.id);
