@@ -16,6 +16,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition, type Variants } from 'motion/react';
 import { cn } from '../ui/cn';
+import { t, useLocale } from '../../lib/i18n';
 
 export type AiStatusState = 'thinking' | 'researching' | 'analyzing' | 'writing' | 'done' | 'error';
 
@@ -26,12 +27,12 @@ export type AiStatusStateConfig = {
 };
 
 const DEFAULT_STATES: Record<AiStatusState, AiStatusStateConfig> = {
-  thinking: { label: 'Thinking', active: true },
-  researching: { label: 'Researching', active: true },
-  analyzing: { label: 'Analyzing', active: true },
-  writing: { label: 'Writing', active: true },
-  done: { label: (elapsed) => (elapsed ? `Worked for ${elapsed}` : 'Done'), active: false },
-  error: { label: (elapsed) => (elapsed ? `Failed after ${elapsed}` : 'Failed'), active: false },
+  thinking: { label: () => t('ui.status.thinking'), active: true },
+  researching: { label: () => t('ui.status.researching'), active: true },
+  analyzing: { label: () => t('ui.status.analyzing'), active: true },
+  writing: { label: () => t('ui.status.writing'), active: true },
+  done: { label: (elapsed) => (elapsed ? t('ui.status.workedFor', { time: elapsed }) : t('ui.status.done')), active: false },
+  error: { label: (elapsed) => (elapsed ? t('ui.status.failedAfter', { time: elapsed }) : t('ui.status.failed')), active: false },
 };
 
 const PEN_PATH = 'M3.78181 16.3092L3 21L7.69086 20.2182C8.50544 20.0825 9.25725 19.6956 9.84119 19.1116L20.4198 8.53288C21.1934 7.75922 21.1934 6.5049 20.4197 5.73126L18.2687 3.58024C17.495 2.80658 16.2406 2.80659 15.4669 3.58027L4.88841 14.159C4.30447 14.7429 3.91757 15.4947 3.78181 16.3092Z';
@@ -117,6 +118,7 @@ export type AiStatusProps = Omit<ComponentProps<'div'>, 'children'> & {
 export function AiStatus({
   state = 'thinking', states, label, icon, iconSize = 20, detail, favicon, timer = true, elapsed, time: ownTime, shimmer, className, ...props
 }: AiStatusProps) {
+  useLocale();
   const reduced = !!useReducedMotion();
   const config: AiStatusStateConfig = { ...(isBuiltIn(state) ? DEFAULT_STATES[state] : undefined), ...states?.[state] };
   const active = config.active ?? true;

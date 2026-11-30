@@ -20,7 +20,8 @@
  * mid-call; "the project" reads "files", since a bot's folder is no project.
  */
 import type { Part } from '@appubot/protocol';
-import { basename, truncate } from './format';
+import { basename, joinList, truncate } from './format';
+import { t as tr, tn } from './i18n';
 import { layoutTurn, type Indexed } from './turn';
 import { commandReadTargets, rawCommand, rawPath, toolPaths, toolSentence, type Sentence, type ToolCallPart } from './toolText';
 
@@ -333,50 +334,50 @@ function tallySteps(steps: TrailStep[]): Tally {
 /** marks a tally key that stands for a call with no file to name (never part of a path) */
 const UNNAMED = '\0';
 
-function fileLabel(paths: Set<string>): string {
+/** "Edited report.md", "Edited a file", "Edited 2 files": `key` is the clause's key without its ending. */
+function fileClause(key: string, paths: Set<string>): string {
   const [first] = paths;
-  if (paths.size === 1 && first?.startsWith(UNNAMED)) return 'a file';
-  if (paths.size === 1 && first) return basename(first) || first;
-  return `${paths.size} files`;
+  if (paths.size === 1 && first?.startsWith(UNNAMED)) return tr(`${key}.unnamed`);
+  if (paths.size === 1 && first) return tr(`${key}.named`, { name: basename(first) || first });
+  return tn(`${key}.many`, paths.size);
 }
 
-const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
-const listNames = (names: Set<string>, many: string) => {
+/** Apps by name: "Gmail", "Gmail and Notion", "3 apps". */
+const listNames = (names: Set<string>) => {
   const list = [...names];
-  if (list.length === 1) return list[0]!;
-  if (list.length === 2) return `${list[0]} and ${list[1]}`;
-  return `${list.length} ${many}`;
+  return list.length <= 2 ? joinList(list) : tn('shared.trail.appCount', list.length);
 };
 
 /** What the calls of one kind add up to: "Edited 2 files", "Ran 3 commands", "Used Numbers". */
 function workSummary(kind: WorkKind, tally: Tally, live: boolean): string {
-  const v = (doing: string, done: string) => (live ? doing : done);
+  // every clause has a settled key and a live one ending in "Live" ("Edited …" / "Editing …")
+  const k = (key: string) => (live ? `${key}Live` : key);
   switch (kind) {
-    case 'edit': return `${v('Editing', 'Edited')} ${fileLabel(tally.edits)}`;
+    case 'edit': return fileClause(k('shared.trail.edited'), tally.edits);
     case 'research':
-      if (tally.reads.size > 0 && tally.searches === 0) return `${v('Reading', 'Read')} ${fileLabel(tally.reads)}`;
-      if (tally.reads.size === 0) return v('Searching files', 'Searched files');
-      return v('Exploring files', 'Explored files');
-    case 'run': return tally.runs === 1 ? v('Running a command', 'Ran a command') : `${v('Running', 'Ran')} ${tally.runs} commands`;
-    case 'computer': return tally.computer.apps.size === 1 ? `${v('Using', 'Used')} ${[...tally.computer.apps][0]}` : v('Using the computer', 'Used the computer');
-    case 'apps': return `${v('Using', 'Used')} ${tally.apps.size ? listNames(tally.apps, 'apps') : 'your apps'}`;
+      if (tally.reads.size > 0 && tally.searches === 0) return fileClause(k('shared.trail.read'), tally.reads);
+      if (tally.reads.size === 0) return tr(k('shared.trail.searchedFiles'));
+      return tr(k('shared.trail.exploredFiles'));
+    case 'run': return tn(k('shared.trail.ranCommands'), tally.runs);
+    case 'computer': return tally.computer.apps.size === 1 ? tr(k('shared.trail.usedApp'), { app: [...tally.computer.apps][0]! }) : tr(k('shared.trail.usedComputer'));
+    case 'apps': return tally.apps.size ? tr(k('shared.trail.usedApp'), { app: listNames(tally.apps) }) : tr(k('shared.trail.usedYourApps'));
     case 'web':
-      if (tally.web.searches > 0) return v('Searching the web', 'Searched the web');
-      return `${v('Fetching', 'Fetched')} ${count(tally.web.pages, 'a page', 'pages')}`;
-    case 'agent': return `${v('Running', 'Ran')} ${count(tally.agents, 'a subagent', 'subagents')}`;
-    case 'ask': return `${v('Asking', 'Asked')} you ${count(tally.asks, 'a question', 'questions')}`;
+      if (tally.web.searches > 0) return tr(k('shared.trail.searchedWeb'));
+      return tn(k('shared.trail.fetchedPages'), tally.web.pages);
+    case 'agent': return tn(k('shared.trail.ranSubagents'), tally.agents);
+    case 'ask': return tn(k('shared.trail.askedQuestions'), tally.asks);
     case 'send': {
       const s = tally.send;
       const kinds = [s.files, s.messages, s.notices, s.pages, s.bots].filter(Boolean).length;
-      if (kinds > 1) return `${v('Sending', 'Sent')} you ${s.files + s.messages + s.notices + s.pages} things`;
-      if (s.bots) return `${v('Messaging', 'Messaged')} ${count(s.bots, 'a bot', 'bots')}`;
-      if (s.messages) return `${v('Sending', 'Sent')} you ${count(s.messages, 'a message', 'messages')}`;
-      if (s.notices) return v('Notifying you', 'Notified you');
-      if (s.pages) return `${v('Showing', 'Showed')} you ${count(s.pages, 'a page', 'pages')}`;
-      return `${v('Sending', 'Sent')} you ${count(s.files, 'a file', 'files')}`;
+      if (kinds > 1) return tn(k('shared.trail.sentThings'), s.files + s.messages + s.notices + s.pages);
+      if (s.bots) return tn(k('shared.trail.messagedBots'), s.bots);
+      if (s.messages) return tn(k('shared.trail.sentMessages'), s.messages);
+      if (s.notices) return tr(k('shared.trail.notified'));
+      if (s.pages) return tn(k('shared.trail.showedPages'), s.pages);
+      return tn(k('shared.trail.sentFiles'), s.files);
     }
-    case 'memory': return tally.memory.other === 0 ? v('Saving to memory', 'Saved to memory') : v('Using its memory', 'Used its memory');
-    case 'other': return `${v('Using', 'Used')} ${count(tally.others, 'a tool', 'tools')}`;
+    case 'memory': return tally.memory.other === 0 ? tr(k('shared.trail.savedMemory')) : tr(k('shared.trail.usedMemory'));
+    case 'other': return tn(k('shared.trail.usedTools'), tally.others);
   }
 }
 
@@ -397,7 +398,7 @@ function currentWorkKind(steps: TrailStep[]): WorkKind | undefined {
  */
 export function workSummaryLine(steps: TrailStep[], live = false): string {
   const tally = tallySteps(steps);
-  if (tally.order.length === 0) return live ? 'Thinking' : 'Thought';
+  if (tally.order.length === 0) return live ? tr('shared.trail.thinking') : tr('shared.trail.thought');
   const running = live ? currentWorkKind(steps) : undefined;
   return tally.order.map((kind) => workSummary(kind, tally, kind === running)).join(' · ');
 }
@@ -456,7 +457,7 @@ export function foldableWork(items: TrailItem[], opts: TrailOptions): WorkFold |
  * only by their raw title read as words here ("Used Gmail", "Sent you a message").
  */
 export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
-  const v = (done: string, doing: string) => (running ? doing : done);
+  const k = (key: string) => (running ? `${key}Live` : key);
   const bridge = bridgeTool(t.title);
   const r = t.rawInput && typeof t.rawInput === 'object' ? (t.rawInput as Record<string, unknown>) : {};
   const str = (k: string) => (typeof r[k] === 'string' && (r[k] as string).trim() ? (r[k] as string).trim() : undefined);
@@ -464,31 +465,31 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case undefined: return toolSentence(t, running);
     case 'apps_execute': {
       const apps = appsOfCall(t);
-      return { verb: `${v('Used', 'Using')} ${apps.length ? apps.join(', ') : 'an app'}` };
+      return { verb: apps.length ? tr(k('shared.trail.usedApp'), { app: apps.join(', ') }) : tr(k('shared.trail.usedAnApp')) };
     }
-    case 'apps_search': return { verb: v('Looked for the right app tool', 'Looking for the right app tool') };
-    case 'apps_tool_schemas': return { verb: v('Read how an app tool works', 'Reading how an app tool works') };
-    case 'apps_request': return { verb: v('Asked you to connect', 'Asking you to connect'), object: str('slug') };
-    case 'send_message': return { verb: v('Sent you a message', 'Sending you a message') };
-    case 'send_voice': return { verb: v('Sent you a voice message', 'Sending you a voice message') };
-    case 'message_bot': return { verb: v('Messaged', 'Messaging'), object: str('bot') ?? 'a bot' };
-    case 'message_bots': return { verb: v('Messaged every bot', 'Messaging every bot') };
-    case 'post_to_group': return { verb: v('Posted to', 'Posting to'), object: str('group') ?? 'a group' };
-    case 'mac_files_list': return { verb: v('Looked in your Mac’s folders', 'Looking in your Mac’s folders') };
-    case 'mac_files_find': return { verb: v('Searched your Mac for', 'Searching your Mac for'), object: str('query') ? `“${truncate(str('query')!, 60)}”` : undefined };
-    case 'mac_files_get': return { verb: v('Read from your Mac', 'Reading from your Mac'), object: str('path') ? basename(str('path')!) : undefined };
-    case 'mac_files_put': return { verb: v('Saved to your Mac', 'Saving to your Mac'), object: str('path') ? basename(str('path')!) : undefined };
-    case 'list_routines': return { verb: v('Listed its routines', 'Listing its routines') };
-    case 'create_routine': return { verb: v('Proposed a routine', 'Proposing a routine') };
-    case 'update_routine': return { verb: v('Changed a routine', 'Changing a routine') };
-    case 'delete_routine': return { verb: v('Deleted a routine', 'Deleting a routine') };
-    case 'vault_list': return { verb: v('Looked in your Vault', 'Looking in your Vault') };
-    case 'vault_fill': return { verb: v('Filled in from your Vault', 'Filling in from your Vault') };
-    case 'vault_key': return { verb: v('Used a key from your Vault', 'Using a key from your Vault') };
-    case 'vault_request': return { verb: v('Asked you for a Vault item', 'Asking you for a Vault item') };
-    case 'ask_form': return { verb: v('Asked you to fill in a card', 'Asking you to fill in a card') };
-    case 'start_goal': return { verb: v('Proposed a goal', 'Proposing a goal') };
-    case 'finish_goal': return { verb: v('Finished its goal', 'Finishing its goal') };
-    default: return { verb: `${v('Used', 'Using')} ${bridge.replace(/_/g, ' ')}` };
+    case 'apps_search': return { verb: tr(k('shared.trail.lookedForAppTool')) };
+    case 'apps_tool_schemas': return { verb: tr(k('shared.trail.readAppTool')) };
+    case 'apps_request': return { verb: tr(k('shared.trail.askedToConnect')), object: str('slug') };
+    case 'send_message': return { verb: tr(k('shared.trail.sentMessage')) };
+    case 'send_voice': return { verb: tr(k('shared.trail.sentVoice')) };
+    case 'message_bot': return { verb: tr(k('shared.trail.messaged')), object: str('bot') ?? tr('shared.trail.aBot') };
+    case 'message_bots': return { verb: tr(k('shared.trail.messagedEveryBot')) };
+    case 'post_to_group': return { verb: tr(k('shared.trail.postedTo')), object: str('group') ?? tr('shared.trail.aGroup') };
+    case 'mac_files_list': return { verb: tr(k('shared.trail.lookedInMac')) };
+    case 'mac_files_find': return { verb: tr(k('shared.trail.searchedMac')), object: str('query') ? tr('shared.tool.quoted', { text: truncate(str('query')!, 60) }) : undefined };
+    case 'mac_files_get': return { verb: tr(k('shared.trail.readFromMac')), object: str('path') ? basename(str('path')!) : undefined };
+    case 'mac_files_put': return { verb: tr(k('shared.trail.savedToMac')), object: str('path') ? basename(str('path')!) : undefined };
+    case 'list_routines': return { verb: tr(k('shared.trail.listedRoutines')) };
+    case 'create_routine': return { verb: tr(k('shared.trail.proposedRoutine')) };
+    case 'update_routine': return { verb: tr(k('shared.trail.changedRoutine')) };
+    case 'delete_routine': return { verb: tr(k('shared.trail.deletedRoutine')) };
+    case 'vault_list': return { verb: tr(k('shared.trail.lookedInVault')) };
+    case 'vault_fill': return { verb: tr(k('shared.trail.filledFromVault')) };
+    case 'vault_key': return { verb: tr(k('shared.trail.usedVaultKey')) };
+    case 'vault_request': return { verb: tr(k('shared.trail.askedVaultItem')) };
+    case 'ask_form': return { verb: tr(k('shared.trail.askedCard')) };
+    case 'start_goal': return { verb: tr(k('shared.trail.proposedGoal')) };
+    case 'finish_goal': return { verb: tr(k('shared.trail.finishedGoal')) };
+    default: return { verb: tr(k('shared.trail.usedTool'), { tool: bridge.replace(/_/g, ' ') }) };
   }
 }

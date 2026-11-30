@@ -10,12 +10,13 @@
  */
 import { VAULT_SECRETS, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
 import type { VaultSave } from '../vault/vaultCarry';
+import { t, tn } from '../../lib/i18n';
 
 export interface CarryRow {
   item: VaultItem;
   /** the item there it stands for, if any */
   existing?: VaultItem;
-  /** why it can't go (a payment card: the cloud computer keeps none) */
+  /** why it can't go, as a message key (a payment card: the cloud computer keeps none) */
   blocked?: string;
 }
 
@@ -32,7 +33,7 @@ export function carryKey(i: Pick<VaultItem, 'kind' | 'name' | 'site' | 'username
   }
 }
 
-export const CARDS_STAY = 'Payment cards stay on this Mac.';
+export const CARDS_STAY = 'transfer.vault.cardsStay';
 
 /** Every item of this Mac's Vault against the other computer's, in the Vault's own order (by name). */
 export function planVaultCarry(mac: readonly VaultItem[], there: readonly VaultItem[], o: { cards?: boolean } = {}): CarryRow[] {
@@ -73,15 +74,15 @@ export function carrySave(row: CarryRow, secrets: Partial<Record<VaultSecretFiel
   };
 }
 
-const KIND_WORD: Record<VaultKind, string> = { login: 'Login', card: 'Card', contact: 'Contact info', apiKey: 'API key' };
+const KIND_WORD: Record<VaultKind, string> = { login: 'transfer.vault.kind.login', card: 'transfer.vault.kind.card', contact: 'transfer.vault.kind.contact', apiKey: 'transfer.vault.kind.apiKey' };
 
 /** the line under an item's name (never a secret) */
 export function carryLine(i: VaultItem): string {
   const parts = i.kind === 'login' ? [i.site, i.username]
-    : i.kind === 'card' ? [i.brand, i.hint && `ending ${i.hint}`]
+    : i.kind === 'card' ? [i.brand, i.hint && t('transfer.vault.ending', { hint: i.hint })]
     : i.kind === 'apiKey' ? [i.envName]
     : [i.contact?.email, i.contact?.city];
-  return [KIND_WORD[i.kind], ...parts].filter(Boolean).join(' · ');
+  return [t(KIND_WORD[i.kind]), ...parts].filter(Boolean).join(' · ');
 }
 
-export const itemsCount = (n: number): string => `${n} ${n === 1 ? 'item' : 'items'}`;
+export const itemsCount = (n: number): string => tn('transfer.vault.n.items', n);

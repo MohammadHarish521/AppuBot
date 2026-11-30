@@ -5,16 +5,18 @@ import type { ReactNode } from 'react';
 import { Users } from '../../components/ui/icons';
 import { BotAvatar, Icon } from '../../components/ui';
 import { useStore } from '../../lib/store';
+import { useT } from '../../lib/i18n';
 
 const CHIP = 'inline-flex max-w-full translate-y-[-1px] items-center gap-1 align-middle font-semibold text-fg no-underline';
 
 export function MentionChip({ id, fallback }: { id: string; fallback?: ReactNode }) {
+  const t = useT();
   const bot = useStore((s) => (id === 'everyone' ? undefined : s.bots.find((b) => b.id === id)));
   if (id === 'everyone') {
     return (
       <span className={CHIP}>
         <span className="grid size-4 place-items-center"><Icon icon={Users} size={12} /></span>
-        <span className="truncate">everyone</span>
+        <span className="truncate">{t('chat.mention.everyone')}</span>
       </span>
     );
   }

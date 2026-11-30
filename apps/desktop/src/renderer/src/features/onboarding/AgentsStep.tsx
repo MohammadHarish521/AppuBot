@@ -4,20 +4,20 @@ import { providerLogin } from '@appubot/chat-core';
 import { ChevronDown, RefreshCw } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { THIS_MACHINE } from '../../lib/platform';
+import { machineParams, t, tn, useT } from '../../lib/i18n';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
 import { ProviderActions, ProviderMark, refreshProviders } from '../providers/ProviderRow';
 import { StepShell } from './StepShell';
 import { TaskCheck } from '../../components/rare/TaskCheck';
 
 /** what each agent runs on, in a few words */
-const HINTS: Record<string, string> = {
-  'claude-code': 'Your Claude plan',
-  codex: 'Your ChatGPT plan',
-  cursor: 'Your Cursor account',
-  grok: 'Your Grok account',
-  copilot: 'Your GitHub Copilot plan',
-  opencode: 'Free models, no account needed',
+const HINTS: Record<string, () => string> = {
+  'claude-code': () => t('onboarding.agents.hintClaude'),
+  codex: () => t('onboarding.agents.hintCodex'),
+  cursor: () => t('onboarding.agents.hintCursor'),
+  grok: () => t('onboarding.agents.hintGrok'),
+  copilot: () => t('onboarding.agents.hintCopilot'),
+  opencode: () => t('onboarding.agents.hintOpencode'),
 };
 /**
  * always shown; the others once they are on this computer (or behind "More agents"). OpenCode leads: it needs no
@@ -39,6 +39,7 @@ const order = (p: Provider): number => (MAIN.includes(p.id) ? MAIN.indexOf(p.id)
  * it was off (Cursor, Grok, Copilot and OpenCode start off).
  */
 export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+  const t = useT();
   const providers = useStore((s) => s.providers);
   const defaultId = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
   const [picked, setPicked] = useState<string | null>(null);
@@ -73,18 +74,18 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
         const res = await call('providers.upsert', {
           id: selected.id, name: selected.name, description: selected.description, command: selected.command, args: selected.args,
           env: selected.env, icon: selected.icon, enabled: true, installHint: selected.installHint,
-        }, { errorTitle: `Could not turn on ${selected.name}` });
+        }, { errorTitle: t('onboarding.agents.turnOnFailed', { name: selected.name }) });
         if (!res) return;
         setState((s) => ({ providers: upsertBy(s.providers, res, byId) }));
       }
       if (selected.id !== defaultId) {
-        const s = await call('settings.update', { defaultProviderId: selected.id, defaultModelId: '' }, { errorTitle: 'Could not save' });
+        const s = await call('settings.update', { defaultProviderId: selected.id, defaultModelId: '' }, { errorTitle: t('onboarding.agents.saveFailed') });
         if (!s) return;
         setState({ settings: s });
       }
       // the bot setup made rides along (it hasn't talked yet, so nothing is lost)
       const first = getState().bots[0];
-      if (first && first.providerId !== selected.id) await call('bots.update', { id: first.id, patch: { providerId: selected.id } }, { errorTitle: `Could not move ${first.name}` });
+      if (first && first.providerId !== selected.id) await call('bots.update', { id: first.id, patch: { providerId: selected.id } }, { errorTitle: t('onboarding.agents.moveFailed', { name: first.name }) });
       onNext();
     } finally {
       setSaving(false);
@@ -93,22 +94,22 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
 
   return (
     <StepShell
-      title="Choose your AI"
-      body="Your bots run on an AI app you already use, with your own plan. Nothing extra to pay."
+      title={t('onboarding.agents.title')}
+      body={t('onboarding.agents.body')}
       onBack={onBack}
-      primary={{ title: 'Continue', loading: saving, disabled: !selected, onClick: () => void proceed() }}
-      secondary={!selected ? { title: 'Skip for now', onClick: onNext } : undefined}
+      primary={{ title: t('onboarding.continue'), loading: saving, disabled: !selected, onClick: () => void proceed() }}
+      secondary={!selected ? { title: t('onboarding.skipForNow'), onClick: onNext } : undefined}
     >
       <div className="grid grid-cols-1 gap-2.5 min-[760px]:grid-cols-2">
         {shown.map((p) => (
           <AgentCard key={p.id} provider={p} selected={selected?.id === p.id} onPick={() => setPicked(p.id)} />
         ))}
       </div>
-      {!list.length ? <div className="py-8 text-center text-copy text-muted">Looking for AI apps on {THIS_MACHINE}…</div> : null}
+      {!list.length ? <div className="py-8 text-center text-copy text-muted">{t('onboarding.agents.looking', { thisMachine: machineParams().thisMachine })}</div> : null}
       <div className="mt-4 flex items-center justify-center gap-1 text-ui text-muted">
         {hidden > 0 ? (
           <button type="button" onClick={() => setMore(true)} className="ab-pill squircle flex items-center gap-1 rounded-control-sm px-2 py-1 hover:text-fg">
-            {hidden} more <Icon icon={ChevronDown} size={13} />
+            {tn('onboarding.agents.more', hidden)} <Icon icon={ChevronDown} size={13} />
           </button>
         ) : null}
         {hidden > 0 ? <span aria-hidden>·</span> : null}
@@ -118,7 +119,7 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
           className="ab-pill squircle flex items-center gap-1 rounded-control-sm px-2 py-1 hover:text-fg disabled:opacity-60"
         >
           <Icon icon={RefreshCw} size={12} className={cn(checking && 'animate-spin')} />
-          {checking ? 'Checking…' : 'Check again'}
+          {checking ? t('onboarding.agents.checking') : t('onboarding.agents.checkAgain')}
         </button>
       </div>
     </StepShell>
@@ -126,13 +127,14 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
 }
 
 function AgentCard({ provider: p, selected, onPick }: { provider: Provider; selected: boolean; onPick: () => void }) {
+  const t = useT();
   const v = providerLogin(p);
   const ok = usable(p);
-  const status = v.kind === 'logged_in' ? ['Ready', p.auth?.plan].filter(Boolean).join(' · ')
-    : v.kind === 'unknown' ? 'Installed'
-      : v.kind === 'logged_out' ? 'Not signed in'
-        : v.kind === 'error' ? 'Couldn’t start'
-          : 'Not installed';
+  const status = v.kind === 'logged_in' ? [t('onboarding.agents.ready'), p.auth?.plan].filter(Boolean).join(' · ')
+    : v.kind === 'unknown' ? t('onboarding.agents.installed')
+      : v.kind === 'logged_out' ? t('onboarding.agents.signedOut')
+        : v.kind === 'error' ? t('onboarding.agents.cantStart')
+          : t('onboarding.agents.notInstalled');
   return (
     <div
       role={ok ? 'radio' : undefined}
@@ -141,7 +143,7 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
       onClick={ok ? onPick : undefined}
       onKeyDown={ok ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(); } } : undefined}
       className={cn(
-        'glass-raised squircle flex min-h-[72px] items-center gap-3.5 rounded-[16px] px-4 py-3 text-left transition-[background-color,box-shadow] duration-150',
+        'glass-raised squircle flex min-h-[72px] items-center gap-3.5 rounded-[16px] px-4 py-3 text-start transition-[background-color,box-shadow] duration-150',
         ok && 'cursor-pointer hover:bg-surface-2',
         selected && '!border-transparent !bg-[color-mix(in_srgb,var(--ab-accent)_7%,var(--ab-surface))] shadow-[0_0_0_1.5px_var(--ab-accent)]',
         'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
@@ -151,11 +153,11 @@ function AgentCard({ provider: p, selected, onPick }: { provider: Provider; sele
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="truncate text-copy font-medium text-fg">{p.name}</span>
-          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-[11px] font-medium text-fg-2">Recommended</span> : null}
+          {p.id === 'claude-code' ? <span className="ab-pill rounded-[5px] bg-surface-2 px-2 py-px text-[11px] font-medium text-fg-2">{t('onboarding.agents.recommended')}</span> : null}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-note">
           <span className={cn('size-1.5 shrink-0 rounded-full', ok ? 'bg-success' : v.kind === 'logged_out' ? 'bg-attention' : 'bg-surface-3')} />
-          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={p.lastError ?? HINTS[p.id] ?? p.description}>{status}</span>
+          <span className={cn('truncate', ok ? 'text-fg-2' : 'text-muted')} title={p.lastError ?? HINTS[p.id]?.() ?? p.description}>{status}</span>
         </div>
       </div>
       {ok ? (

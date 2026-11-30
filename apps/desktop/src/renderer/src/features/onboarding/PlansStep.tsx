@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { CloudInterval, CloudPlanId } from '@appubot/protocol';
-import { SETUP_COMPUTER, withMachine } from '@appubot/chat-core';
+import { setupComputer, withMachine } from '@appubot/chat-core';
 import { Button, Spinner } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, useT } from '../../lib/i18n';
 import { acceptInvite, busyKey, buyCloud, loadCloud, useCloud } from '../cloud/cloudAccount';
 import { cloudPhase } from '../cloud/cloudView';
 import { PlanCards, usePlanChoice } from '../cloud/Paywall';
@@ -24,6 +24,7 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
   onOwn: () => void;
   onBack: () => void;
 }) {
+  const t = useT();
   const view = useCloud((s) => s.view);
   const busy = useCloud((s) => s.busy);
   const choice = usePlanChoice();
@@ -46,12 +47,12 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
     onPicked(chosen);
   };
   const invites = stage.kind === 'plans' ? stage.invites : [];
-  const own = withMachine(SETUP_COMPUTER.own, MACHINE);
+  const own = withMachine(setupComputer().own, machineParams().machine);
 
   return (
     <StepShell
-      title="Pick their computer"
-      body="Every plan is a computer of their own in the cloud, on day and night. Change or cancel any time."
+      title={t('onboarding.plans.title')}
+      body={t('onboarding.plans.body')}
       width="xl" tight
       onBack={onBack}
       secondary={{ title: own, onClick: onOwn }}
@@ -60,10 +61,10 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
         <div key={i.id} className="mx-auto mb-4 flex w-full max-w-[640px] items-center gap-3 squircle rounded-card bg-surface px-4 py-3 shadow-raised">
           <TeamTile name={i.teamName} size={36} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-copy font-medium text-fg">You’re invited to {i.teamName}</div>
-            <div className="truncate text-ui text-muted">Join to use its cloud computer. Nothing to pay.</div>
+            <div className="truncate text-copy font-medium text-fg">{t('onboarding.plans.invited', { team: i.teamName })}</div>
+            <div className="truncate text-ui text-muted">{t('onboarding.plans.invitedLine')}</div>
           </div>
-          <Button size="md" variant="primary" loading={!!busy[busyKey(`accept-${i.id}`)]} onClick={() => void acceptInvite(i.id)}>Join {i.teamName}</Button>
+          <Button size="md" variant="primary" loading={!!busy[busyKey(`accept-${i.id}`)]} onClick={() => void acceptInvite(i.id)}>{t('onboarding.plans.join', { team: i.teamName })}</Button>
         </div>
       ))}
       {view ? (
@@ -79,8 +80,8 @@ export function PlansStep({ stage, onPicked, onOwn, onBack }: {
         <div className="flex min-h-[220px] flex-col items-center justify-center gap-3 text-center">
           {failed ? (
             <>
-              <p className="text-copy text-fg-2">The plans couldn’t be loaded. Check your connection and try again.</p>
-              <Button size="md" variant="secondary" onClick={() => { setFailed(false); void loadCloud(true).then((v) => { if (!v) setFailed(true); }); }}>Try again</Button>
+              <p className="text-copy text-fg-2">{t('onboarding.plans.failed')}</p>
+              <Button size="md" variant="secondary" onClick={() => { setFailed(false); void loadCloud(true).then((v) => { if (!v) setFailed(true); }); }}>{t('onboarding.tryAgain')}</Button>
             </>
           ) : <Spinner size={18} className="text-muted" />}
         </div>

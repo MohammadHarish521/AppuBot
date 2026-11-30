@@ -22,6 +22,7 @@
  * empty and says so. A group whose name is there starts unticked, as bots do.
  */
 import { BOT_EXPORT_PARTS, GROUP_RESTORE_CHARS_MAX, GROUP_RESTORE_CHATS_MAX, TRANSFER_BUNDLE_MAX, type BotExportInclude, type BotExportIncluded, type BotExportPart, type BotImportResult, type Exportable, type ExportableBot, type FileAttachment, type Group, type GroupMessage, type GroupRestoreChat, type SharedSkillText } from '@appubot/protocol';
+import { t, tn } from '../../lib/i18n';
 
 export type ConflictChoice = 'skip' | 'replace' | 'copy';
 export type Include = Required<BotExportInclude>;
@@ -74,10 +75,10 @@ export function defaultPicks(mac: Exportable, cloudBots: CloudBotRef[], limit = 
 export function trimmedText(item: ExportableBot, pick: BotPick, limit: number, o: { target: string; machine?: string }): string | null {
   const off = (pick.trimmed ?? []).filter((p) => !pick.include[p]);
   if (!off.length) return null;
-  const words = off.map((p) => `${p === 'chats' ? 'chat history' : 'files'} (${mb(item[p].bytes)})`);
-  const what = words.length === 1 ? words[0]! : `${words[0]} and ${words[1]}`;
-  const verb = off.length === 1 && off[0] === 'chats' ? 'stays' : 'stay';
-  return `Its ${what} ${verb} on this ${o.machine ?? 'Mac'}: with ${off.length === 1 && off[0] === 'chats' ? 'it' : 'them'}, ${item.bot.name} is too big to send at once (${o.target} takes ${mb(limit)} at a time).`;
+  const words = off.map((p) => t(p === 'chats' ? 'transfer.trim.chats' : 'transfer.trim.files', { size: mb(item[p].bytes) }));
+  const what = words.length === 1 ? words[0]! : t('transfer.trim.both', { a: words[0]!, b: words[1]! });
+  const one = off.length === 1 && off[0] === 'chats';
+  return t(one ? 'transfer.trim.one' : 'transfer.trim.many', { what, machine: o.machine ?? t('machine.mac'), name: item.bot.name, target: o.target, limit: mb(limit) });
 }
 
 /**
@@ -86,7 +87,7 @@ export function trimmedText(item: ExportableBot, pick: BotPick, limit: number, o
  */
 export function sizeRefusalText(e: unknown, o: { name: string; bytes: number; target: string }): string | null {
   if (!/request too large|too large|\(413\)/i.test(messageOf(e))) return null;
-  return `${o.name}’s bundle (${mb(o.bytes)}) is more than ${o.target} takes at once. Leave out its chat history or files (untick them) and try again.`;
+  return t('transfer.tooBig', { name: o.name, size: mb(o.bytes), target: o.target });
 }
 
 /** The shared skills a page opens with: all of them, into the bots that come (none when no bot is ticked: skills live in bots there). */
@@ -127,7 +128,7 @@ export function copyName(name: string, taken: Iterable<string>): string {
   const keys = new Set([...taken].map(nameKey));
   const base = name.trim();
   for (let n = 1; ; n++) {
-    const candidate = n === 1 ? `${base} (copy)` : `${base} (copy ${n})`;
+    const candidate = n === 1 ? t('transfer.copyName', { name: base }) : t('transfer.copyNameN', { name: base, n });
     if (!keys.has(nameKey(candidate))) return candidate;
   }
 }
@@ -226,14 +227,14 @@ export function planTransfer(o: { mac: Exportable; cloudBots: CloudBotRef[]; pic
     taken.push(name);
     const bytes = estimateBytes(item, pick.include);
     const tooBig = bytes > limit;
-    if (tooBig) problems.push(`${macName} is too big to send at once (${mb(bytes)}, ${mb(limit)} at most): leave out its ${biggestPart(item, pick.include)}.`);
+    if (tooBig) problems.push(t('transfer.tooBigPlan', { name: macName, size: mb(bytes), limit: mb(limit), part: t(`transfer.part.${biggestPart(item, pick.include)}`) }));
     items.push({ kind: 'bot', key, macBotId: item.bot.id, macName, name, mode, ...(replaceId ? { replaceId, replaceName } : {}), include: { ...pick.include }, sharedSkills: o.shared.toImported ? sharedNames : [], bytes, tooBig, limit });
   }
   if (sharedNames.length) {
     const cloudBotIds = o.shared.toExisting ? o.cloudBots.filter((b) => !replaced.has(b.id)).map((b) => b.id) : [];
     if (cloudBotIds.length) items.push({ kind: 'skills', key: 'shared-skills', names: sharedNames, cloudBotIds });
     const carried = o.shared.toImported && items.some((i) => i.kind === 'bot');
-    if (!carried && !cloudBotIds.length) problems.push('Skills live in bots there: pick a bot to bring, or give them to the bots already there.');
+    if (!carried && !cloudBotIds.length) problems.push(t('transfer.skillsNeedBot'));
   }
   const held: Record<string, string> = {};
   if (o.groups) items.push(...planGroups(o.groups, items, o.cloudBots, held));
@@ -268,8 +269,8 @@ function planGroups(g: GroupsInput, botItems: PlanItem[], cloudBots: CloudBotRef
     }
     if (!members.length) {
       held[group.id] = missing.length
-        ? `None of its bots will be there: bring ${listNames(missing, 'or')} with it.`
-        : 'It has no bots to bring.';
+        ? t('transfer.group.noneThere', { names: listNames(missing, 'or') })
+        : t('transfer.group.noBots');
       continue;
     }
     const name = findClash(group.name, taken.map((n, k) => ({ id: String(k), name: n }))) ? copyName(group.name, taken) : group.name;
@@ -288,15 +289,16 @@ function planGroups(g: GroupsInput, botItems: PlanItem[], cloudBots: CloudBotRef
 /** "Ada", "Ada and Ben", "Ada, Ben and Cy" (`or`: "Ada or Ben") */
 export function listNames(names: string[], joiner: 'and' | 'or' = 'and'): string {
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} ${joiner} ${names[names.length - 1]}`;
+  return t(joiner === 'and' ? 'transfer.list.and' : 'transfer.list.or', { rest: names.slice(0, -1).join(t('transfer.list.sep')), last: names[names.length - 1]! });
 }
 
 /** what a group brings, in a line for its row before it runs */
 export function groupPlanText(item: GroupPlanItem, target: string): string {
   const lead = item.members.find((m) => m.macBotId === item.leadMacId);
-  let text = `With ${listNames(item.members.map((m) => m.name))}${lead ? ` (${lead.name} leads)` : ''}${item.setup ? ', on the model it picked' : ''}. `;
-  text += item.room ? 'Its chat history comes too.' : `Its chat history stays here: ${target} can’t take it yet, so the room starts empty.`;
-  if (item.missing.length) text += ` ${listNames(item.missing)} ${item.missing.length === 1 ? 'isn’t' : 'aren’t'} coming, so ${item.missing.length === 1 ? 'it stays' : 'they stay'} out of it.`;
+  const withKey = lead ? (item.setup ? 'transfer.group.withLeadModel' : 'transfer.group.withLead') : item.setup ? 'transfer.group.withModel' : 'transfer.group.with';
+  let text = `${t(withKey, { names: listNames(item.members.map((m) => m.name)), lead: lead?.name ?? '' })} `;
+  text += item.room ? t('transfer.group.roomComes') : t('transfer.group.roomStays', { target });
+  if (item.missing.length) text += ` ${tn('transfer.group.notComing', item.missing.length, { names: listNames(item.missing) })}`;
   return text;
 }
 
@@ -367,14 +369,22 @@ export function initialState(item: PlanItem): ItemState {
   return { status: item.kind === 'skip' ? 'skipped' : 'waiting', notes: [] };
 }
 
-export const STEP_WORDS: Record<ItemStep, string> = { packing: 'Packing on your Mac…', sending: 'Sending…', unpacking: 'Unpacking there…', replacing: 'Removing the old one…', skills: 'Adding skills…', group: 'Making the group there…', room: 'Bringing its chat history…' };
+export const STEP_WORDS: Record<ItemStep, string> = {
+  get packing() { return t('transfer.step.packing'); },
+  get sending() { return t('transfer.step.sending'); },
+  get unpacking() { return t('transfer.step.unpacking'); },
+  get replacing() { return t('transfer.step.replacing'); },
+  get skills() { return t('transfer.step.skills'); },
+  get group() { return t('transfer.step.group'); },
+  get room() { return t('transfer.step.room'); },
+};
 
 /** an error the computer answered with this code (GatewayError's `code`) */
 function codeOf(e: unknown): string | undefined {
   return e && typeof e === 'object' && 'code' in e && typeof (e as { code: unknown }).code === 'string' ? (e as { code: string }).code : undefined;
 }
 function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : typeof e === 'string' ? e : 'Something went wrong.';
+  return e instanceof Error ? e.message : typeof e === 'string' ? e : t('transfer.somethingWrong');
 }
 
 /** the bot this item's import made, if it is there: a new id since `before`, by the name it was given */
@@ -419,15 +429,15 @@ async function runBot(item: Extract<PlanItem, { kind: 'bot' }>, get: () => ItemS
     // a call that went out before may have made it: find it rather than make another
     if (get().attempted && get().before) {
       const there = landedBot(await io.cloudBots(), get().before!, item.name);
-      if (there) set({ botId: there.id, notes: [...get().notes, `${item.name} came over (its answer got lost on the way, so the details aren’t shown).`] });
+      if (there) set({ botId: there.id, notes: [...get().notes, t('transfer.note.answerLost', { name: item.name })] });
     }
   }
   if (!get().botId) {
     set({ step: 'packing' });
     const packed = await io.exportBot(item.macBotId, item.include, item.sharedSkills);
-    if (!includedMatches(item.include, item.sharedSkills, packed.included)) throw new Error(OLD_MAC_TEXT);
+    if (!includedMatches(item.include, item.sharedSkills, packed.included)) throw new Error(t('transfer.oldMac'));
     const limit = item.limit ?? TRANSFER_BUNDLE_MAX;
-    if (packed.file.size > limit) throw new Error(`${item.macName}’s bundle came to ${mb(packed.file.size)}, more than the ${mb(limit)} that can go at once: leave out its chat history or files (untick them) and try again.`);
+    if (packed.file.size > limit) throw new Error(t('transfer.tooBigCame', { name: item.macName, size: mb(packed.file.size), limit: mb(limit) }));
     set({ step: 'sending' });
     const up = await io.carry(packed.file, item.macName);
     set({ step: 'unpacking', before: (await io.cloudBots()).map((b) => b.id), attempted: true });
@@ -444,7 +454,7 @@ async function runBot(item: Extract<PlanItem, { kind: 'bot' }>, get: () => ItemS
   if (item.mode === 'replace' && item.replaceId && !get().replaced) {
     set({ step: 'replacing' });
     try { await io.deleteCloudBot(item.replaceId); } catch (e) {
-      if (codeOf(e) !== 'not_found') throw new Error(`${item.name} came over, but the one that was there couldn’t be removed: ${messageOf(e)}`);
+      if (codeOf(e) !== 'not_found') throw new Error(t('transfer.replaceFailed', { name: item.name, error: messageOf(e) }));
     }
     set({ replaced: true });
   }
@@ -456,7 +466,8 @@ async function runSkills(item: Extract<PlanItem, { kind: 'skills' }>, get: () =>
   for (const name of item.names) {
     let text = texts.get(name);
     if (!text) { text = await io.sharedSkill(name); texts.set(name, text); }
-    if (text.files > 1 && !get().notes.some((n) => n.includes(`“${name}”`))) set({ notes: [...get().notes, `“${name}” has ${text.files - 1} more file${text.files === 2 ? '' : 's'} besides its instructions: only the instructions went to the bots already there (bots you bring get the whole skill).`] });
+    const note = tn('transfer.note.skillFiles', text.files - 1, { name });
+    if (text.files > 1 && !get().notes.includes(note)) set({ notes: [...get().notes, note] });
     for (const botId of item.cloudBotIds) {
       const key = `${botId}/${name}`;
       if (get().saved?.includes(key) || !there.has(botId)) continue;
@@ -483,10 +494,10 @@ async function memberIds(item: GroupPlanItem, io: TransferIo, landed: Record<str
 function landedGroup(list: CloudBotRef[], before: string[], name: string): CloudBotRef | undefined { return landedBot(list, before, name); }
 
 async function runGroup(item: GroupPlanItem, get: () => ItemState, set: (p: Partial<ItemState>) => void, io: TransferIo, landed: Record<string, string>): Promise<void> {
-  if (!io.cloudGroups || !io.createGroup) throw new Error('Groups can’t be brought to this computer.');
+  if (!io.cloudGroups || !io.createGroup) throw new Error(t('transfer.group.cantBring'));
   const { ids, lost } = await memberIds(item, io, landed);
   if (!get().groupId) {
-    if (!ids.size) throw new Error(`None of its bots made it there: bring ${listNames(item.members.map((m) => m.name), 'or')} first, then try again.`);
+    if (!ids.size) throw new Error(t('transfer.group.noneMade', { names: listNames(item.members.map((m) => m.name), 'or') }));
     if (get().attempted && get().before) {
       const found = landedGroup(await io.cloudGroups(), get().before!, item.name);
       if (found) set({ groupId: found.id });
@@ -506,14 +517,14 @@ async function runGroup(item: GroupPlanItem, get: () => ItemState, set: (p: Part
       set({ groupId: found.id });
     }
     const left = [...item.missing, ...lost];
-    if (left.length) set({ notes: [...get().notes, `${listNames(left)} ${left.length === 1 ? 'isn’t' : 'aren’t'} there, so ${left.length === 1 ? 'it isn’t' : 'they aren’t'} in it. Add ${left.length === 1 ? 'it' : 'them'} in the group’s settings once ${left.length === 1 ? 'it’s' : 'they’re'} there.`] });
+    if (left.length) set({ notes: [...get().notes, tn('transfer.group.notThere', left.length, { names: listNames(left) })] });
   }
   const groupId = get().groupId!;
   if (item.setup && !get().groupSet && io.setGroupModel) {
     set({ step: 'group' });
     try { await io.setGroupModel(groupId, item.setup); } catch (e) {
       if (codeOf(e) !== 'not_found') throw e;
-      set({ notes: [...get().notes, 'The agent it ran on isn’t on there, so each bot answers on its own model. Pick one in the group’s settings.'] });
+      set({ notes: [...get().notes, t('transfer.group.noAgent')] });
     }
     set({ groupSet: true });
   }
@@ -523,12 +534,12 @@ async function runGroup(item: GroupPlanItem, get: () => ItemState, set: (p: Part
     if (room.chats.length) {
       try { await io.restoreRoom(groupId, item.macGroupId, room.chats); } catch (e) {
         const code = codeOf(e);
-        if (code === 'unknown_method' || /unknown method/i.test(messageOf(e))) set({ notes: [...get().notes, 'Its chat history stays on this Mac: the computer can’t take it yet, so the room starts empty.'] });
+        if (code === 'unknown_method' || /unknown method/i.test(messageOf(e))) set({ notes: [...get().notes, t('transfer.group.roomStaysMac')] });
         // already in (an answer lost on the way)
         else if (code !== 'conflict') throw e;
       }
     }
-    if (room.dropped) set({ notes: [...get().notes, `Its oldest ${room.dropped === 1 ? 'message' : `${room.dropped} messages`} stayed on this Mac (too much to send at once).`] });
+    if (room.dropped) set({ notes: [...get().notes, tn('transfer.group.dropped', room.dropped)] });
     set({ roomDone: true });
   }
 }
@@ -575,9 +586,10 @@ export function summaryText(items: PlanItem[], states: Record<string, ItemState 
     else if (st?.status === 'skipped') skipped++;
     else if (st?.status === 'failed') failed++;
   }
-  const parts = [`${came} bot${came === 1 ? '' : 's'}${groups ? ` and ${groups} group${groups === 1 ? '' : 's'}` : ''} came over`];
-  if (skillsDone) parts.push('skills added to the bots already there');
-  if (skipped) parts.push(`${skipped} skipped`);
-  if (failed) parts.push(`${failed} didn’t make it`);
-  return parts.join(', ');
+  const bots = tn('transfer.sum.n.bots', came);
+  const parts = [groups ? t('transfer.sum.cameWithGroups', { bots, groups: tn('transfer.sum.n.groups', groups) }) : t('transfer.sum.came', { bots })];
+  if (skillsDone) parts.push(t('transfer.sum.skills'));
+  if (skipped) parts.push(t('transfer.sum.skipped', { n: skipped }));
+  if (failed) parts.push(t('transfer.sum.failed', { n: failed }));
+  return parts.join(t('transfer.list.sep'));
 }

@@ -8,6 +8,7 @@
  * Pure: the apps keep the messages and call these.
  */
 import type { Message, Part } from '@appubot/protocol';
+import { t } from './i18n';
 
 export const LOCAL_PREFIX = 'local:';
 export const isLocalId = (id: string): boolean => id.startsWith(LOCAL_PREFIX);
@@ -49,7 +50,7 @@ export function localMessages(o: LocalSend): Message[] {
   const parts: Part[] = [
     ...(o.voice ? [{
       type: 'voice', kind: 'recording', durationMs: o.voice.durationMs, transcript: o.text,
-      file: { id: o.voice.recordingId, name: 'Voice message', mimeType: o.voice.mimeType ?? 'audio/ogg', size: 0, url: `/files/${o.voice.recordingId}` },
+      file: { id: o.voice.recordingId, name: t('shared.misc.voiceMessage'), mimeType: o.voice.mimeType ?? 'audio/ogg', size: 0, url: `/files/${o.voice.recordingId}` },
     } as Part] : []),
     ...(o.files ?? []).map((f, i): Part => ({ type: 'file', file: { id: `${o.localId}:file${i}`, name: f.name, mimeType: f.mimeType, size: f.size ?? 0, url: '' } })),
     ...o.images.map((im): Part => ({ type: 'image', mimeType: im.mimeType, data: im.data })),

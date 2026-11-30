@@ -7,6 +7,7 @@
  * marker) or at the next login after a reboot (a Run-key script). Linux: systemd-logind's lid switch and sleep are
  * blocked by an inhibitor lock held by a child that ends with the app, so nothing outlives it.
  */
+import { t } from '../i18n';
 
 /**
  * What Windows' power plan (`scheme`, a GUID) had before lid mode, on AC and on battery: its lid action, and its idle
@@ -110,10 +111,10 @@ export function windowsLidSwitch(io: WindowsLidIo, tools: { powercfg: string; re
       io.clear();
       return;
     }
-    if (await managed()) throw new Error('Your organisation’s policy decides what closing the lid does on this PC, so AppuBot can’t change it.');
+    if (await managed()) throw new Error(t('main.powerPlatforms.managed'));
     if (!io.load()) {
       const scheme = parseActiveScheme(await io.run(tools.powercfg, ['/getactivescheme']));
-      if (!scheme) throw new Error('Couldn’t find the active power plan.');
+      if (!scheme) throw new Error(t('main.powerPlatforms.noPlan'));
       const lid = (await read(scheme, 'SUB_BUTTONS', 'LIDACTION')) ?? { ac: WINDOWS_DEFAULT_LID, dc: WINDOWS_DEFAULT_LID };
       const sleep = await read(scheme, 'SUB_SLEEP', 'STANDBYIDLE');
       io.save({ scheme, ...lid, ...(sleep ? { sleep } : {}) });
@@ -130,7 +131,7 @@ export function windowsLidSwitch(io: WindowsLidIo, tools: { powercfg: string; re
     if (now && (now.ac !== 0 || now.dc !== 0)) {
       await set(s.scheme, s.ac, s.dc, s.sleep).catch(() => undefined);
       io.clear();
-      throw new Error('Windows didn’t take the new lid setting.');
+      throw new Error(t('main.powerPlatforms.notTaken'));
     }
   };
 }

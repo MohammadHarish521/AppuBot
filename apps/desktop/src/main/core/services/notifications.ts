@@ -1,6 +1,7 @@
 import { newId, type NotificationAccess, type PushKind } from '@appubot/protocol';
 import type { CoreCtx, NotifyResult } from '../context';
 import { RpcError } from '../util';
+import { t } from '../i18n';
 
 /** electron-builder.yml's appId: System Settings finds the app's notification pane by it */
 const BUNDLE_ID = 'ai.appubot.desktop';
@@ -97,7 +98,7 @@ export class NotificationsService {
   /** Settings' "Send test": shown whatever the desktop switch says, so the user can see whether the OS lets it through. */
   async test(): Promise<NotifyResult> {
     try {
-      const r = await this.ctx.deps.nativeNotify('AppuBot', 'Notifications are working.');
+      const r = await this.ctx.deps.nativeNotify('AppuBot', t('notify.test.body'));
       if (r && !r.shown) this.ctx.log.warn('test notification not shown', r.error ?? '');
       return r ?? { shown: true };
     } catch (e) {
@@ -134,7 +135,7 @@ export class NotificationsService {
     } else if (process.platform === 'win32') {
       await this.ctx.deps.openExternal('ms-settings:notifications');
     } else {
-      throw new RpcError('unsupported', 'Open your desktop’s notification settings to allow AppuBot.');
+      throw new RpcError('unsupported', t('notify.settings.linux'));
     }
     return { ok: true };
   }

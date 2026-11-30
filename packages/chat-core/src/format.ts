@@ -1,14 +1,15 @@
-import { intlLocale } from './i18n';
+import { intlLocale, t, tn } from './i18n';
+import { shortDayName } from './schedule';
 export function timeAgo(ts: number | undefined, now = Date.now()): string {
   if (!ts) return '';
   const s = Math.round((now - ts) / 1000);
-  if (s < 45) return 'now';
+  if (s < 45) return t('shared.time.now');
   const m = Math.round(s / 60);
-  if (m < 60) return `${m}m`;
+  if (m < 60) return t('shared.time.minutes', { count: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `${h}h`;
+  if (h < 24) return t('shared.time.hours', { count: h });
   const d = Math.round(h / 24);
-  if (d < 7) return `${d}d`;
+  if (d < 7) return t('shared.time.days', { count: d });
   return new Date(ts).toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric' });
 }
 
@@ -29,12 +30,12 @@ export function clockHours(): { hourCycle?: 'h12' | 'h23' } {
 export function timeUntil(ts: number | undefined, now = Date.now()): string {
   if (!ts) return '-';
   const s = Math.round((ts - now) / 1000);
-  if (s <= 0) return 'due';
-  if (s < 60) return `in ${s}s`;
+  if (s <= 0) return t('shared.time.due');
+  if (s < 60) return t('shared.time.inSeconds', { count: s });
   const m = Math.round(s / 60);
-  if (m < 60) return `in ${m}m`;
+  if (m < 60) return t('shared.time.inMinutes', { count: m });
   const h = Math.round(m / 60);
-  if (h < 48) return `in ${h}h`;
+  if (h < 48) return t('shared.time.inHours', { count: h });
   return new Date(ts).toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
 }
 
@@ -45,33 +46,42 @@ export function clockTime(ts: number): string {
 /** Live clocks (adapted from Synara, MIT): floored; "12s", "1m 4s", "1m", "1h 5m", "1h", "1d 2h", "1d". */
 export function formatClockDuration(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s}s`;
+  if (s < 60) return t('shared.time.seconds', { count: s });
   const days = Math.floor(s / 86_400);
   const hours = Math.floor((s % 86_400) / 3_600);
-  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  const d = t('shared.time.days', { count: days });
+  const h = t('shared.time.hours', { count: hours });
+  if (days > 0) return hours > 0 ? `${d} ${h}` : d;
   const minutes = Math.floor((s % 3_600) / 60);
   const seconds = s % 60;
-  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
-  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  const m = t('shared.time.minutes', { count: minutes });
+  if (hours > 0) return minutes > 0 ? `${h} ${m}` : h;
+  return seconds > 0 ? `${m} ${t('shared.time.seconds', { count: seconds })}` : m;
 }
 
 /** Settled spans, once a run ends: "850ms", "4.2s", "23s", then the clock format, rounded. */
 export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return '0ms';
-  if (ms < 1_000) return `${Math.max(1, Math.round(ms))}ms`;
-  if (ms < 10_000) return `${(ms / 1_000).toFixed(1)}s`;
-  if (ms < 60_000) return `${Math.round(ms / 1_000)}s`;
+  if (!Number.isFinite(ms) || ms < 0) return t('shared.time.ms', { count: 0 });
+  if (ms < 1_000) return t('shared.time.ms', { count: Math.max(1, Math.round(ms)) });
+  if (ms < 10_000) return t('shared.time.seconds', { count: (ms / 1_000).toFixed(1) });
+  if (ms < 60_000) return t('shared.time.seconds', { count: Math.round(ms / 1_000) });
   return formatClockDuration(Math.round(ms / 1_000) * 1_000);
 }
 
 export function bytes(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '';
-  if (n < 1024) return `${n} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
+  if (n < 1024) return t('shared.size.b', { n });
+  const units = ['kb', 'mb', 'gb', 'tb'];
   let v = n / 1024;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+  return t(`shared.size.${units[i]}`, { n: v < 10 ? v.toFixed(1) : Math.round(v) });
+}
+
+/** "a, b and c", in the interface's language. */
+export function joinList(items: string[]): string {
+  if (items.length < 2) return items[0] ?? '';
+  return t('shared.list.and', { list: items.slice(0, -1).join(t('shared.list.separator')), last: items[items.length - 1]! });
 }
 
 export function truncate(s: string, max: number): string {
@@ -83,7 +93,7 @@ export function basename(p: string): string {
   return parts[parts.length - 1] ?? p;
 }
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 function at(h: string, m: string): string {
   const hh = Number(h);
@@ -100,18 +110,18 @@ export function cronToHuman(expr: string): string {
   if (f.length !== 5) return expr;
   const [min, hour, dom, mon, dow] = f as [string, string, string, string, string];
   const num = /^\d+$/;
-  if (min === '*' && hour === '*' && dom === '*' && mon === '*' && dow === '*') return 'Every minute';
+  if (min === '*' && hour === '*' && dom === '*' && mon === '*' && dow === '*') return t('shared.schedule.everyMinute');
   const everyMin = /^\*\/(\d+)$/.exec(min);
-  if (everyMin && hour === '*' && dom === '*' && mon === '*' && dow === '*') return `Every ${everyMin[1]} minutes`;
-  if (num.test(min) && hour === '*' && dom === '*' && mon === '*' && dow === '*') return min === '0' ? 'Every hour' : `Every hour at :${min.padStart(2, '0')}`;
+  if (everyMin && hour === '*' && dom === '*' && mon === '*' && dow === '*') return tn('shared.schedule.everyMinutes', Number(everyMin[1]));
+  if (num.test(min) && hour === '*' && dom === '*' && mon === '*' && dow === '*') return min === '0' ? t('shared.schedule.everyHour') : t('shared.schedule.everyHourAt', { minute: min.padStart(2, '0') });
   const everyHour = /^\*\/(\d+)$/.exec(hour);
-  if (num.test(min) && everyHour && dom === '*' && mon === '*' && dow === '*') return `Every ${everyHour[1]} hours`;
+  if (num.test(min) && everyHour && dom === '*' && mon === '*' && dow === '*') return tn('shared.schedule.everyHours', Number(everyHour[1]));
   if (num.test(min) && num.test(hour) && mon === '*') {
-    const t = at(hour, min);
-    if (dom === '*' && dow === '*') return `Every day at ${t}`;
-    if (dom === '*' && (dow === '1-5' || dow === 'MON-FRI')) return `Weekdays at ${t}`;
-    if (dom === '*' && (dow === '0,6' || dow === '6,0' || dow === 'SAT,SUN')) return `Weekends at ${t}`;
-    if (dom === '*' && /^\d$/.test(dow)) return `Every ${DAYS[Number(dow) % 7]} at ${t}`;
+    const time = at(hour, min);
+    if (dom === '*' && dow === '*') return t('shared.schedule.everyDayAt', { time });
+    if (dom === '*' && (dow === '1-5' || dow === 'MON-FRI')) return t('shared.schedule.weekdaysAt', { time });
+    if (dom === '*' && (dow === '0,6' || dow === '6,0' || dow === 'SAT,SUN')) return t('shared.schedule.weekendsAt', { time });
+    if (dom === '*' && /^\d$/.test(dow)) return t(`shared.schedule.every.${DAYS[Number(dow) % 7]}`, { time });
     // a list of days ("1,3,5", "2-4"): "Mon, Wed and Fri at 9:00 AM"
     if (dom === '*' && /^[\d,-]+$/.test(dow)) {
       const days = new Set<number>();
@@ -120,10 +130,10 @@ export function cronToHuman(expr: string): string {
         if (r) for (let d = Number(r[1]); d <= Number(r[2]); d++) days.add(d % 7);
         else if (/^\d$/.test(part)) days.add(Number(part) % 7);
       }
-      const names = [...days].sort((a, b) => a - b).map((d) => DAYS[d]!.slice(0, 3));
-      if (names.length > 1) return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} at ${t}`;
+      const names = [...days].sort((a, b) => a - b).map(shortDayName);
+      if (names.length > 1) return t('shared.schedule.daysAt', { days: joinList(names), time });
     }
-    if (num.test(dom) && dow === '*') return `Monthly on day ${dom} at ${t}`;
+    if (num.test(dom) && dow === '*') return t('shared.schedule.monthlyAt', { day: dom, time });
   }
   return expr;
 }
@@ -136,7 +146,7 @@ export function rosterTime(ts: number | undefined, now = Date.now()): string {
   const day = new Date(ts); day.setHours(0, 0, 0, 0);
   const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
   if (days <= 0) return d.toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit', ...clockHours() });
-  if (days === 1) return 'Yesterday';
+  if (days === 1) return t('shared.time.yesterday');
   if (days < 7) return d.toLocaleDateString(intlLocale(), { weekday: 'short' });
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
   // this year by its month's name ("23 Oct": a bare "23/10" reads as a fraction beside the clock times); older, the short date

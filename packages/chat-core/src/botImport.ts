@@ -8,6 +8,7 @@
  * a schedule kept only if it is a plain cron expression, nothing that could grant power (no agent, model, permission
  * mode, computer use or app is ever read). Routines arrive switched off.
  */
+import { intlLocale, t } from './i18n';
 import { appendMemory, memoryTemplate } from './memory';
 
 export const IMPORT_FORMAT = 'appubot-import';
@@ -146,23 +147,23 @@ function jsonIn(raw: string): unknown {
     if (!t) continue;
     try { return JSON.parse(t) as unknown; } catch { /* the next shape */ }
   }
-  throw new ImportError('This doesn’t look like an answer to the import prompt: there is no JSON in it. Send the prompt again and choose the file it gives you.');
+  throw new ImportError(t('shared.import.noJson'));
 }
 
 function readBot(v: unknown, at: number, notes: string[]): ImportBot | null {
   const o = obj(v);
   if (!o) return null;
   const name = line(pick(o, 'name', 'title'), IMPORT_NAME_MAX);
-  if (!name) { notes.push(`Bot ${at + 1} has no name, so it was left out.`); return null; }
+  if (!name) { notes.push(t('shared.import.noName', { n: at + 1 })); return null; }
   const fullInstructions = text(pick(o, 'instructions', 'system_prompt', 'systemPrompt', 'prompt', 'personality', 'persona'), IMPORT_INSTRUCTIONS_MAX + 1);
-  if (fullInstructions.length > IMPORT_INSTRUCTIONS_MAX) notes.push(`${name}: its instructions were longer than ${IMPORT_INSTRUCTIONS_MAX.toLocaleString('en-US')} characters and were cut there.`);
+  if (fullInstructions.length > IMPORT_INSTRUCTIONS_MAX) notes.push(t('shared.import.instructionsCut', { name, max: IMPORT_INSTRUCTIONS_MAX.toLocaleString(intlLocale()) }));
 
   const rawMemory = pick(o, 'memory', 'memories', 'facts');
   const facts = (typeof rawMemory === 'string' ? rawMemory.split('\n') : list(rawMemory))
     .map((f) => line(obj(f) ? pick(obj(f)!, 'text', 'fact', 'content') : f, IMPORT_FACT_MAX).replace(/^[-*•]\s+/, ''))
     .filter((f) => f && f !== '[left out]');
   const memory = [...new Set(facts)];
-  if (memory.length > IMPORT_MEMORY_MAX) notes.push(`${name}: only the first ${IMPORT_MEMORY_MAX} of ${memory.length} memories were kept.`);
+  if (memory.length > IMPORT_MEMORY_MAX) notes.push(t('shared.import.memoryCut', { name, max: IMPORT_MEMORY_MAX, count: memory.length }));
 
   const routines: ImportRoutine[] = [];
   for (const r of list(pick(o, 'routines', 'schedules', 'scheduled_tasks', 'tasks', 'cron'))) {
@@ -173,10 +174,10 @@ function readBot(v: unknown, at: number, notes: string[]): ImportBot | null {
     if (!prompt) continue;
     const schedule = plainCron(pick(ro, 'cron', 'schedule'));
     const when = line(pick(ro, 'when', 'schedule_words', 'frequency'), 120);
-    if (!schedule) { notes.push(`${name}: the routine “${rname}” has no schedule AppuBot could read${when ? ` (“${when}”)` : ''}, so it was left out. You can add it by hand.`); continue; }
+    if (!schedule) { notes.push(when ? t('shared.import.noScheduleWhen', { name, routine: rname, when }) : t('shared.import.noSchedule', { name, routine: rname })); continue; }
     routines.push({ name: rname, prompt, schedule, when });
   }
-  if (routines.length > IMPORT_ROUTINES_MAX) notes.push(`${name}: only the first ${IMPORT_ROUTINES_MAX} routines were kept.`);
+  if (routines.length > IMPORT_ROUTINES_MAX) notes.push(t('shared.import.routinesCut', { name, max: IMPORT_ROUTINES_MAX }));
 
   const skills: ImportSkill[] = [];
   for (const s of list(pick(o, 'skills', 'workflows', 'playbooks'))) {
@@ -187,7 +188,7 @@ function readBot(v: unknown, at: number, notes: string[]): ImportBot | null {
     if (!sname || !body) continue;
     skills.push({ name: sname, description: line(pick(so, 'description', 'summary'), 300), body });
   }
-  if (skills.length > IMPORT_SKILLS_MAX) notes.push(`${name}: only the first ${IMPORT_SKILLS_MAX} skills were kept.`);
+  if (skills.length > IMPORT_SKILLS_MAX) notes.push(t('shared.import.skillsCut', { name, max: IMPORT_SKILLS_MAX }));
 
   return {
     name,
@@ -201,8 +202,8 @@ function readBot(v: unknown, at: number, notes: string[]): ImportBot | null {
 
 /** Reads an answer to the import prompt (a file's text, or the answer pasted whole). Throws `ImportError` in plain words. */
 export function parseImport(raw: string): ImportFile {
-  if (!raw.trim()) throw new ImportError('The file is empty.');
-  if (raw.length > IMPORT_TEXT_MAX) throw new ImportError('That file is too large to be an answer to the import prompt.');
+  if (!raw.trim()) throw new ImportError(t('shared.import.empty'));
+  if (raw.length > IMPORT_TEXT_MAX) throw new ImportError(t('shared.import.tooLarge'));
   const data = jsonIn(raw);
   const top = obj(data);
   // the document, a bare list of bots, or one bot on its own
@@ -214,8 +215,8 @@ export function parseImport(raw: string): ImportFile {
     const bot = readBot(b, i, notes);
     if (bot) bots.push(bot);
   });
-  if (rawBots.length > IMPORT_BOTS_MAX) notes.push(`Only the first ${IMPORT_BOTS_MAX} of ${rawBots.length} bots were read.`);
-  if (!bots.length) throw new ImportError('There are no bots in this file. Send the prompt again and choose the file it gives you.');
+  if (rawBots.length > IMPORT_BOTS_MAX) notes.push(t('shared.import.botsCut', { max: IMPORT_BOTS_MAX, count: rawBots.length }));
+  if (!bots.length) throw new ImportError(t('shared.import.noBots'));
   return { from: top ? line(top.from, 60) : '', bots, notes };
 }
 
@@ -224,10 +225,10 @@ export function importName(name: string, taken: string[]): string {
   const has = (n: string) => taken.some((t) => t.trim().toLowerCase() === n.toLowerCase());
   if (!has(name)) return name;
   for (let i = 1; i < 50; i++) {
-    const n = `${name} (${i === 1 ? 'imported' : `imported ${i}`})`;
+    const n = i === 1 ? t('shared.import.importedName', { name }) : t('shared.import.importedNameN', { name, n: i });
     if (!has(n)) return n;
   }
-  return `${name} (imported ${Date.now() % 1000})`;
+  return t('shared.import.importedNameN', { name, n: Date.now() % 1000 });
 }
 
 /** The imported facts as a MEMORY.md of our own (dated entries, repeats dropped); '' when there are none. */

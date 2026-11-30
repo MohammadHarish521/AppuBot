@@ -8,13 +8,17 @@
  * the words an answered card reads back, shared by the computer and both apps.
  */
 import { ENV_NAME, FORM_FILE_PREFIX, type FormChange, type FormField, type FormValue, type QuestionForm } from '@appubot/protocol';
-import { cronToSpec, SHORT_DAYS, specToCron, timeValue, type ScheduleSpec } from './schedule';
+import { en, t } from './i18n';
+import { cronToSpec, SHORT_DAYS, shortDayName, specToCron, timeValue, type ScheduleSpec } from './schedule';
 
 export type VaultFormKind = NonNullable<QuestionForm['vault']>['kind'];
 export type FormValues = Record<string, FormValue>;
 
-/** What a Vault card asks for, in the words of its title ("Add a login to your Vault"). */
+/** What a Vault card asks for, in the words of its title ("Add a login to your Vault"), in English; `vaultFormWhat` is it in the interface's language. */
 export const VAULT_FORM_WHAT: Record<VaultFormKind, string> = { login: 'a login', card: 'a card', apiKey: 'an API key', contact: 'contact info' };
+
+/** What a Vault card asks for, in the interface's language ("a login"). */
+export const vaultFormWhat = (kind: VaultFormKind): string => t(`shared.form.vaultWhat.${kind}`);
 
 /** What a bot's Vault card starts filled in with (its own guesses; never a secret). */
 export interface VaultFormPrefill { name?: string; site?: string; username?: string; envName?: string }
@@ -22,42 +26,42 @@ export interface VaultFormPrefill { name?: string; site?: string; username?: str
 /** The fields of a Vault card for a kind: AppuBot's own, so a bot can't ask for a secret in a field of its making. */
 export function vaultFormFields(kind: VaultFormKind, prefill: VaultFormPrefill = {}): FormField[] {
   const f = (id: string, label: string, type: FormField['type'], more: Partial<FormField> = {}): FormField => ({ id, label, type, required: false, options: [], ...more });
-  const name = f('name', 'Name in the Vault', 'text', { required: true, value: prefill.name, placeholder: 'GitHub' });
+  const name = f('name', t('shared.form.vault.name'), 'text', { required: true, value: prefill.name, placeholder: 'GitHub' });
   switch (kind) {
     case 'login':
       return [
         name,
-        f('site', 'Website or app', 'text', { value: prefill.site, placeholder: 'github.com' }),
-        f('username', 'Username or email', 'text', { value: prefill.username }),
-        f('password', 'Password', 'secret', { required: true }),
+        f('site', t('shared.form.vault.site'), 'text', { value: prefill.site, placeholder: 'github.com' }),
+        f('username', t('shared.form.vault.username'), 'text', { value: prefill.username }),
+        f('password', t('shared.form.vault.password'), 'secret', { required: true }),
       ];
     case 'card':
       return [
-        { ...name, placeholder: 'Work Visa' },
-        f('cardholder', 'Name on card', 'text'),
-        f('number', 'Card number', 'secret', { required: true, placeholder: '1234 5678 9012 3456' }),
-        f('expiry', 'Expiry', 'text', { placeholder: 'MM/YY' }),
-        f('cvc', 'Security code', 'secret', { placeholder: 'CVC' }),
+        { ...name, placeholder: t('shared.form.vault.cardPlaceholder') },
+        f('cardholder', t('shared.form.vault.cardholder'), 'text'),
+        f('number', t('shared.form.vault.number'), 'secret', { required: true, placeholder: '1234 5678 9012 3456' }),
+        f('expiry', t('shared.form.vault.expiry'), 'text', { placeholder: t('shared.form.vault.expiryPlaceholder') }),
+        f('cvc', t('shared.form.vault.cvc'), 'secret', { placeholder: t('shared.form.vault.cvcPlaceholder') }),
       ];
     case 'apiKey':
       return [
         { ...name, placeholder: 'OpenAI' },
-        f('envName', 'Variable name', 'text', { required: true, value: prefill.envName, placeholder: 'OPENAI_API_KEY', hint: 'The bot reads the key from this variable, never in the chat.' }),
-        f('key', 'Key', 'secret', { required: true }),
+        f('envName', t('shared.form.vault.envName'), 'text', { required: true, value: prefill.envName, placeholder: 'OPENAI_API_KEY', hint: t('shared.form.vault.envNameHint') }),
+        f('key', t('shared.form.vault.key'), 'secret', { required: true }),
       ];
     case 'contact':
       return [
-        { ...name, placeholder: 'Home' },
-        f('fullName', 'Full name', 'text'),
-        f('email', 'Email', 'email'),
-        f('phone', 'Phone', 'phone'),
-        f('company', 'Company', 'text'),
-        f('address1', 'Address', 'text'),
-        f('address2', 'Address line 2', 'text'),
-        f('city', 'City', 'text'),
-        f('region', 'State or region', 'text'),
-        f('postalCode', 'Postal code', 'text'),
-        f('country', 'Country', 'text'),
+        { ...name, placeholder: t('shared.form.vault.contactPlaceholder') },
+        f('fullName', t('shared.form.vault.fullName'), 'text'),
+        f('email', t('shared.form.vault.email'), 'email'),
+        f('phone', t('shared.form.vault.phone'), 'phone'),
+        f('company', t('shared.form.vault.company'), 'text'),
+        f('address1', t('shared.form.vault.address1'), 'text'),
+        f('address2', t('shared.form.vault.address2'), 'text'),
+        f('city', t('shared.form.vault.city'), 'text'),
+        f('region', t('shared.form.vault.region'), 'text'),
+        f('postalCode', t('shared.form.vault.postalCode'), 'text'),
+        f('country', t('shared.form.vault.country'), 'text'),
       ];
   }
 }
@@ -70,26 +74,26 @@ const isEmpty = (v: FormValue | undefined): boolean => (Array.isArray(v) ? v.len
 
 /** What's wrong with one field's value, in a few words (undefined: fine). */
 export function fieldProblem(field: FormField, value: FormValue | undefined, vault?: VaultFormKind): string | undefined {
-  if (isEmpty(value)) return field.required && field.type !== 'toggle' ? 'Required' : undefined;
-  const t = asText(value);
+  if (isEmpty(value)) return field.required && field.type !== 'toggle' ? t('shared.form.problem.required') : undefined;
+  const text = asText(value);
   switch (field.type) {
-    case 'email': if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return 'Not an email address'; break;
-    case 'url': if (!/^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(t)) return 'Not a web address'; break;
-    case 'number': if (!Number.isFinite(Number(t.replace(/,/g, '')))) return 'Not a number'; break;
-    case 'phone': if (!/^\+?[\d\s().-]{5,}$/.test(t)) return 'Not a phone number'; break;
-    case 'date': if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return 'Pick a date'; break;
-    case 'time': if (!/^\d{1,2}:\d{2}$/.test(t)) return 'Pick a time'; break;
-    case 'choice': if (field.options.length && !field.options.includes(t)) return 'Pick one'; break;
-    case 'multichoice': if (!Array.isArray(value) || value.some((x) => !field.options.includes(x))) return 'Pick from the list'; break;
-    case 'toggle': if (typeof value !== 'boolean') return 'On or off'; break;
-    case 'rating': { const n = Number(t); if (!Number.isInteger(n) || n < 1 || n > ratingMax(field)) return `1 to ${ratingMax(field)}`; break; }
-    case 'code': if (!/^[A-Za-z0-9]+$/.test(t) || t.length !== codeLength(field)) return `Enter all ${codeLength(field)} characters`; break;
-    case 'file': if (!t.startsWith(FORM_FILE_PREFIX) && !/^(\/|[A-Za-z]:\\)/.test(t)) return 'Pick a file'; break;
+    case 'email': if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return t('shared.form.problem.email'); break;
+    case 'url': if (!/^(https?:\/\/)?[^\s/]+\.[^\s]+$/i.test(text)) return t('shared.form.problem.url'); break;
+    case 'number': if (!Number.isFinite(Number(text.replace(/,/g, '')))) return t('shared.form.problem.number'); break;
+    case 'phone': if (!/^\+?[\d\s().-]{5,}$/.test(text)) return t('shared.form.problem.phone'); break;
+    case 'date': if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return t('shared.form.problem.date'); break;
+    case 'time': if (!/^\d{1,2}:\d{2}$/.test(text)) return t('shared.form.problem.time'); break;
+    case 'choice': if (field.options.length && !field.options.includes(text)) return t('shared.form.problem.choice'); break;
+    case 'multichoice': if (!Array.isArray(value) || value.some((x) => !field.options.includes(x))) return t('shared.form.problem.multichoice'); break;
+    case 'toggle': if (typeof value !== 'boolean') return t('shared.form.problem.toggle'); break;
+    case 'rating': { const n = Number(text); if (!Number.isInteger(n) || n < 1 || n > ratingMax(field)) return t('shared.form.problem.rating', { max: ratingMax(field) }); break; }
+    case 'code': if (!/^[A-Za-z0-9]+$/.test(text) || text.length !== codeLength(field)) return t('shared.form.problem.code', { count: codeLength(field) }); break;
+    case 'file': if (!text.startsWith(FORM_FILE_PREFIX) && !/^(\/|[A-Za-z]:\\)/.test(text)) return t('shared.form.problem.file'); break;
   }
-  if (vault === 'card' && field.id === 'number' && !/^\d{12,19}$/.test(t.replace(/[\s-]/g, ''))) return 'A card number has 12 to 19 digits';
-  if (vault === 'card' && field.id === 'expiry' && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(t)) return 'Write it as MM/YY';
-  if (vault === 'card' && field.id === 'cvc' && !/^\d{3,4}$/.test(t)) return '3 or 4 digits';
-  if (vault === 'apiKey' && field.id === 'envName' && !ENV_NAME.test(t)) return 'Letters, digits and _ only';
+  if (vault === 'card' && field.id === 'number' && !/^\d{12,19}$/.test(text.replace(/[\s-]/g, ''))) return t('shared.form.problem.cardNumber');
+  if (vault === 'card' && field.id === 'expiry' && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(text)) return t('shared.form.problem.expiry');
+  if (vault === 'card' && field.id === 'cvc' && !/^\d{3,4}$/.test(text)) return t('shared.form.problem.cvc');
+  if (vault === 'apiKey' && field.id === 'envName' && !ENV_NAME.test(text)) return t('shared.form.problem.envName');
   return undefined;
 }
 
@@ -117,8 +121,8 @@ export function cleanFormValues(fields: readonly FormField[], values: FormValues
       if (list.length) out[f.id] = list.map((x) => x.trim()).filter(Boolean);
       continue;
     }
-    const t = Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : (v ?? '');
-    const clean = f.type === 'longtext' ? t.replace(/\s+$/, '') : t.trim();
+    const text = Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : (v ?? '');
+    const clean = f.type === 'longtext' ? text.replace(/\s+$/, '') : text.trim();
     if (clean) out[f.id] = clean;
   }
   return out;
@@ -133,10 +137,10 @@ export function withoutSecrets(fields: readonly FormField[], values: FormValues)
 /** One value as words: a toggle Yes/No, a multichoice joined, a file by its name. */
 export function formValueText(v: FormValue | undefined, field?: Pick<FormField, 'type' | 'max'>): string {
   if (v === undefined) return '';
-  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (typeof v === 'boolean') return v ? t('shared.form.yes') : t('shared.form.no');
   if (Array.isArray(v)) return v.join(', ');
   if (field?.type === 'file') return fileValueName(v);
-  if (field?.type === 'rating') return `${v} of ${ratingMax(field)}`;
+  if (field?.type === 'rating') return t('shared.form.rating', { value: v, max: ratingMax(field) });
   return v;
 }
 
@@ -148,7 +152,7 @@ export const ratingMax = (field: Pick<FormField, 'max'>): number => field.max ??
 
 /** A file value's name for reading back: the last part of a path; an uploaded file's (`file:<id>:<name>`) name. */
 export function fileValueName(v: string): string {
-  if (v.startsWith(FORM_FILE_PREFIX)) { const i = v.indexOf(':', FORM_FILE_PREFIX.length); return i > 0 ? v.slice(i + 1) : 'a file'; }
+  if (v.startsWith(FORM_FILE_PREFIX)) { const i = v.indexOf(':', FORM_FILE_PREFIX.length); return i > 0 ? v.slice(i + 1) : t('shared.form.aFile'); }
   return v.split(/[\\/]/).filter(Boolean).at(-1) ?? v;
 }
 
@@ -177,7 +181,7 @@ export function formAnswerRows(fields: readonly FormField[], values: FormValues)
 /** A form's answer in a line or a few (the question part's `answer`, what older apps and the chat's previews show). */
 export function formAnswerText(fields: readonly FormField[], values: FormValues): string {
   const rows = formAnswerRows(fields, values).filter((r) => !r.secret);
-  if (!rows.length) return 'Sent';
+  if (!rows.length) return t('shared.form.sent');
   return rows.map((r) => `${r.label}: ${r.value}`).join('\n');
 }
 
@@ -189,7 +193,7 @@ export function formValuesForBot(fields: readonly FormField[], values: FormValue
 
 /** The words a Vault card's answer reads back: saved, picked or declined. */
 export function vaultAnswerText(how: 'saved' | 'picked', name: string): string {
-  return how === 'saved' ? `Saved “${name}” to the Vault` : `Chose “${name}” from the Vault`;
+  return how === 'saved' ? t('shared.form.vaultSaved', { name }) : t('shared.form.vaultChose', { name });
 }
 
 /** Whether a question part is a form card (answered on the card, not by typing in the composer). */
@@ -202,10 +206,10 @@ export const isAllowCard = (form: Pick<QuestionForm, 'kind'>): boolean => form.k
 export function formSubmitLabel(form: Pick<QuestionForm, 'kind' | 'submit'>): string {
   if (form.submit?.trim()) return form.submit.trim();
   switch (form.kind) {
-    case 'vault': return 'Save to Vault';
-    case 'telegram': return 'Connect';
-    case 'routine': case 'bot': return 'Allow';
-    default: return 'Send';
+    case 'vault': return t('shared.form.submit.vault');
+    case 'telegram': return t('shared.form.submit.telegram');
+    case 'routine': case 'bot': return t('shared.form.submit.allow');
+    default: return t('shared.form.submit.send');
   }
 }
 
@@ -214,39 +218,39 @@ export function formSubmitLabel(form: Pick<QuestionForm, 'kind' | 'submit'>): st
  * "Ada wants to make a new bot", "Ada wants to change Bo").
  */
 export function formEyebrow(form: Pick<QuestionForm, 'kind' | 'vault' | 'app' | 'routine' | 'bot'>, botName: string, expired: boolean): string {
-  if (form.kind === 'vault' && form.vault) return `${botName} ${expired ? 'asked for' : 'needs'} ${VAULT_FORM_WHAT[form.vault.kind]}`;
-  if (form.kind === 'app' && form.app) return `${botName} ${expired ? 'asked for' : 'needs'} ${form.app.name}`;
-  if (form.kind === 'telegram') return expired ? `${botName} asked to connect Telegram` : `${botName} wants to connect Telegram`;
+  // every line has a key for the card while it's open and one ending in "Past" once it has expired
+  const say = (key: string, params: Record<string, string> = {}) => t(`shared.form.eyebrow.${key}${expired ? 'Past' : ''}`, { bot: botName, ...params });
+  if (form.kind === 'vault' && form.vault) return say(`vault.${form.vault.kind}`);
+  if (form.kind === 'app' && form.app) return say('app', { app: form.app.name });
+  if (form.kind === 'telegram') return say('telegram');
   if (form.kind === 'routine') {
-    const whose = form.routine?.forBot ? ` for ${form.routine.forBot}` : '';
-    if (form.routine?.action === 'update') return `${botName} ${expired ? 'proposed' : 'proposes'} a change to a routine${whose}`;
-    return `${botName} ${expired ? 'proposed' : 'proposes'} a routine${whose}`;
+    const change = form.routine?.action === 'update' ? 'routineChange' : 'routine';
+    return form.routine?.forBot ? say(`${change}For`, { forBot: form.routine.forBot }) : say(change);
   }
-  if (form.kind === 'goal') return `${botName} ${expired ? 'proposed' : 'proposes'} a goal to work on by itself`;
+  if (form.kind === 'goal') return say('goal');
   if (form.kind === 'bot' && form.bot) {
-    const verb = expired ? 'wanted' : 'wants';
-    if (form.bot.action === 'create') return `${botName} ${verb} to make a new bot`;
-    return `${botName} ${verb} to change ${form.bot.self ? 'itself' : form.bot.name}`;
+    if (form.bot.action === 'create') return say('newBot');
+    return form.bot.self ? say('changeSelf') : say('changeBot', { name: form.bot.name });
   }
-  return expired ? `${botName} asked` : `${botName} asks`;
+  return say('asks');
 }
 
 /** What a card's Decline button says ("Don't allow" for a routine or a bot, "Decline" otherwise). */
-export const formDeclineLabel = (form: Pick<QuestionForm, 'kind'>): string => (isAllowCard(form) ? 'Don’t allow' : 'Decline');
+export const formDeclineLabel = (form: Pick<QuestionForm, 'kind'>): string => (isAllowCard(form) ? t('shared.form.dontAllow') : t('shared.form.decline'));
 
 /** What an answered card's head says when it was turned down. */
-export const formDeclinedText = (form: Pick<QuestionForm, 'kind'>): string => (isAllowCard(form) ? 'Not allowed' : 'Declined');
+export const formDeclinedText = (form: Pick<QuestionForm, 'kind'>): string => (isAllowCard(form) ? t('shared.form.notAllowed') : t('shared.form.declined'));
 
 /** A bot card's one field: the new bot's name, which the user may change before allowing it (an update has none). */
-export const botCardFields = (name: string): FormField[] => [{ id: 'name', label: 'Name', type: 'text', required: true, options: [], value: name }];
+export const botCardFields = (name: string): FormField[] => [{ id: 'name', label: t('shared.form.bot.name'), type: 'text', required: true, options: [], value: name }];
 
 /** The rows a new bot's card shows under its name: what it is set up as (an empty job or instructions left out). */
 export function botCardSetup(bot: NonNullable<QuestionForm['bot']>): FormChange[] {
   const rows: FormChange[] = [];
-  if (bot.agent) rows.push({ label: 'Runs on', value: bot.agent, grants: false });
-  if (bot.computerUse !== undefined) rows.push({ label: 'Computer use', value: bot.computerUse ? 'On' : 'Off', grants: bot.computerUse });
-  if (bot.job?.trim()) rows.push({ label: 'Job', value: bot.job.trim(), grants: false });
-  if (bot.instructions?.trim()) rows.push({ label: 'Instructions', value: bot.instructions.trim(), grants: false });
+  if (bot.agent) rows.push({ label: t('shared.form.bot.runsOn'), value: bot.agent, grants: false });
+  if (bot.computerUse !== undefined) rows.push({ label: t('shared.form.bot.computerUse'), value: bot.computerUse ? t('shared.form.on') : t('shared.form.off'), grants: bot.computerUse });
+  if (bot.job?.trim()) rows.push({ label: t('shared.form.bot.job'), value: bot.job.trim(), grants: false });
+  if (bot.instructions?.trim()) rows.push({ label: t('shared.form.bot.instructions'), value: bot.instructions.trim(), grants: false });
   return rows;
 }
 
@@ -259,9 +263,8 @@ export function formChangeRows(form: Pick<QuestionForm, 'kind' | 'bot' | 'routin
 
 /** The line under an allowed or refused bot card. */
 export function botCardDoneText(bot: NonNullable<QuestionForm['bot']>, declined: boolean): string {
-  const who = bot.self ? 'It' : bot.name;
-  if (declined) return bot.action === 'create' ? 'No bot was made.' : `${who} stays as it was.`;
-  return bot.action === 'create' ? `${bot.name} is in the sidebar now.` : `${who} has the change now.`;
+  if (declined) return bot.action === 'create' ? t('shared.form.bot.notMade') : bot.self ? t('shared.form.bot.selfUnchanged') : t('shared.form.bot.unchanged', { name: bot.name });
+  return bot.action === 'create' ? t('shared.form.bot.made', { name: bot.name }) : bot.self ? t('shared.form.bot.selfChanged') : t('shared.form.bot.changed', { name: bot.name });
 }
 
 /* ------------------------------------------------------------------ app cards */
@@ -278,21 +281,27 @@ export function appCardState(live: { signedIn: boolean; connected: boolean; on: 
 /** An app card's button and the line under it, per state. */
 export function appCardText(state: AppCardState, appName: string, botName: string): { button: string; line: string } {
   switch (state) {
-    case 'sign-in': return { button: 'Sign in to Apps', line: `Sign in once, then connect ${appName}.` };
-    case 'connect': return { button: `Connect ${appName}`, line: `Signs in to ${appName} in your browser. ${botName} then uses it through AppuBot, within what you allow.` };
-    case 'turn-on': return { button: `Turn on for ${botName}`, line: `${appName} is connected, but turned off for ${botName}.` };
-    case 'ready': return { button: 'Connected', line: `${botName} can use ${appName} now.` };
+    case 'sign-in': return { button: t('shared.form.app.signIn'), line: t('shared.form.app.signInLine', { app: appName }) };
+    case 'connect': return { button: t('shared.form.app.connect', { app: appName }), line: t('shared.form.app.connectLine', { app: appName, bot: botName }) };
+    case 'turn-on': return { button: t('shared.form.app.turnOn', { bot: botName }), line: t('shared.form.app.turnOnLine', { app: appName, bot: botName }) };
+    case 'ready': return { button: t('shared.form.app.connected'), line: t('shared.form.app.readyLine', { app: appName, bot: botName }) };
   }
 }
 
 /* ------------------------------------------------------------- Telegram cards */
 
 /** The one field of a Telegram card: the token, a secret typed in on the computer (never a phone, never the bot). */
+export const telegramFormFields = (): FormField[] => [
+  { id: 'token', label: t('shared.form.telegram.token'), type: 'secret', required: true, options: [], placeholder: '123456789:AAH…', hint: t('shared.form.telegram.tokenHint') },
+];
+/** `telegramFormFields()` in English (kept for older callers; the function follows the interface's language). */
 export const TELEGRAM_FORM_FIELDS: FormField[] = [
   { id: 'token', label: 'Bot token', type: 'secret', required: true, options: [], placeholder: '123456789:AAH…', hint: 'From @BotFather on Telegram.' },
 ];
 
 /** How to get a token, for the card's steps. */
+export const telegramCardSteps = (): string[] => [t('shared.form.telegram.step1'), t('shared.form.telegram.step2'), t('shared.form.telegram.step3')];
+/** `telegramCardSteps()` in English (kept for older callers). */
 export const TELEGRAM_CARD_STEPS = [
   'Open Telegram and message @BotFather.',
   'Send /newbot and pick a name and a @handle.',
@@ -301,10 +310,15 @@ export const TELEGRAM_CARD_STEPS = [
 
 /* -------------------------------------------------------------- routine cards */
 
-const REPEAT = { hourly: 'Every hour', daily: 'Every day', weekdays: 'Weekdays', days: 'Certain days', monthly: 'Monthly' } as const;
-type RepeatWords = (typeof REPEAT)[keyof typeof REPEAT];
+type RepeatKind = 'hourly' | 'daily' | 'weekdays' | 'days' | 'monthly';
+const REPEAT_KINDS: RepeatKind[] = ['hourly', 'daily', 'weekdays', 'days', 'monthly'];
 const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0] as const;
-const RESULTS = { notify: 'Notify me when done', thread: 'Keep them in the chat' } as const;
+/** A routine card's choices are their words, so they're read back by the words in the interface's language or English. */
+const repeatWords = (k: RepeatKind) => t(`shared.form.routine.repeat.${k}`);
+const resultWords = (k: 'notify' | 'thread') => t(`shared.form.routine.results.${k}`);
+const englishWords = (key: string) => (en as Record<string, string>)[key];
+const isWords = (text: string, key: string) => text === t(key) || text === englishWords(key);
+const dayOf = (text: string) => { const d = WEEK_FROM_MONDAY.find((x) => shortDayName(x) === text); return d ?? SHORT_DAYS.indexOf(text as (typeof SHORT_DAYS)[number]); };
 
 /**
  * The fields of a routine card from the schedule the bot proposed (a cron the editor can't express keeps its cron in
@@ -313,18 +327,18 @@ const RESULTS = { notify: 'Notify me when done', thread: 'Keep them in the chat'
 export function routineFormFields(o: { name: string; schedule: string; deliverTo: 'notify' | 'thread' }): FormField[] {
   const spec = cronToSpec(o.schedule);
   const f = (id: string, label: string, type: FormField['type'], more: Partial<FormField> = {}): FormField => ({ id, label, type, required: false, options: [], ...more });
-  const fields: FormField[] = [f('name', 'Name', 'text', { required: true, value: o.name })];
+  const fields: FormField[] = [f('name', t('shared.form.routine.name'), 'text', { required: true, value: o.name })];
   if (spec.kind === 'custom') {
-    fields.push(f('cron', 'Schedule (cron)', 'text', { required: true, value: spec.cron, hint: 'Minute, hour, day of month, month, day of week.' }));
+    fields.push(f('cron', t('shared.form.routine.cron'), 'text', { required: true, value: spec.cron, hint: t('shared.form.routine.cronHint') }));
   } else {
-    fields.push(f('repeat', 'Repeat', 'choice', { required: true, options: Object.values(REPEAT), value: REPEAT[spec.kind] }));
-    if (spec.kind === 'hourly') fields.push(f('minute', 'At minute', 'number', { required: true, value: String(spec.minute), hint: '0 to 59' }));
-    else fields.push(f('time', 'At', 'time', { required: true, value: timeValue(spec.hour, spec.minute) }));
+    fields.push(f('repeat', t('shared.form.routine.repeat'), 'choice', { required: true, options: REPEAT_KINDS.map(repeatWords), value: repeatWords(spec.kind) }));
+    if (spec.kind === 'hourly') fields.push(f('minute', t('shared.form.routine.atMinute'), 'number', { required: true, value: String(spec.minute), hint: t('shared.form.routine.minuteRange') }));
+    else fields.push(f('time', t('shared.form.routine.at'), 'time', { required: true, value: timeValue(spec.hour, spec.minute) }));
     const days = spec.kind === 'days' ? spec.days : spec.kind === 'weekdays' ? [1, 2, 3, 4, 5] : [];
-    fields.push(f('days', 'On', 'multichoice', { options: WEEK_FROM_MONDAY.map((d) => SHORT_DAYS[d]), value: days.map((d) => SHORT_DAYS[d]).join(','), hint: 'For “Certain days”.' }));
-    fields.push(f('day', 'Day of the month', 'number', { value: spec.kind === 'monthly' ? String(spec.day) : undefined, hint: 'For “Monthly”: 1 to 31.' }));
+    fields.push(f('days', t('shared.form.routine.on'), 'multichoice', { options: WEEK_FROM_MONDAY.map(shortDayName), value: days.map(shortDayName).join(','), hint: t('shared.form.routine.daysHint') }));
+    fields.push(f('day', t('shared.form.routine.day'), 'number', { value: spec.kind === 'monthly' ? String(spec.day) : undefined, hint: t('shared.form.routine.dayHint') }));
   }
-  fields.push(f('results', 'Results', 'choice', { required: true, options: Object.values(RESULTS), value: RESULTS[o.deliverTo] }));
+  fields.push(f('results', t('shared.form.routine.results'), 'choice', { required: true, options: [resultWords('notify'), resultWords('thread')], value: resultWords(o.deliverTo) }));
   return fields;
 }
 
@@ -333,32 +347,32 @@ export function routineFormSpec(values: FormValues): { spec: ScheduleSpec; deliv
   const text = (id: string) => (typeof values[id] === 'string' ? (values[id] as string).trim() : '');
   const problems: Record<string, string> = {};
   const name = text('name');
-  if (!name) problems.name = 'Required';
-  const deliverTo = text('results') === RESULTS.thread ? 'thread' : 'notify';
+  if (!name) problems.name = t('shared.form.problem.required');
+  const deliverTo = isWords(text('results'), 'shared.form.routine.results.thread') ? 'thread' : 'notify';
   let spec: ScheduleSpec | undefined;
   if (text('cron')) spec = { kind: 'custom', cron: text('cron') };
   else {
-    const repeat = text('repeat') as RepeatWords;
-    const kind = (Object.keys(REPEAT) as (keyof typeof REPEAT)[]).find((k) => REPEAT[k] === repeat);
-    if (!kind) problems.repeat = 'Pick one';
+    const repeat = text('repeat');
+    const kind = REPEAT_KINDS.find((k) => isWords(repeat, `shared.form.routine.repeat.${k}`));
+    if (!kind) problems.repeat = t('shared.form.problem.choice');
     const tm = /^(\d{1,2}):(\d{2})$/.exec(text('time'));
     const hour = tm ? Number(tm[1]) : NaN, minute = tm ? Number(tm[2]) : NaN;
     if (kind === 'hourly') {
       const m = Number(text('minute'));
-      if (!Number.isInteger(m) || m < 0 || m > 59) problems.minute = '0 to 59'; else spec = { kind, minute: m };
+      if (!Number.isInteger(m) || m < 0 || m > 59) problems.minute = t('shared.form.routine.minuteRange'); else spec = { kind, minute: m };
     } else if (kind) {
-      if (!tm || hour > 23 || minute > 59) problems.time = 'Pick a time';
+      if (!tm || hour > 23 || minute > 59) problems.time = t('shared.form.problem.time');
       else if (kind === 'days') {
         const picked = Array.isArray(values.days) ? values.days : [];
-        const days = picked.map((d) => SHORT_DAYS.indexOf(d as (typeof SHORT_DAYS)[number])).filter((d) => d >= 0);
-        if (!days.length) problems.days = 'Pick the days'; else spec = { kind, days, hour, minute };
+        const days = picked.map(dayOf).filter((d) => d >= 0);
+        if (!days.length) problems.days = t('shared.form.routine.pickDays'); else spec = { kind, days, hour, minute };
       } else if (kind === 'monthly') {
         const day = Number(text('day'));
-        if (!Number.isInteger(day) || day < 1 || day > 31) problems.day = '1 to 31'; else spec = { kind, day, hour, minute };
+        if (!Number.isInteger(day) || day < 1 || day > 31) problems.day = t('shared.form.routine.dayRange'); else spec = { kind, day, hour, minute };
       } else spec = { kind, hour, minute };
     }
   }
-  if (Object.keys(problems).length || !spec) return { problems: Object.keys(problems).length ? problems : { repeat: 'Pick one' } };
+  if (Object.keys(problems).length || !spec) return { problems: Object.keys(problems).length ? problems : { repeat: t('shared.form.problem.choice') } };
   return { spec, deliverTo, name };
 }
 
@@ -382,10 +396,10 @@ export function initialFormValues(fields: readonly FormField[]): FormValues {
  */
 export function formTitle(part: { question: string; form?: Pick<QuestionForm, 'kind' | 'fields' | 'app' | 'bot'> }): string {
   if (part.form?.kind === 'app' && part.form.app) return part.form.app.name;
-  if (part.form?.kind === 'telegram') return 'A Telegram bot';
+  if (part.form?.kind === 'telegram') return t('shared.form.telegram.title');
   if (part.form?.kind === 'bot' && part.form.bot) return part.form.fields.find((f) => f.id === 'name')?.value?.trim() || part.form.bot.name;
   if (part.form?.kind === 'routine') return part.form.fields.find((f) => f.id === 'name')?.value?.trim() || part.question;
   if (part.form?.kind !== 'vault') return part.question;
   const name = part.form.fields.find((f) => f.id === 'name')?.value?.trim();
-  return name ? `“${name}”` : part.question;
+  return name ? t('shared.tool.quoted', { text: name }) : part.question;
 }

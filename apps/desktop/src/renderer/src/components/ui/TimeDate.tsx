@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { clockHours, intlLocale } from '@appubot/chat-core';
 import { SegmentPicker, type PickerSegment, type PickerSize, type PickerValues } from '../rare/DurationPicker';
 import { dateOrder, formatDate, formatTime, is12Hour, parseDate, parseTime, to12, to24, type DatePart } from '../../lib/timeDate';
+import { useLocale, useT } from '../../lib/i18n';
 
 interface PickerProps {
   value: string;
@@ -33,17 +34,17 @@ function useDraft(value: string, parse: (v: string) => PickerValues, format: (v:
   return [draft, setDraft] as const;
 }
 
-const AMPM = ['AM', 'PM'] as const;
-
 export function TimePicker({ value, onChange, size = 'sm', ...rest }: PickerProps) {
+  const t = useT();
+  const lang = useLocale();
   const twelve = is12Hour(intlLocale(), clockHours());
   const segments = useMemo<PickerSegment[]>(() => [
     twelve
-      ? { id: 'hour', label: 'Hr.', min: 1, max: 12, placeholder: '--', name: 'Hour' }
-      : { id: 'hour', label: 'Hr.', max: 23, pad: 2, placeholder: '--', name: 'Hour' },
-    { id: 'minute', label: 'Min.', max: 59, pad: 2, placeholder: '--', name: 'Minute' },
-    ...(twelve ? [{ id: 'pm', options: AMPM, name: 'AM or PM' }] : []),
-  ], [twelve]);
+      ? { id: 'hour', label: t('ui.picker.hr'), min: 1, max: 12, placeholder: '--', name: t('ui.picker.hour') }
+      : { id: 'hour', label: t('ui.picker.hr'), max: 23, pad: 2, placeholder: '--', name: t('ui.picker.hour') },
+    { id: 'minute', label: t('ui.picker.min'), max: 59, pad: 2, placeholder: '--', name: t('ui.picker.minute') },
+    ...(twelve ? [{ id: 'pm', options: [t('ui.picker.am'), t('ui.picker.pm')], name: t('ui.picker.amPm') }] : []),
+  ], [twelve, lang]);
   const parse = (v: string): PickerValues => {
     const t = parseTime(v);
     if (!twelve || t.hour === undefined) return { hour: t.hour, minute: t.minute, pm: (t.hour ?? 0) >= 12 ? 1 : 0 };
@@ -68,25 +69,27 @@ export function TimePicker({ value, onChange, size = 'sm', ...rest }: PickerProp
       // saved with an hour and no minute: on the hour
       onConfirm={(v) => { if (v.hour !== undefined && v.minute === undefined) set({ ...v, minute: 0 }); }}
       size={size}
-      editLabel="Change the time"
-      saveLabel="Save the time"
+      editLabel={t('ui.picker.editTime')}
+      saveLabel={t('ui.picker.saveTime')}
       {...rest}
     />
   );
 }
 
-const DATE_SEGMENTS: Record<DatePart, PickerSegment> = {
-  day: { id: 'day', label: 'Day', min: 1, max: 31, placeholder: '--', name: 'Day' },
-  month: { id: 'month', label: 'Mo.', min: 1, max: 12, placeholder: '--', name: 'Month' },
-  year: { id: 'year', label: 'Yr.', min: 1, max: 9999, placeholder: '----', name: 'Year' },
-};
+const dateSegments = (t: (k: string) => string): Record<DatePart, PickerSegment> => ({
+  day: { id: 'day', label: t('ui.picker.day'), min: 1, max: 31, placeholder: '--', name: t('ui.picker.day') },
+  month: { id: 'month', label: t('ui.picker.mo'), min: 1, max: 12, placeholder: '--', name: t('ui.picker.month') },
+  year: { id: 'year', label: t('ui.picker.yr'), min: 1, max: 9999, placeholder: '----', name: t('ui.picker.year') },
+});
 
 const parseDateValues = (v: string): PickerValues => ({ ...parseDate(v) });
 const formatDateValues = (v: PickerValues): string => formatDate(v.year, v.month, v.day);
 
 export function DatePicker({ value, onChange, size = 'sm', ...rest }: PickerProps) {
+  const t = useT();
+  const lang = useLocale();
   const locale = intlLocale();
-  const segments = useMemo(() => dateOrder(locale).map((p) => DATE_SEGMENTS[p]), [locale]);
+  const segments = useMemo(() => { const all = dateSegments(t); return dateOrder(locale).map((p) => all[p]); }, [locale, lang]);
   const [draft, setDraft] = useDraft(value, parseDateValues, formatDateValues);
   const set = (v: PickerValues) => {
     setDraft(v);
@@ -101,8 +104,8 @@ export function DatePicker({ value, onChange, size = 'sm', ...rest }: PickerProp
       // saved as the 31st of a shorter month: the fields show the day the value carries
       onConfirm={(v) => { const d = parseDate(formatDateValues(v)); if (d.day !== undefined && d.day !== v.day) set({ ...v, day: d.day }); }}
       size={size}
-      editLabel="Change the date"
-      saveLabel="Save the date"
+      editLabel={t('ui.picker.editDate')}
+      saveLabel={t('ui.picker.saveDate')}
       {...rest}
     />
   );

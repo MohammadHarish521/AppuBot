@@ -10,6 +10,7 @@ import { Sparkles } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
 import { useNow } from '../../lib/hooks';
+import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 
 /** the credit as the connected computer reports it, when the chat's agent spends it */
@@ -25,13 +26,14 @@ export function useCreditExhausted(providerId: string | undefined): boolean {
 }
 
 export function CreditNotice({ providerId }: { providerId: string | undefined }) {
+  const t = useT();
   const credit = useCredit(providerId);
   const now = useNow();
   if (!credit || !(credit.exhausted || credit.ended)) return null;
   const { title, detail } = creditNotice(credit, now);
   return (
     <NoticeCard tone="attention" icon={Sparkles} title={title} detail={detail}>
-      <Button size="sm" variant="primary" onClick={() => ui.openSettings('providers')}>Use your own account</Button>
+      <Button size="sm" variant="primary" onClick={() => ui.openSettings('providers')}>{t('cloud.ownAccount')}</Button>
     </NoticeCard>
   );
 }

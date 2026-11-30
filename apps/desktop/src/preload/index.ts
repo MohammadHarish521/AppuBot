@@ -27,6 +27,7 @@ const api: AppuBotDesktopApi = {
   imageToJpeg: (p) => ipcRenderer.invoke('appubot:imageToJpeg', p),
   fileThumbnail: (p) => ipcRenderer.invoke('appubot:fileThumbnail', p),
   setTheme: (t) => ipcRenderer.invoke('appubot:setTheme', t),
+  setLanguage: (code, chosen) => ipcRenderer.send('appubot:language', { code, chosen }),
   onNativeTheme: (cb) => {
     const h = (_e: unknown, dark: boolean) => cb(dark);
     ipcRenderer.on('appubot:nativeTheme', h);

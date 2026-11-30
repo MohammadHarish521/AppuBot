@@ -34,6 +34,7 @@ import { bytes } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, randomToken, RpcError, sha256 } from '../util';
+import { t } from '../i18n';
 
 interface StoredLink { id: string; name: string; tokenHash: string; createdAt: number; lastUsedAt?: number; lastSavedAt?: number; lastSavedName?: string }
 /** `writable`: the lent folders switched to take the bots' changes (absent in files from before: none) */
@@ -116,11 +117,11 @@ export class MacLinkService {
 
   /** why the other computer can't reach this one now, or undefined when it can */
   private blocked(): string | undefined {
-    if (this.ctx.deps.cloud) return 'An AppuBot computer doesn’t lend its files this way.';
+    if (this.ctx.deps.cloud) return t('main.macLink.cloudNoLend');
     const s = this.ctx.s.settings.get();
-    if (s.gateway.bind === 'loopback') return 'This computer is set to answer only itself (Settings › Devices), so nothing else can reach its files.';
-    if (!s.connect.enabled) return 'AppuBot Connect is off on this computer (Settings › Devices). Turn it on so your AppuBot computer can reach these files.';
-    if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) return 'Sign in to AppuBot on this computer first.';
+    if (s.gateway.bind === 'loopback') return t('main.macLink.loopback');
+    if (!s.connect.enabled) return t('main.macLink.connectOff');
+    if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) return t('main.macLink.signIn');
     return undefined;
   }
 
@@ -144,20 +145,20 @@ export class MacLinkService {
     const real: string[] = [];
     for (const raw of list) {
       const typed = raw.trim().replace(/^~(?=$|[\\/])/, home);
-      if (!isAbsolute(typed)) throw new RpcError('invalid_params', `“${raw}” isn’t a full path.`);
+      if (!isAbsolute(typed)) throw new RpcError('invalid_params', t('main.macLink.notFull', { path: raw }));
       let p: string;
-      try { p = realpathSync.native(resolve(typed)); } catch { throw new RpcError('invalid_params', `“${raw}” isn’t there any more.`); }
+      try { p = realpathSync.native(resolve(typed)); } catch { throw new RpcError('invalid_params', t('main.macLink.gone', { path: raw })); }
       let dir = false;
       try { dir = statSync(p).isDirectory(); } catch { /* gone */ }
-      if (!dir) throw new RpcError('invalid_params', `“${raw}” isn’t a folder.`);
-      if (resolve(p, '..') === p) throw new RpcError('invalid_params', 'The whole disk can’t be lent: pick the folders your bots need.');
+      if (!dir) throw new RpcError('invalid_params', t('main.macLink.notFolder', { path: raw }));
+      if (resolve(p, '..') === p) throw new RpcError('invalid_params', t('main.macLink.wholeDisk'));
       const why = refusal(p, { ...this.rules(), folders: [p] });
-      if (why && why !== 'That part of the home folder isn’t lent.') throw new RpcError('invalid_params', `“${raw}” can’t be lent: it holds sign-ins or keys.`);
+      if (why && why !== 'That part of the home folder isn’t lent.') throw new RpcError('invalid_params', t('main.macLink.secrets', { path: raw }));
       if (!real.includes(p)) real.push(p);
     }
     // a folder inside another lent one adds nothing
     const folders = real.filter((p) => !real.some((o) => o !== p && inside(p, o))).sort((a, b) => a.localeCompare(b));
-    if (folders.length > MAC_LINK_FOLDERS_MAX) throw new RpcError('invalid_params', `At most ${MAC_LINK_FOLDERS_MAX} folders can be lent.`);
+    if (folders.length > MAC_LINK_FOLDERS_MAX) throw new RpcError('invalid_params', t('main.macLink.maxFolders', { count: MAC_LINK_FOLDERS_MAX }));
     // a folder that stays keeps its switch; one taken off loses it (lent again later, it starts read-only)
     this.file.update((f) => ({ ...f, folders, writable: (f.writable ?? []).filter((w) => folders.includes(w)) }));
     this.file.flush();
@@ -179,7 +180,7 @@ export class MacLinkService {
     const f = this.file.get();
     let folder = resolve(typed.trim());
     try { folder = realpathSync.native(folder); } catch { /* gone: the folder as it was lent */ }
-    if (!f.folders.includes(folder)) throw new RpcError('invalid_params', `“${typed}” isn’t one of the folders lent.`);
+    if (!f.folders.includes(folder)) throw new RpcError('invalid_params', t('main.macLink.notLent', { path: typed }));
     const rest = this.writable().filter((w) => w !== folder);
     this.file.update((x) => ({ ...x, writable: on ? [...rest, folder].sort((a, b) => a.localeCompare(b)) : rest }));
     this.file.flush();
@@ -191,7 +192,7 @@ export class MacLinkService {
   async create(name: string): Promise<MacLinkGrant> {
     const blocked = this.blocked();
     if (blocked) throw new RpcError('unavailable', blocked);
-    if (this.file.get().links.length >= LINKS_MAX) throw new RpcError('invalid_params', `At most ${LINKS_MAX} computers can be linked. Remove one first.`);
+    if (this.file.get().links.length >= LINKS_MAX) throw new RpcError('invalid_params', t('main.macLink.maxLinks', { count: LINKS_MAX }));
     const token = randomToken(32);
     const link: StoredLink = { id: newId('lnk'), name: name.trim(), tokenHash: sha256(token), createdAt: Date.now() };
     this.file.update((f) => ({ ...f, links: [...f.links, link] }));
@@ -200,7 +201,7 @@ export class MacLinkService {
     const info = this.ctx.s.connect.connectInfo();
     if (!info) {
       this.drop(link.id);
-      throw new RpcError('unavailable', 'AppuBot Connect couldn’t start on this computer, so your AppuBot computer has no way to reach it. Check Settings › Devices.');
+      throw new RpcError('unavailable', t('main.macLink.connectFailed'));
     }
     this.ctx.log.info(`mac link: ${link.name} may read ${this.file.get().folders.length} lent folder(s)`);
     return { id: link.id, token, connectId: info.connectId, connectKey: info.connectKey, hostName: this.ctx.deps.hostName };

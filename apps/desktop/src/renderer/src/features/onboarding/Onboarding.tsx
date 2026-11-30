@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { cloudCacheKey, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
 import { activeComputer, localGateway } from '../../lib/gateway';
-import { COMPUTER_USE, MACHINE } from '../../lib/platform';
+import { machineParams, t, useT } from '../../lib/i18n';
+import { COMPUTER_USE } from '../../lib/platform';
 import { setState } from '../../lib/store';
 import { signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { switchComputer } from '../cloud/cloudClient';
@@ -62,6 +63,7 @@ const SLIDE = {
  * App.tsx) and marks this one set up too, so it is ready whenever it is picked.
  */
 export function Onboarding() {
+  useT();
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
   const stage = cloudStage(view);
@@ -91,7 +93,7 @@ export function Onboarding() {
 
   const finish = async (): Promise<boolean> => {
     setFinishing(true);
-    const s = await call('settings.update', { onboarded: true }, { errorTitle: 'Could not save' });
+    const s = await call('settings.update', { onboarded: true }, { errorTitle: t('onboarding.saveFailed') });
     setFinishing(false);
     if (!s) return false;
     try { localStorage.removeItem(STEP_KEY); } catch { /* no storage */ }
@@ -129,7 +131,7 @@ export function Onboarding() {
           key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit"
           className="flex min-h-0 flex-1 flex-col"
         >
-          {step === 'welcome' ? <Welcome offer={promiseLine(MACHINE, cheapest, offer)} onNext={next} onSignIn={signIn} /> : null}
+          {step === 'welcome' ? <Welcome offer={promiseLine(machineParams().machine, cheapest, offer)} onNext={next} onSignIn={signIn} /> : null}
           {step === 'tour' ? <TourStep onNext={next} onBack={back} /> : null}
           {step === 'demo' ? <DemoStep onNext={next} onBack={back} /> : null}
           {step === 'computer' ? (

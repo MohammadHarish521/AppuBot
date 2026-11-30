@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { USAGE_RANGES, agentDisplayName, agentLimits, cacheHitRate, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsSourcesText, limitsStatusText, updatedAgoText, usageSourceNames, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger } from '@appubot/chat-core';
+import { agentDisplayName, agentLimits, cacheHitRate, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsSourcesText, limitsStatusText, updatedAgoText, usageSourceNames, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
 import type { ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { RefreshCw } from '../../../components/ui/icons';
@@ -18,6 +18,7 @@ import { fetchedChoices } from '../../providers/useChoices';
 import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
 import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
+import { tn, useT } from '../../../lib/i18n';
 
 /*
  * Settings › Usage: how much the bots used their agents (only requests run in a bot's
@@ -26,7 +27,7 @@ import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, Settings
  * the same by model and by agent.
  */
 
-const NUM = 'tabular-nums text-right';
+const NUM = 'tabular-nums text-end';
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -40,20 +41,22 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 
 const bucketLabel = (b: UsageBucket, bucket: UsageSummary['bucket']): string =>
   bucket === 'hour'
-    ? new Date(b.start).toLocaleTimeString(undefined, { hour: 'numeric', ...clockHours() })
-    : new Date(b.start).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    ? new Date(b.start).toLocaleTimeString(intlLocale(), { hour: 'numeric', ...clockHours() })
+    : new Date(b.start).toLocaleDateString(intlLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 const axisLabel = (b: UsageBucket, bucket: UsageSummary['bucket']): string =>
   bucket === 'hour'
-    ? new Date(b.start).toLocaleTimeString(undefined, { hour: 'numeric', ...clockHours() })
-    : new Date(b.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    ? new Date(b.start).toLocaleTimeString(intlLocale(), { hour: 'numeric', ...clockHours() })
+    : new Date(b.start).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' });
 
 /** one bar per hour or day: cost, or tokens when nothing had a price */
 function UsageChart({ data }: { data: UsageSummary }) {
+  const t = useT();
   const [hover, setHover] = useState<number | null>(null);
   const byCost = data.totals.costUsd > 0;
   const value = (b: UsageBucket): number => (byCost ? b.costUsd : b.tokens);
-  const show = (n: number): string => (byCost ? formatUsd(n) : `${formatTokens(n)} tokens`);
+  const show = (n: number): string => (byCost ? formatUsd(n) : t('prefs.usage.tokens', { tokens: formatTokens(n) }));
+  const per = t(`prefs.usage.${byCost ? 'cost' : 'tokens'}Per.${data.bucket}`);
   const max = Math.max(0, ...data.series.map(value));
   const now = Date.now();
   const h = hover === null ? undefined : data.series[hover];
@@ -62,18 +65,18 @@ function UsageChart({ data }: { data: UsageSummary }) {
   return (
     <div className={cn(SETTINGS_ROW, 'flex flex-col gap-2 py-4')}>
       <div className="flex min-h-5 items-baseline justify-between gap-4 text-note">
-        <span className="text-muted">{byCost ? `Estimated cost per ${data.bucket}` : `Tokens per ${data.bucket}`}</span>
+        <span className="text-muted">{per}</span>
         {h ? (
           <span className="text-fg tabular-nums">
             <span className="text-muted">{bucketLabel(h, data.bucket)} · </span>
-            {byCost ? `${formatUsd(h.costUsd)} · ${formatTokens(h.tokens)} tokens` : `${formatTokens(h.tokens)} tokens`}
+            {byCost ? t('prefs.usage.costAndTokens', { cost: formatUsd(h.costUsd), tokens: formatTokens(h.tokens) }) : t('prefs.usage.tokens', { tokens: formatTokens(h.tokens) })}
           </span>
-        ) : max > 0 ? <span className="text-muted tabular-nums">Peak {show(max)}</span> : null}
+        ) : max > 0 ? <span className="text-muted tabular-nums">{t('prefs.usage.peak', { value: show(max) })}</span> : null}
       </div>
       <div
         className="relative flex h-36 items-end gap-[2px] border-b border-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]"
         role="img"
-        aria-label={`${byCost ? 'Estimated cost' : 'Tokens'} per ${data.bucket}`}
+        aria-label={per}
         onMouseLeave={() => setHover(null)}
       >
         {/* a faint line at the peak */}
@@ -120,13 +123,14 @@ function UsageTable({ rows, nameLabel }: {
   nameLabel: string;
   rows: (UsageTotals & { key: string; name: string; priced?: boolean })[];
 }) {
+  const t = useT();
   return (
     <SettingsCard>
       <div className={cn(SETTINGS_ROW, 'grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] gap-3 py-2 text-note text-muted')}>
         <span>{nameLabel}</span>
-        <span className={NUM}>Tokens</span>
-        <span className={NUM}>From cache</span>
-        <span className={NUM}>Cost</span>
+        <span className={NUM}>{t('prefs.usage.col.tokens')}</span>
+        <span className={NUM}>{t('prefs.usage.col.cache')}</span>
+        <span className={NUM}>{t('prefs.usage.col.cost')}</span>
       </div>
       {rows.map((r) => (
         <div key={r.key} className={cn(SETTINGS_ROW, 'grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] items-center gap-3 py-2.5 text-copy')}>
@@ -134,8 +138,8 @@ function UsageTable({ rows, nameLabel }: {
           <span className={cn(NUM, 'text-fg')}>{formatTokens(r.tokens)}</span>
           <span className={cn(NUM, 'text-muted')}>{cacheHitRate(r) || '-'}</span>
           {r.priced === false ? (
-            <Tooltip label="No price is known for this model, so only its tokens count">
-              <span className={cn(NUM, 'text-muted')}>No price</span>
+            <Tooltip label={t('prefs.usage.noPrice.title')}>
+              <span className={cn(NUM, 'text-muted')}>{t('prefs.usage.noPrice')}</span>
             </Tooltip>
           ) : (
             <span className={cn(NUM, 'text-fg')}>{formatUsd(r.costUsd)}</span>
@@ -150,6 +154,7 @@ function UsageTable({ rows, nameLabel }: {
 
 /** One agent's card: its glyph, name, plan pill and account, then a row per window and the extra usage. */
 function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: boolean }) {
+  const t = useT();
   const providers = useStore((s) => s.providers);
   const threads = useStore((s) => s.threads);
   const bots = useStore((s) => s.bots);
@@ -161,33 +166,33 @@ function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: bo
   }, [threads, l.providerId]);
   const using = bots.filter((b) => b.providerId === l.providerId).length;
   const whole = agentLimits(l, now);
-  const sub = [p?.auth?.account, using ? `${using} ${using === 1 ? 'bot' : 'bots'}` : ''].filter(Boolean).join(' · ');
+  const sub = [p?.auth?.account, using ? tn('prefs.usage.bots', using) : ''].filter(Boolean).join(' · ');
   return (
     <SettingsCard className="min-w-0">
       <div className="flex items-center gap-2.5 px-4 py-3">
         <AgentGlyph agent={agent} size={16} />
         <span className="truncate text-copy font-medium text-fg">{agentDisplayName(agent, providers)}</span>
         {l.plan ? <span className="ab-pill shrink-0 rounded-md bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] px-1.5 py-px text-[11px] text-fg-2">{l.plan}</span> : null}
-        {whole && whole.tone !== 'ok' ? <span className={cn('shrink-0 text-[11px]', TONE_TEXT[whole.tone])}>{whole.tone === 'low' ? 'Running low' : whole.tone === 'extra' ? 'On extra usage' : 'Used up'}</span> : null}
-        <span className="ml-auto min-w-0 truncate text-note text-muted">{sub}</span>
+        {whole && whole.tone !== 'ok' ? <span className={cn('shrink-0 text-[11px]', TONE_TEXT[whole.tone])}>{whole.tone === 'low' ? t('prefs.usage.low') : whole.tone === 'extra' ? t('prefs.usage.onExtra') : t('prefs.usage.usedUp')}</span> : null}
+        <span className="ms-auto min-w-0 truncate text-note text-muted">{sub}</span>
       </div>
       {l.status === 'error' || l.status === 'live' ? <div className={cn('px-4 pb-2 text-note', l.status === 'error' ? 'text-danger' : 'text-muted')}>{limitsStatusText(l, now)}</div> : null}
-      {l.spendLimitReached ? <div className="px-4 py-2 text-note text-danger">Your workspace’s spend limit is reached.</div> : null}
+      {l.spendLimitReached ? <div className="px-4 py-2 text-note text-danger">{t('prefs.usage.spendLimit')}</div> : null}
       {l.windows.map((w) => <LimitWindowRow key={w.id} w={w} limits={l} models={models} now={now} compact={!wide} />)}
       {l.extra?.enabled || l.extra?.usedUsd !== undefined ? (
         wide ? (
           <div className="grid grid-cols-[minmax(7rem,1.1fr)_minmax(0,2fr)_6.5rem_minmax(8rem,1fr)] items-center gap-4 px-4 py-3">
             <div className="min-w-0">
-              <div className="text-copy font-medium text-fg">Extra usage</div>
-              <div className="text-note text-muted">{l.extra.enabled ? 'Used once a limit is reached' : 'Off'}</div>
+              <div className="text-copy font-medium text-fg">{t('prefs.usage.extra')}</div>
+              <div className="text-note text-muted">{l.extra.enabled ? t('prefs.usage.extra.on') : t('prefs.usage.off')}</div>
             </div>
             <LimitMeter left={l.extra.limitUsd && l.extra.usedUsd !== undefined ? 100 - (l.extra.usedUsd / l.extra.limitUsd) * 100 : 100} tone={l.extra.inUse ? 'extra' : 'ok'} className="h-1.5 w-full" />
-            <span className="text-right text-copy tabular-nums text-fg">{l.extra.limitUsd && l.extra.usedUsd !== undefined ? `$${(l.extra.limitUsd - l.extra.usedUsd).toFixed(2).replace(/\.00$/, '')} left` : l.extra.enabled ? 'On' : 'Off'}</span>
-            <span className="truncate text-right text-note text-muted tabular-nums">{extraUsageText(l.extra)}</span>
+            <span className="text-end text-copy tabular-nums text-fg">{l.extra.limitUsd && l.extra.usedUsd !== undefined ? t('prefs.usage.left', { amount: `$${(l.extra.limitUsd - l.extra.usedUsd).toFixed(2).replace(/\.00$/, '')}` }) : l.extra.enabled ? t('prefs.usage.on') : t('prefs.usage.off')}</span>
+            <span className="truncate text-end text-note text-muted tabular-nums">{extraUsageText(l.extra)}</span>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-note">
-            <span className="text-fg">Extra usage</span>
+            <span className="text-fg">{t('prefs.usage.extra')}</span>
             <span className="text-muted tabular-nums">{extraUsageText(l.extra)}</span>
           </div>
         )
@@ -198,6 +203,7 @@ function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: bo
 
 /** Settings › Usage › Plan limits: a card per agent with limits, one quiet line for the rest. */
 function PlanLimitsGroup() {
+  const t = useT();
   const supported = useStore((s) => s.limitsSupported);
   const providers = useStore((s) => s.providers);
   const limits = useAllLimits(supported);
@@ -217,13 +223,13 @@ function PlanLimitsGroup() {
   return (
     <SettingsGroup
       title={USAGE_LIMITS_TITLE}
-      description={`${limitsSourcesText(limits)}${newest ? ` ${updatedAgoText(newest, now).replace(/^updated/, 'Updated')}.` : ''}`}
-      action={<Button size="sm" variant="ghost" icon={RefreshCw} loading={refreshing} onClick={() => void refresh()}>Refresh</Button>}
+      description={`${limitsSourcesText(limits)}${newest ? ` ${updatedAgoText(newest, now).replace(/^./, (c) => c.toLocaleUpperCase())}.` : ''}`}
+      action={<Button size="sm" variant="ghost" icon={RefreshCw} loading={refreshing} onClick={() => void refresh()}>{t('prefs.common.refresh')}</Button>}
       bare
     >
       {!withLimits.length ? (
         <SettingsEmptyState>
-          {limits.length ? `No plan limits to show. ${quiet}` : 'Nothing read yet. Plan limits show here for Claude Code, Codex and OpenCode Go sign-ins with a subscription.'}
+          {limits.length ? t('prefs.usage.noLimits', { others: quiet }) : t('prefs.usage.nothingRead')}
         </SettingsEmptyState>
       ) : (
         <div className="flex flex-col gap-3">
@@ -247,6 +253,7 @@ const dayText = (date: string): string =>
  * agents used most in the last 30 days. `shown`: the page's own answer when its range is the month (not asked twice).
  */
 function ActivityGroup({ shown }: { shown: UsageSummary | null }) {
+  const t = useT();
   const has = shown?.range === '30d';
   const { data } = useRemembered<UsageSummary>('usage:30d', async () => {
     if (has) return undefined;
@@ -271,20 +278,20 @@ function ActivityGroup({ shown }: { shown: UsageSummary | null }) {
   if (!activity.since) return null;
 
   const describe = (d: ActivityDay): string =>
-    d.unknown ? `Not counted: ${dayText(d.date)}` : d.count ? `${formatTokens(d.count)} tokens on ${dayText(d.date)}` : `Nothing on ${dayText(d.date)}`;
+    d.unknown ? t('prefs.usage.day.unknown', { date: dayText(d.date) }) : d.count ? t('prefs.usage.day.tokens', { tokens: formatTokens(d.count), date: dayText(d.date) }) : t('prefs.usage.day.none', { date: dayText(d.date) });
   return (
-    <SettingsGroup title={USAGE_ACTIVITY_TITLE} description={`Each day your bots worked, counted from ${dayText(activity.since)} on.`} bare>
+    <SettingsGroup title={USAGE_ACTIVITY_TITLE} description={t('prefs.usage.activity.desc', { date: dayText(activity.since) })} bare>
       <SettingsCard divided={false}>
         <GitHubActivity
           fill
           showMonths
           days={activity.days}
           tops={tops}
-          heading={activity.active ? `${formatTokens(activity.tokens)} tokens on ${activity.active} ${activity.active === 1 ? 'day' : 'days'}` : 'Nothing used yet'}
+          heading={activity.active ? tn('prefs.usage.activeDays', activity.active, { tokens: formatTokens(activity.tokens) }) : t('prefs.usage.nothingYet')}
           describe={describe}
-          label="Most used in the last 30 days:"
-          showLabel="Show the agents used most"
-          hideLabel="Hide the agents used most"
+          label={t('prefs.usage.mostUsed')}
+          showLabel={t('prefs.usage.mostUsed.show')}
+          hideLabel={t('prefs.usage.mostUsed.hide')}
           accent="var(--ab-accent)"
           cellSize={11}
           locale={intlLocale()}
@@ -296,57 +303,57 @@ function ActivityGroup({ shown }: { shown: UsageSummary | null }) {
 }
 
 export function UsageSection() {
+  const t = useT();
   const computer = useThisComputer();
   const [range, setRange] = useState<UsageRange>('7d');
   // the last numbers read show at once (lib/remembered.ts, per computer); a fresh read replaces them when it lands
   // (a first look reads weeks of logs: longer than a normal call)
   const { data, loading, reload } = useRemembered<UsageSummary>(`usage:${range}`, () =>
-    call('usage.summary', { range, scope: 'bots' }, { errorTitle: 'Could not read usage', timeoutMs: 120_000 }));
+    call('usage.summary', { range, scope: 'bots' }, { errorTitle: t('prefs.usage.readFailed'), timeoutMs: 120_000 }));
 
-  const phrase = USAGE_RANGES.find((r) => r.id === range)?.phrase ?? '';
-  const t = data?.totals;
+  const phrase = usageRanges().find((r) => r.id === range)?.phrase ?? '';
+  const totals = data?.totals;
   const empty = !!data && data.sources.length === 0;
-  const unused = !!data && !empty && t!.requests === 0;
+  const unused = !!data && !empty && totals!.requests === 0;
   // the agents whose history was found here, as read (before the first answer: none named)
   const found = data ? usageSourceNames(data.sources) : '';
-  const asOf = data ? new Date(`${data.pricesAsOf}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const asOf = data ? new Date(`${data.pricesAsOf}T12:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
   return (
     <div>
       <PlanLimitsGroup />
       <SettingsGroup
         title={USAGE_TITLE}
-        description={`From the agents' own history on ${computer.name}${found ? ` (${found})` : ''}, at API prices. Nothing is sent anywhere.`}
+        description={found ? t('prefs.usage.desc.found', { computer: computer.name, found }) : t('prefs.usage.desc', { computer: computer.name })}
         action={(
           <div className="flex items-center gap-1">
-            <SettingsSegmented label="Time range" value={range} onChange={setRange} options={USAGE_RANGES.map((r) => ({ value: r.id, label: r.label }))} />
-            <Tooltip label="Read again">
-              <Button size="icon-sm" variant="ghost" icon={RefreshCw} aria-label="Read again" loading={loading && !!data} onClick={() => void reload()} />
+            <SettingsSegmented label={t('prefs.usage.range')} value={range} onChange={setRange} options={usageRanges().map((r) => ({ value: r.id, label: r.label }))} />
+            <Tooltip label={t('prefs.usage.readAgain')}>
+              <Button size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} loading={loading && !!data} onClick={() => void reload()} />
             </Tooltip>
           </div>
         )}
         bare
       >
         {!data ? (
-          loading ? <SectionLoading /> : <SettingsEmptyState>Couldn’t read usage.</SettingsEmptyState>
+          loading ? <SectionLoading /> : <SettingsEmptyState>{t('prefs.usage.couldntRead')}</SettingsEmptyState>
         ) : empty ? (
           <SettingsEmptyState>
-            No agent history on {computer.name} yet. Once a bot uses Claude Code, Codex, Grok, OpenCode, GitHub Copilot,
-            Gemini CLI or Pi, its usage shows here.
+            {t('prefs.usage.noHistory', { computer: computer.name })}
           </SettingsEmptyState>
         ) : (
           <div className={cn('flex flex-col gap-3 transition-opacity', loading && 'opacity-60')}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Tile
-                label="Estimated cost"
-                value={formatUsd(t!.costUsd)}
-                sub="At API prices"
+                label={t('prefs.usage.cost')}
+                value={formatUsd(totals!.costUsd)}
+                sub={t('prefs.usage.cost.sub')}
               />
-              <Tile label="Tokens" value={formatTokens(t!.tokens)} sub={`${formatTokens(t!.output)} written · ${formatTokens(t!.cacheRead)} from cache`} />
-              <Tile label="Saved by caching" value={formatUsd(t!.cacheSavingsUsd)} sub={cacheHitRate(t!) ? `${cacheHitRate(t!)} of input came from the cache` : undefined} />
+              <Tile label={t('prefs.usage.col.tokens')} value={formatTokens(totals!.tokens)} sub={t('prefs.usage.tokens.sub', { written: formatTokens(totals!.output), cached: formatTokens(totals!.cacheRead) })} />
+              <Tile label={t('prefs.usage.saved')} value={formatUsd(totals!.cacheSavingsUsd)} sub={cacheHitRate(totals!) ? t('prefs.usage.saved.sub', { rate: cacheHitRate(totals!) }) : undefined} />
             </div>
             {unused ? (
-              <SettingsEmptyState>Your bots used nothing {phrase}.</SettingsEmptyState>
+              <SettingsEmptyState>{t('prefs.usage.unused', { phrase })}</SettingsEmptyState>
             ) : (
               <SettingsCard><UsageChart data={data} /></SettingsCard>
             )}
@@ -359,19 +366,17 @@ export function UsageSection() {
       {data && !empty && !unused ? (
         <>
           <SettingsGroup title={USAGE_BY_MODEL_TITLE} bare>
-            <UsageTable nameLabel="Model" rows={data.models.map((m) => ({ ...m, key: m.model }))} />
+            <UsageTable nameLabel={t('prefs.usage.col.model')} rows={data.models.map((m) => ({ ...m, key: m.model }))} />
           </SettingsGroup>
           <SettingsGroup title={USAGE_BY_AGENT_TITLE} bare>
-            <UsageTable nameLabel="Agent" rows={data.agents.map((a) => ({ ...a, key: a.id }))} />
+            <UsageTable nameLabel={t('prefs.usage.col.agent')} rows={data.agents.map((a) => ({ ...a, key: a.id }))} />
           </SettingsGroup>
         </>
       ) : null}
 
       {data && !empty ? (
         <p className="mt-6 px-4 text-note leading-normal text-muted">
-          Costs are estimates at public API prices (checked {asOf}), or the cost an agent logged itself (Grok, and
-          OpenCode or Pi where they know it), not your bill: on a subscription you pay for the plan. Models without a
-          known price count their tokens only.
+          {t('prefs.usage.footnote', { date: asOf })}
         </p>
       ) : null}
     </div>

@@ -1,4 +1,5 @@
 import { CONTROL_IDLE_MS, type ScreenControl } from '@appubot/protocol';
+import { t } from '../../lib/i18n';
 import type { CloudPhase } from './cloudView';
 import type { QualityLevels } from './desktopQuality';
 
@@ -36,15 +37,15 @@ export function mayStream(o: { cloud: CloudPhase; conn: LinkConn; linkError?: st
 
 /** The card's state and words. */
 export function screenCard(o: { cloud: CloudPhase; conn: LinkConn; linkError?: string; phase: ScreenPhase; why?: string }): ScreenCard {
-  if (linkFailed(o.conn, o.linkError)) return { kind: 'unreachable', title: 'Can’t reach it', line: o.linkError || 'It didn’t answer. Try again in a moment.' };
-  if (o.phase === 'failed') return { kind: 'unreachable', title: 'Can’t reach its screen', line: o.why || 'Its screen didn’t open.' };
-  if (o.phase === 'connected') return { kind: 'live', title: 'Live' };
-  if (o.phase === 'paused') return { kind: 'paused', title: 'Paused', line: 'Paused after a while without you, so it can sleep.' };
-  if (o.phase === 'reconnecting') return { kind: 'reconnecting', title: 'Reconnecting…' };
-  if (o.phase === 'waking' || o.cloud === 'waking' || o.conn === 'connecting' || o.conn === 'reconnecting') return { kind: 'waking', title: 'Waking up…' };
-  if (o.phase === 'linking' || o.phase === 'connecting') return { kind: 'connecting', title: 'Connecting…' };
-  if (ASLEEP.includes(o.cloud) && o.conn !== 'connected') return { kind: 'asleep', title: 'Asleep', line: 'Wake it to watch its screen.' };
-  return { kind: 'connecting', title: 'Connecting…' };
+  if (linkFailed(o.conn, o.linkError)) return { kind: 'unreachable', title: t('cloud.screen.cantReach'), line: o.linkError || t('cloud.screen.noAnswer') };
+  if (o.phase === 'failed') return { kind: 'unreachable', title: t('cloud.screen.cantReachScreen'), line: o.why || t('cloud.screen.didntOpen') };
+  if (o.phase === 'connected') return { kind: 'live', title: t('cloud.screen.live') };
+  if (o.phase === 'paused') return { kind: 'paused', title: t('cloud.screen.pausedTitle'), line: t('cloud.screen.paused') };
+  if (o.phase === 'reconnecting') return { kind: 'reconnecting', title: t('common.reconnecting') };
+  if (o.phase === 'waking' || o.cloud === 'waking' || o.conn === 'connecting' || o.conn === 'reconnecting') return { kind: 'waking', title: t('cloud.screen.wakingUp') };
+  if (o.phase === 'linking' || o.phase === 'connecting') return { kind: 'connecting', title: t('cloud.screen.connecting') };
+  if (ASLEEP.includes(o.cloud) && o.conn !== 'connected') return { kind: 'asleep', title: t('cloud.screen.asleep'), line: t('cloud.screen.wakeToWatch') };
+  return { kind: 'connecting', title: t('cloud.screen.connecting') };
 }
 
 /**
@@ -66,7 +67,7 @@ export const NO_SCREEN_CLOSE = 4404;
  * screen couldn't start (the computer says why just before closing). Null: reconnect as usual.
  */
 export function screenRefused(code: number, said: string | undefined): string | null {
-  return code === NO_SCREEN_CLOSE ? said?.trim() || 'This bot’s screen couldn’t start.' : null;
+  return code === NO_SCREEN_CLOSE ? said?.trim() || t('cloud.screen.botScreenFailed') : null;
 }
 
 /**

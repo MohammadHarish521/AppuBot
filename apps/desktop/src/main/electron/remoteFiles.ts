@@ -17,6 +17,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { safeName } from '../core/services/files';
 import { CLOUD_FILES_DIR, DEFAULT_COPY_MB, MAX_AGE_MS, copyBytes, forgetCloudFiles, sweepCloudFiles } from '../core/services/cloudFiles';
+import { t } from '../core/i18n';
 
 export const REMOTE_FILES_DIR = CLOUD_FILES_DIR;
 /** each computer's share (settings.storage.cloudCopyMb, 500 MB unless changed) */
@@ -76,7 +77,7 @@ export class RemoteFiles {
   /** The copy put in `dir` (Downloads) under its own name, " (2)" and on when that's taken. */
   copyTo(ref: RemoteFileRef, dir: string): string {
     const from = this.cached(ref);
-    if (!from) throw new Error('That file isn’t on this computer yet');
+    if (!from) throw new Error(t('main.remoteFiles.notHere'));
     mkdirSync(dir, { recursive: true });
     const to = uniqueIn(dir, safeName(ref.name));
     copyFileSync(from, to);

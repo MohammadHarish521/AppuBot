@@ -5,6 +5,7 @@ import type { AgentContext, Role } from './auth';
 import type { CoreCtx } from './context';
 import { agentKind } from './services/analytics';
 import { RpcError } from './util';
+import { t } from './i18n';
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
 
@@ -77,7 +78,7 @@ function carriesSecret(params: unknown, key: string): boolean {
 
 /** Throws `forbidden` when the role may not call the method with these params. */
 export function checkRole(method: MethodName, params: unknown, cx: CallCtx): void {
-  const deny = () => { throw new RpcError('forbidden', `Your device is not allowed to call ${method}`); };
+  const deny = () => { throw new RpcError('forbidden', t('main.handlers.notAllowed', { method })); };
   const isAgentMethod = method.startsWith('agent.');
   switch (cx.role) {
     case 'owner':
@@ -258,14 +259,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (cx.role === 'owner') return s.providers.upsert(p);
       // a phone only switches an existing agent on or off: a custom command would run anything on the computer
       const cur = (await s.providers.list()).find((x) => x.id === p.id);
-      if (!cur) throw new RpcError('forbidden', 'Add agents in AppuBot on the computer');
+      if (!cur) throw new RpcError('forbidden', t('main.handlers.addAgentsOnComputer'));
       return s.providers.upsert({ id: cur.id, name: cur.name, description: cur.description, command: cur.command, args: cur.args, env: cur.env, icon: cur.icon, enabled: p.enabled ?? cur.enabled, installHint: cur.installHint });
     },
     'providers.delete': (p) => s.providers.delete(p.id),
     'providers.install': (p) => s.providers.install(p.id),
     'providers.registry': (p) => s.acpRegistry.list(p.refresh),
     'providers.addFromRegistry': (p) => {
-      if (!(ctx.deps.acpRegistry ?? ACP_REGISTRY)) throw new RpcError('invalid_params', 'Adding agents from the ACP registry is off for now.');
+      if (!(ctx.deps.acpRegistry ?? ACP_REGISTRY)) throw new RpcError('invalid_params', t('main.handlers.registryOff'));
       return s.acpRegistry.add(p.id);
     },
     'providers.authenticate': (p, cx) => s.providers.authenticate(p.id, p.methodId, scopeOf(cx)),
@@ -307,7 +308,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'macFiles.status': () => s.macFiles.status(),
     'macFiles.link': (p, cx) => {
       // one person's files for a whole team's bots is nobody's intent: a person's own AppuBot computer only
-      if (cx.member || s.system.cloudLogins()) throw new RpcError('forbidden', 'A team’s computer can’t be linked to one person’s files.');
+      if (cx.member || s.system.cloudLogins()) throw new RpcError('forbidden', t('main.handlers.teamNoMacFiles'));
       return s.macFiles.link(p);
     },
     'macFiles.unlink': () => s.macFiles.unlink(),
@@ -357,19 +358,19 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       // the screen it watches: a bot's own screen's control is that screen's alone
       const own = s.screens.watchedBy(cx.conn.id);
       const computer = own ? own.computer : s.computer;
-      if (!computer) throw new RpcError('unavailable', 'This bot’s screen is asleep. Open it again to take control.');
+      if (!computer) throw new RpcError('unavailable', t('main.handlers.screenAsleep'));
       if (!p.on) {
         computer.releaseControl(key);
         return { ok: true as const, control: computer.control.current(), mine: false };
       }
       const device = cx.deviceId ? s.devices.get(cx.deviceId) : undefined;
-      const control = computer.takeControl({ key, name: device?.name || ctx.deps.hostName || 'Someone', via: 'live' });
+      const control = computer.takeControl({ key, name: device?.name || ctx.deps.hostName || t('main.handlers.someone'), via: 'live' });
       return { ok: true as const, control, mine: true };
     },
     'computer.liveInput': (p, cx) => {
       // a connection that never used Take control is a phone from before it (store builds up to 2026.11.01): its input
       // takes control while nobody holds it, as it did before control existed
-      const legacy = cx.conn && !controlAware.has(cx.conn) ? { name: (cx.deviceId ? s.devices.get(cx.deviceId)?.name : undefined) || 'A phone' } : undefined;
+      const legacy = cx.conn && !controlAware.has(cx.conn) ? { name: (cx.deviceId ? s.devices.get(cx.deviceId)?.name : undefined) || t('main.handlers.aPhone') } : undefined;
       const view = cx.conn ? s.screens.watchedBy(cx.conn.id)?.view : undefined;
       return (view ?? s.liveView).input(p, cx.conn?.id, legacy);
     },
@@ -431,7 +432,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'devices.list': () => s.devices.list(),
     'devices.revoke': (p, cx) => {
       // a team member's phone (full) may remove its own devices, never an admin's or another member's; admins (owner) any
-      if (cx.role === 'full' && cx.member && s.devices.memberOf(p.id) !== cx.member) throw new RpcError('forbidden', 'Only an admin can remove another person’s device.');
+      if (cx.role === 'full' && cx.member && s.devices.memberOf(p.id) !== cx.member) throw new RpcError('forbidden', t('main.handlers.adminOnlyRemove'));
       return s.devices.revoke(p.id);
     },
     'devices.rename': (p) => s.devices.rename(p.id, p.name),
@@ -567,7 +568,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.backups': (p) => s.cloudAccount.backups(p.team),
     'cloudAccount.repair': (p) => s.cloudAccount.repair(p),
     'cloud.export': async () => {
-      if (!ctx.deps.cloud) throw new RpcError('unsupported', 'Download my bots is for an AppuBot Cloud computer; this computer’s files are on its own disk.');
+      if (!ctx.deps.cloud) throw new RpcError('unsupported', t('main.handlers.exportCloudOnly'));
       const r = await s.cloudExport.export();
       return { fileId: r.id, name: r.name, size: r.size };
     },

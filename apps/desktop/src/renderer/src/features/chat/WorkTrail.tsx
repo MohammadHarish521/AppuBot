@@ -37,6 +37,8 @@ import { ChatMarkdown } from './Markdown';
 import { PlanChecklist } from './Notices';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
 import './workTrail.css';
+import { t, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 
 /*
  * Calls often land in a burst. Each arrival waits for the one before it to finish its whole entrance (rail, branch,
@@ -105,7 +107,7 @@ function FoldRegion({ folded, startOpen = false, children }: { folded: boolean; 
 
 /* ---------- the status line ---------- */
 
-const STATUS_ROW = 'group flex w-full min-w-0 items-center gap-1.5 py-1 text-left';
+const STATUS_ROW = 'group flex w-full min-w-0 items-center gap-1.5 py-1 text-start';
 
 /**
  * The line a turn's work folds behind: the bot, and the clock, ticking while it works,
@@ -117,6 +119,7 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
   drop: boolean;
   onToggle: () => void; botId?: string;
 }) {
+  useT();
   const bot = useStore((s) => (botId ? s.bots.find((b) => b.id === botId) : undefined));
   const icon = (
     <span className="relative flex size-4 shrink-0 items-center justify-center">
@@ -133,7 +136,7 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
   // while the bot works the clock shimmers; settled, the line sits with the icons and brightens on hover
   const label = live ? (
     <span ref={syncAnimationsToTimelineOrigin} className="shimmer min-w-0 truncate text-copy text-muted" role="status" aria-live="polite">
-      {waiting ? 'Waiting for you' : <>Working for <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span></>}
+      {waiting ? t('chat.turn.waitingForYou') : <Trans k="chat.turn.workingFor" params={{ time: <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span> }} />}
     </span>
   ) : (
     <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{formatTurnHeaderLabel(turnHeader(msg, endAt))}</span>
@@ -141,7 +144,7 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
   const row = cn(STATUS_ROW, open && drop && 'wt-fold-drop');
   if (!expandable) return <div className={row}>{icon}{label}</div>;
   return (
-    <button type="button" aria-expanded={open} aria-label={open ? 'Hide the work' : 'Show the work'} onClick={onToggle} className={row}>
+    <button type="button" aria-expanded={open} aria-label={open ? t('chat.trail.hideWork') : t('chat.trail.showWork')} onClick={onToggle} className={row}>
       {icon}{label}
     </button>
   );
@@ -280,14 +283,15 @@ const ROW = 'flex min-w-0 items-center gap-1.5 py-1';
 
 /** Reasoning as one dim line; it opens only on purpose, onto the whole thought. */
 function ThoughtStep({ text, streaming }: { text: string; streaming: boolean }) {
+  useT();
   const [open, setOpen] = useState(false);
-  const line = proseSummary(text) || 'Thinking';
+  const line = proseSummary(text) || t('chat.tool.thinking');
   const pulse = streaming ? 'wt-thinking-pulse' : '';
   if (!hasMoreThanSummary(text)) return <div className={ROW}><span className={cn('wt-dim min-w-0 flex-1 truncate text-copy', pulse)}>{line}</span></div>;
   return (
     <div className="flex min-w-0 flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-left')}>
-        <span className={cn('wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy', pulse)}>{open ? 'Thinking' : line}</span>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-start')}>
+        <span className={cn('wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy', pulse)}>{open ? t('chat.tool.thinking') : line}</span>
       </button>
       <DisclosureRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="wt-reasoning text-copy" /></DisclosureRegion>
     </div>
@@ -301,7 +305,7 @@ function NoteStep({ text }: { text: string }) {
   if (!hasMoreThanSummary(text)) return <div className={ROW}><span className="wt-target min-w-0 flex-1 truncate text-copy">{line}</span></div>;
   return (
     <div className="flex min-w-0 flex-col">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-left')}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'text-start')}>
         <span className="wt-target min-w-0 flex-1 truncate text-copy group-hover:text-fg">{line}</span>
       </button>
       <DisclosureRegion open={open} className="min-w-0 pb-2"><ChatMarkdown text={text} variant="muted" className="text-copy" /></DisclosureRegion>
@@ -317,6 +321,7 @@ const FILE_KINDS = new Set<ToolCallPart['kind']>(['read', 'edit', 'delete', 'mov
  * something to show opens onto it.
  */
 const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCallPart; opts: TrailOptions; running: boolean }) {
+  useT();
   const [open, setOpen] = useState(false);
   const state = toolState(part, opts);
   const failed = state === 'rejected';
@@ -343,7 +348,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
         )
       ) : null}
       {added || removed ? <span className="shrink-0 text-note"><DiffStat added={added} removed={removed} /></span> : null}
-      {awaiting ? <span className="shrink-0 text-note text-warning">needs your approval</span> : null}
+      {awaiting ? <span className="shrink-0 text-note text-warning">{t('chat.tool.needsApproval')}</span> : null}
       {meta?.tone === 'cancelled' ? <span className="wt-dim shrink-0 text-note">{meta.text}</span> : null}
       {failed ? <Icon icon={X} size={14} className="wt-fail size-3.5 shrink-0" /> : null}
     </span>
@@ -351,7 +356,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
   return (
     <div className="flex min-w-0 flex-col" title={part.title}>
       {expandable ? (
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'w-full text-left')}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'w-full text-start')}>
           {summary}
           <Chevron open={open} className={cn('opacity-0 transition-[opacity,transform] group-hover:opacity-100 group-focus-visible:opacity-100', open && 'opacity-100', failed && 'wt-fail')} />
         </button>
@@ -377,6 +382,7 @@ function StepRow({ step, opts, streaming }: { step: TrailStep; opts: TrailOption
  * open. While live the open body is a short window pinned to the newest step.
  */
 function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[]; opts: TrailOptions; active: boolean; lastIndex: number }) {
+  useT();
   const [override, setOverride] = useState<boolean | null>(null);
   const waiting = needsApproval(steps, opts.awaiting);
   const open = waiting || (override ?? active);
@@ -415,9 +421,9 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
       <button
         type="button"
         aria-expanded={open}
-        aria-label={open ? `Hide the steps for ${title}` : `Show the steps for ${title}`}
+        aria-label={open ? t('chat.trail.hideSteps', { title }) : t('chat.trail.showSteps', { title })}
         onClick={() => setOverride(!open)}
-        className={cn('group', ROW, 'w-full text-left')}
+        className={cn('group', ROW, 'w-full text-start')}
       >
         {/* the two icons share one box, so the swap is instant: a fade between them leaves both half drawn. The box is
             the status line's 16px (its avatar), so this label starts where "Working" does and the rail drops from its middle */}
@@ -426,7 +432,7 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
           <Chevron open={open} className="absolute opacity-0 group-hover:opacity-100" />
         </span>
         {label}
-        {failed ? <span className="wt-fail shrink-0 text-copy">· {failed} failed</span> : null}
+        {failed ? <span className="wt-fail shrink-0 text-copy">· {t('chat.tool.failedCount', { count: failed })}</span> : null}
       </button>
       <div className="wt-phase-body" data-open={open}>
         {open ? (
@@ -447,9 +453,10 @@ function ActivityGroup({ steps, opts, active, lastIndex }: { steps: TrailStep[];
 
 /** Thinking before the bot has said or done anything else. */
 function InitialThinking({ live }: { live: boolean }) {
+  useT();
   return (
     <div className={ROW}>
-      <span ref={syncAnimationsToTimelineOrigin} className={cn('text-copy text-muted', live && 'shimmer')}>Thinking…</span>
+      <span ref={syncAnimationsToTimelineOrigin} className={cn('text-copy text-muted', live && 'shimmer')}>{t('chat.trail.thinking')}</span>
     </div>
   );
 }
@@ -514,7 +521,7 @@ export const WorkTrail = memo(function WorkTrail({ msg, endAt }: { msg: Message;
       out.push(
         <FoldRegion key={`fold-${foldKey}`} folded={!open} startOpen={settleFromLive && !open}>
           {() => span.map((entry, k) => (
-            <div key={entry.key} className={cn('wt-fold-rail flow-root pl-5', k === span.length - 1 && 'wt-fold-tail')}>
+            <div key={entry.key} className={cn('wt-fold-rail flow-root ps-5', k === span.length - 1 && 'wt-fold-tail')}>
               {row(entry, fold.start + k)}
             </div>
           ))}

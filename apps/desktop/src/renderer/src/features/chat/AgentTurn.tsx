@@ -34,6 +34,8 @@ import { useStore } from '../../lib/store';
 import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
 import { WorkTrail } from './WorkTrail';
 import { Bubble, type BubbleSpot } from './Bubble';
+import { t, tn, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 
 /** How long a turn that just ended keeps its live layout before folding. */
 export const SETTLE_HOLD_MS = 180;
@@ -68,9 +70,9 @@ interface Ctx {
 /** A text message's corners (16px): bubbles of one run join like a messaging app's, the corners between them on the bot's side tightened to 4px. */
 export const BUBBLE_CORNERS: Record<BubbleSpot, string> = {
   only: 'squircle rounded-[16px]',
-  first: 'squircle rounded-[16px] rounded-bl-[4px]',
-  middle: 'squircle rounded-[16px] rounded-l-[4px]',
-  last: 'squircle rounded-[16px] rounded-tl-[4px]',
+  first: 'squircle rounded-[16px] rounded-es-[4px]',
+  middle: 'squircle rounded-[16px] rounded-s-[4px]',
+  last: 'squircle rounded-[16px] rounded-ss-[4px]',
 };
 
 /** The reply's text bubbles in order, each with its place in the run (the corners of a chat's grouped messages). */
@@ -191,6 +193,7 @@ function foldedRows(list: Chunk[], ctx: Ctx): ReactNode[] {
 
 /** Work rows under (or above) a stretch of text; past four open calls the rest hide behind "+N more tool calls". */
 function WorkBlock({ list, ctx, tail, className }: { list: Chunk[]; ctx: Ctx; tail: boolean; className?: string }) {
+  useT();
   const [expanded, setExpanded] = useState(false);
   const cap = capOpenTools(list, { expanded, keep: ctx.live ? 'last' : 'first' });
   const last = list[list.length - 1];
@@ -201,7 +204,7 @@ function WorkBlock({ list, ctx, tail, className }: { list: Chunk[]; ctx: Ctx; ta
       {cap.hidden ? (
         <div className="py-0.5">
           <button type="button" onClick={() => setExpanded((e) => !e)} className="text-copy text-muted hover:text-fg">
-            {expanded ? 'Show less' : `+${cap.hidden} more tool calls`}
+            {expanded ? t('chat.turn.showLess') : tn('chat.turn.moreToolCalls', cap.hidden)}
           </button>
         </div>
       ) : null}
@@ -232,10 +235,11 @@ function Flow({ list, ctx }: { list: Chunk[]; ctx: Ctx }) {
 
 /** "Working for 12s" over a hairline: the counting-up twin of a settled turn's header. */
 function WorkingHeader({ since }: { since: number }) {
+  useT();
   return (
     <div className="mb-2">
-      <div className="-ml-0.5 pb-2 text-copy leading-normal text-muted">
-        Working for <span className="tabular-nums"><LiveElapsed since={since} /></span>
+      <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
+        <Trans k="chat.turn.workingFor" params={{ time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />
       </div>
       <div aria-hidden className="h-px w-full bg-border" />
     </div>
@@ -247,10 +251,10 @@ function WorkingHeader({ since }: { since: number }) {
  * you) and how long it has been at it, like a messaging app's typing indicator. A memo: the reply streaming in above
  * it doesn't draw it again.
  */
-const WORKING_STATES = {
-  working: { label: 'Working', active: true },
-  'needs-you': { label: 'Waiting for you', active: false },
-} as const;
+const workingStates = () => ({
+  working: { label: t('chat.turn.working'), active: true },
+  'needs-you': { label: t('chat.turn.waitingForYou'), active: false },
+});
 
 /**
  * The working row of the answers view, on Rare UI's status line: the bot's avatar, what it is doing in plain words,
@@ -268,11 +272,13 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   /** what the bot is doing now, in plain words */
   step?: string;
 }) {
+  useT();
   const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
   const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
+  const WORKING_STATES = workingStates();
   const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
-  const label = needsYou ? (botId && bot ? `${bot.name} is waiting for you` : WORKING_STATES['needs-you'].label)
-    : botId && bot ? `${bot.name} is working` : (step ?? WORKING_STATES.working.label);
+  const label = needsYou ? (botId && bot ? t('chat.turn.botWaiting', { name: bot.name }) : WORKING_STATES['needs-you'].label)
+    : botId && bot ? t('chat.turn.botWorking', { name: bot.name }) : (step ?? WORKING_STATES.working.label);
   return (
     <AiStatus
       ref={syncAnimationsToTimelineOrigin}
@@ -314,6 +320,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
   const answer = useMemo(() => chunkWork(voiceFirst((answers ? answerOnly(L) : [...L.pinned, ...L.answer]).filter((x) => !(failed && x.part.type === 'system' && x.part.level === 'error')))), [L, answers, failed]);
   const changes = useMemo(() => turnFileChanges(msg.parts), [msg.parts]);
   const [open, setOpen] = useState(false);
+  useT();
   const themed = useMessagesTheme();
   const header = turnHeader(msg, endAt);
   const label = formatTurnHeaderLabel(header);
@@ -330,8 +337,8 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       ) : null}
       {L.hasWork && !answers ? (
         <div className="mb-3">
-          <div className="-ml-0.5 pb-2 text-copy leading-normal text-muted">
-            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-left hover:text-fg">
+          <div className="-ms-0.5 pb-2 text-copy leading-normal text-muted">
+            <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="inline-flex min-w-0 items-center text-start hover:text-fg">
               <span className="inline-flex min-w-0 items-center gap-1">
                 <span>{label}</span>
                 <DisclosureChevron open={open} className="text-muted/70" />
@@ -346,7 +353,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
         // its bubbles, each with its own actions on its right (copy copies that bubble; react reacts to the reply)
         <Flow
           list={answer}
-          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" sentLabel="Replied" /> }}
+          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" replied /> }}
         />
       ) : answer.length ? <Flow list={answer} ctx={ctx} /> : null}
       {/* what went wrong and what fixes it, as a card (never a red line): FailureCard.tsx */}
@@ -357,8 +364,8 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {answerText && !answers ? (
         // the full view: the same actions under the turn, shown while it is hovered; the first pulls left by its own
         // inset so its glyph lines up with the text
-        <div className="group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ml-[0.4375em]">
-          <MessageActions text={answerText} msg={msg} at={endAt} side="right" sentLabel="Replied" className="group-hover/turn:opacity-100" />
+        <div className="group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em]">
+          <MessageActions text={answerText} msg={msg} at={endAt} side="right" replied className="group-hover/turn:opacity-100" />
         </div>
       ) : null}
     </div>
@@ -376,7 +383,7 @@ function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>;
     <div className="flex items-start gap-2">
       <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} still /></span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-1 max-w-full truncate pl-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
+        <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
         {children}
       </div>
     </div>

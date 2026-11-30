@@ -104,7 +104,7 @@ export function Facts({ items }: { items: Fact[] }) {
   return (
     <div className={cn('grid border-t border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]', COLS[Math.min(items.length, 4)])}>
       {items.map((f) => (
-        <div key={f.label} className="min-w-0 px-4 py-3 not-first:border-l not-first:border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]">
+        <div key={f.label} className="min-w-0 px-4 py-3 not-first:border-s not-first:border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]">
           <p className="text-note leading-4 text-muted">{f.label}</p>
           <p className={cn('mt-1 truncate text-copy leading-5 font-semibold tabular-nums', f.tone === 'danger' ? 'text-danger' : f.tone === 'warning' ? 'text-warning' : 'text-fg')}>{f.value}</p>
           {f.meter !== undefined ? <Meter value={f.meter} accent={f.accent} className="mt-2" /> : null}

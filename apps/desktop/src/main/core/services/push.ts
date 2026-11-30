@@ -21,6 +21,7 @@ import {
 import type { CoreCtx } from '../context';
 import type { StoredDevice } from '../store';
 import { errMsg } from '../util';
+import { t } from '../i18n';
 
 /** what a notice says, and about what */
 export interface PushNotice {
@@ -61,10 +62,10 @@ const TEXT_MAX = 240;
 /** What a notice says on a phone: the bot's own words with previews on, else who and what only. */
 export function pushText(n: Pick<PushNotice, 'kind' | 'botName' | 'title' | 'text'>, previews: boolean): { title?: string; body: string } {
   if (!previews) {
-    const what = n.kind === 'needs-you' ? 'needs you' : n.kind === 'failed' ? 'couldn’t finish' : 'finished';
-    return { body: cut(`${n.botName || 'AppuBot'} ${what}`, TEXT_MAX) };
+    const what = n.kind === 'needs-you' ? 'notify.push.needsYou' : n.kind === 'failed' ? 'notify.push.failed' : 'notify.push.finished';
+    return { body: cut(t(what, { name: n.botName || 'AppuBot' }), TEXT_MAX) };
   }
-  return { title: cut(n.title || n.botName || 'AppuBot', TITLE_MAX), body: cut(n.text.trim() || (n.kind === 'failed' ? 'Couldn’t finish' : 'Done'), TEXT_MAX) };
+  return { title: cut(n.title || n.botName || 'AppuBot', TITLE_MAX), body: cut(n.text.trim() || t(n.kind === 'failed' ? 'notify.push.couldntFinish' : 'notify.push.done'), TEXT_MAX) };
 }
 
 /**

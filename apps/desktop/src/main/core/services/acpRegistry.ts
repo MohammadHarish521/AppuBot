@@ -18,10 +18,11 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { z } from 'zod';
-import { machineName, type Provider, type RegistryAgent } from '@appubot/protocol';
+import type { Provider, RegistryAgent } from '@appubot/protocol';
 import { getPathString, killTree, resolveExecutable, spawnCommand, withPath, type ProviderSpec } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
+import { machineParams, t } from '../i18n';
 
 export const REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
 /** A cached registry this young is used as is. */
@@ -113,7 +114,7 @@ async function unpack(url: string, file: string, dir: string, name: string): Pro
       tried.push(c.command);
     }
   }
-  throw new RpcError('internal', `Could not unpack ${name}: none of ${tried.join(', ')} is installed.`);
+  throw new RpcError('internal', t('main.acpRegistry.cantUnpack', { name, tools: tried.join(', ') }));
 }
 
 /** How npm and uv run for a package install (swapped in tests through `deps.packageRunner`). */
@@ -261,7 +262,7 @@ export class AcpRegistryService {
     try {
       cache = await this.load(refresh);
     } catch (e) {
-      error = `Could not reach the ACP registry: ${errMsg(e)}`;
+      error = t('main.acpRegistry.unreachable', { error: errMsg(e) });
       this.ctx.log.warn('acp registry: fetch failed', errMsg(e));
       cache = this.readCache();
     }
@@ -312,13 +313,13 @@ export class AcpRegistryService {
     const cache = await this.load(false).catch(() => this.readCache());
     const entry = cache?.entries.find((e) => e.id === id);
     if (!entry) throw notFound('Registry agent', id);
-    if (BUILTIN_OF[id]) throw new RpcError('invalid_params', `${entry.name} is built into AppuBot: turn it on in Settings › Agents.`);
+    if (BUILTIN_OF[id]) throw new RpcError('invalid_params', t('main.acpRegistry.builtinTurnOn', { name: entry.name }));
     const how = chooseInstall(entry);
-    if (!how) throw new RpcError('invalid_params', `${entry.name} has no build for this ${machineName(process.platform)}.`);
+    if (!how) throw new RpcError('invalid_params', t('main.acpRegistry.noBuild', { name: entry.name, ...machineParams() }));
     const saved = this.ctx.store.providers.get();
     const prev = saved.find((p) => p.id === entry.id);
-    if (prev && prev.registry?.id !== entry.id) throw new RpcError('invalid_params', `You already have an agent with the id "${entry.id}".`);
-    if (this.ctx.runtime.getProviders().some((s) => s.id === entry.id && s.builtin)) throw new RpcError('invalid_params', `${entry.name} is built into AppuBot.`);
+    if (prev && prev.registry?.id !== entry.id) throw new RpcError('invalid_params', t('main.acpRegistry.idTaken', { id: entry.id }));
+    if (this.ctx.runtime.getProviders().some((s) => s.id === entry.id && s.builtin)) throw new RpcError('invalid_params', t('main.acpRegistry.builtin', { name: entry.name }));
 
     let launch: Pick<ProviderSpec, 'command' | 'args' | 'env' | 'installHint'>;
     if (how.kind === 'binary') {
@@ -396,7 +397,7 @@ export class AcpRegistryService {
     if (!exe) {
       const hint = runnerInstallHint(kind);
       const what = kind === 'npx' ? 'npm, which comes with Node.js' : "uv, Python's package manager";
-      throw new RpcError('invalid_params', `${entry.name} installs with ${what}. Install ${kind === 'npx' ? 'Node.js' : 'uv'}${hint ? ` (${hint})` : ''}, then add it again.`);
+      throw new RpcError('invalid_params', hint ? t('main.acpRegistry.needsToolHint', { name: entry.name, what, tool: kind === 'npx' ? 'Node.js' : 'uv', hint }) : t('main.acpRegistry.needsTool', { name: entry.name, what, tool: kind === 'npx' ? 'Node.js' : 'uv' }));
     }
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
@@ -409,7 +410,7 @@ export class AcpRegistryService {
       const root = dirname(dir);
       if (existsSync(root) && !readdirSync(root).length) rmSync(root, { recursive: true, force: true });
       const why = res.output.split('\n').filter((l) => l.trim()).slice(-3).join(' ').slice(0, 400);
-      throw new RpcError('internal', res.ok ? `${entry.name}'s package has no command to run.` : `Could not install ${entry.name} with ${tool}${why ? `: ${why}` : '.'}`);
+      throw new RpcError('internal', res.ok ? t('main.acpRegistry.noCommand', { name: entry.name }) : why ? t('main.acpRegistry.installFailedWhy', { name: entry.name, tool, error: why }) : t('main.acpRegistry.installFailed', { name: entry.name, tool }));
     }
     writeFileSync(join(dir, INSTALLED_MARK), `${spec}\n`);
     this.dropOldVersions(entry);
@@ -429,7 +430,7 @@ export class AcpRegistryService {
 
   private async download(url: string, file: string, sha256: string | undefined, name: string): Promise<void> {
     const res = await this.fetchFn(url, { signal: AbortSignal.timeout(DOWNLOAD_MS) });
-    if (!res.ok || !res.body) throw new RpcError('internal', `Could not download ${name} (${res.status}).`);
+    if (!res.ok || !res.body) throw new RpcError('internal', t('main.acpRegistry.downloadFailed', { name, status: res.status }));
     const hash = createHash('sha256');
     let size = 0;
     const meter = new Transform({
@@ -443,7 +444,7 @@ export class AcpRegistryService {
     await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream), meter, createWriteStream(file));
     const got = hash.digest('hex');
     if (sha256 && got.toLowerCase() !== sha256.toLowerCase()) {
-      throw new RpcError('internal', `${name}'s download doesn't match the registry's checksum, so it was not installed.`);
+      throw new RpcError('internal', t('main.acpRegistry.checksum', { name }));
     }
   }
 }

@@ -6,12 +6,13 @@ import {
   ASR_LEADERBOARD, findVoiceModel, voiceFor,
   type Settings, type VoiceModelId, type VoiceModelStatus,
 } from '@appubot/protocol';
-import { languageChoices, othersLabel, pickVoiceModel, pickedModel, shownLanguage, voiceModelFacts, voiceModelRows, voiceModelSize, type VoiceKind, type VoiceModelRow } from '@appubot/chat-core';
+import { intlLocale, languageChoices, othersLabel, pickVoiceModel, pickedModel, shownLanguage, voiceModelFacts, voiceModelRows, voiceModelSize, type VoiceKind, type VoiceModelRow } from '@appubot/chat-core';
 import { Badge, Button, Icon, Select, Spinner, Switch, cn } from '../../../components/ui';
 import { ChevronLeft, ChevronRight, Download, Play, Square } from '../../../components/ui/icons';
 import { call } from '../../../lib/actions';
 import { native } from '../../../lib/native';
-import { THIS_MACHINE } from '../../../lib/platform';
+import { machineParams, t, useT } from '../../../lib/i18n';
+import { Trans } from '../../../lib/Trans';
 import { pushToast, selectSelectedBot, setState, useStore } from '../../../lib/store';
 import { percent } from '../../voice/models';
 import { readingLanguage, speaker, useReading } from '../../voice/speech';
@@ -35,33 +36,34 @@ async function act(method: 'voice.models.download' | 'voice.models.cancel' | 'vo
   if (st) setState({ voice: st });
 }
 
-const download = (id: VoiceModelId) => act('voice.models.download', id, 'Couldn’t download it');
+const download = (id: VoiceModelId) => act('voice.models.download', id, t('prefs.voice.downloadFailed'));
 
 function languageName(code: string): string {
-  try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) ?? code; } catch { return code; }
+  try { return new Intl.DisplayNames([intlLocale() ?? (navigator.language || 'en')], { type: 'language' }).of(code) ?? code; } catch { return code; }
 }
 
 /** a model's download under its row: progress + Cancel, the error + Retry, or what it still needs */
 function DownloadLine({ m, missing }: { m: VoiceModelStatus | undefined; missing?: string }) {
+  const t = useT();
   if (!m || m.phase === 'ready') return null;
   const line = 'mt-1.5 flex items-center gap-2 text-note';
   if (m.phase === 'downloading') {
     const p = m.progress ?? 0;
     return (
       <span className={line}>
-        <span className="shrink-0 text-muted tabular-nums">Downloading… {percent(p)}</span>
-        <span className="h-1 w-full max-w-40 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Download" aria-valuenow={Math.round(p * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <span className="shrink-0 text-muted tabular-nums">{t('prefs.voice.downloading', { percent: percent(p) })}</span>
+        <span className="h-1 w-full max-w-40 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label={t('prefs.voice.downloadAria')} aria-valuenow={Math.round(p * 100)} aria-valuemin={0} aria-valuemax={100}>
           <span className="block h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: percent(p) }} />
         </span>
-        <button type="button" className="shrink-0 text-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => void act('voice.models.cancel', m.id, 'Couldn’t cancel the download')}>Cancel</button>
+        <button type="button" className="shrink-0 text-muted underline-offset-2 hover:text-fg hover:underline" onClick={() => void act('voice.models.cancel', m.id, t('prefs.voice.cancelFailed'))}>{t('common.cancel')}</button>
       </span>
     );
   }
   if (m.phase === 'error') {
     return (
       <span className={line}>
-        <span className="min-w-0 text-danger">{m.message ?? 'The download failed.'}</span>
-        <button type="button" className="shrink-0 font-medium text-fg underline-offset-2 hover:underline" onClick={() => void download(m.id)}>Retry</button>
+        <span className="min-w-0 text-danger">{m.message ?? t('prefs.voice.failed')}</span>
+        <button type="button" className="shrink-0 font-medium text-fg underline-offset-2 hover:underline" onClick={() => void download(m.id)}>{t('prefs.voice.retry')}</button>
       </span>
     );
   }
@@ -69,27 +71,28 @@ function DownloadLine({ m, missing }: { m: VoiceModelStatus | undefined; missing
   return (
     <span className={line}>
       <span className="text-muted">{missing} · {voiceModelSize(m.bytes)}</span>
-      <button type="button" className="shrink-0 font-medium text-fg underline-offset-2 hover:underline" onClick={() => void download(m.id)}>Download now</button>
+      <button type="button" className="shrink-0 font-medium text-fg underline-offset-2 hover:underline" onClick={() => void download(m.id)}>{t('prefs.voice.downloadNow')}</button>
     </span>
   );
 }
 
 /** Plays a sample sentence in the chosen voice. */
 function ListenButton({ botName }: { botName: string }) {
+  const t = useT();
   const playing = useReading((r) => r.owner === PREVIEW);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     const off = speaker.on({
       start: (o) => { if (o === PREVIEW) setLoading(false); },
       idle: (o) => { if (o === PREVIEW) setLoading(false); },
-      error: (o, message) => { if (o === PREVIEW) pushToast({ title: 'Couldn’t play the sample', body: message, level: 'error' }); },
+      error: (o, message) => { if (o === PREVIEW) pushToast({ title: t('prefs.voice.sampleFailed'), body: message, level: 'error' }); },
     });
     return () => { off(); speaker.stop(PREVIEW); };
   }, []);
   if (playing || loading) {
     return (
       <Button size="sm" variant="ghost" icon={playing ? Square : undefined} onClick={() => { speaker.stop(PREVIEW); setLoading(false); }}>
-        {loading ? <Spinner size={12} /> : null}Stop
+        {loading ? <Spinner size={12} /> : null}{t('composer.stop')}
       </Button>
     );
   }
@@ -103,7 +106,7 @@ function ListenButton({ botName }: { botName: string }) {
         speaker.enqueue(PREVIEW, line, readingLanguage(line));
       }}
     >
-      Listen
+      {t('prefs.voice.listen')}
     </Button>
   );
 }
@@ -114,8 +117,13 @@ function ModelCredit({ id }: { id: VoiceModelId }) {
   if (!m?.credit.by) return null;
   return (
     <span className="block text-note text-muted">
-      {m.name} by {m.credit.by}{m.credit.note ? ` (${m.credit.note})` : ''} ·{' '}
-      <button type="button" className="text-link hover:underline" onClick={() => void native().openExternal(m.credit.url)}>{m.credit.license}</button>
+      <Trans
+        k={m.credit.note ? 'prefs.voice.creditNote' : 'prefs.voice.credit'}
+        params={{
+          name: m.name, by: m.credit.by, note: m.credit.note ?? '',
+          license: <button type="button" className="text-link hover:underline" onClick={() => void native().openExternal(m.credit.url)}>{m.credit.license}</button>,
+        }}
+      />
     </span>
   );
 }
@@ -128,15 +136,16 @@ function pick(kind: VoiceKind, m: VoiceModelStatus, v: VoiceSettings): void {
 
 /** A row's right side: In use, its download (size), how far it is, or Use for one already here (the picked one too, while another stands in). */
 function RowAction({ row, onPick }: { row: VoiceModelRow; onPick: () => void }) {
+  const t = useT();
   const m = row.status;
   // its progress and Cancel are under its facts
   if (m.phase === 'downloading') return <span className="text-ui text-muted tabular-nums">{percent(m.progress ?? 0)}</span>;
   if (row.inUse) {
-    return <span className="inline-flex items-center gap-1.5 text-ui font-medium text-accent-strong"><span className="size-1.5 rounded-full bg-current" />In use</span>;
+    return <span className="inline-flex items-center gap-1.5 text-ui font-medium text-accent-strong"><span className="size-1.5 rounded-full bg-current" />{t('prefs.voice.inUse')}</span>;
   }
-  if (m.phase === 'ready') return <Button size="xs" variant="secondary" onClick={(e) => { e.stopPropagation(); onPick(); }}>Use</Button>;
+  if (m.phase === 'ready') return <Button size="xs" variant="secondary" onClick={(e) => { e.stopPropagation(); onPick(); }}>{t('prefs.voice.use')}</Button>;
   return (
-    <Button size="xs" variant="secondary" icon={Download} aria-label={`Download ${row.info.name}, ${voiceModelSize(m.bytes)}`} onClick={(e) => { e.stopPropagation(); onPick(); }}>
+    <Button size="xs" variant="secondary" icon={Download} aria-label={t('prefs.voice.downloadModel', { name: row.info.name, size: voiceModelSize(m.bytes) })} onClick={(e) => { e.stopPropagation(); onPick(); }}>
       {voiceModelSize(m.bytes)}
     </Button>
   );
@@ -172,6 +181,7 @@ function ModelRowView({ row, onPick }: { row: VoiceModelRow; onPick: () => void 
 
 /** "All speech models" / "All voices": every model of a kind, the ones that don't speak English folded at the end. */
 function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: VoiceModelStatus[]; v: VoiceSettings; onBack: () => void }) {
+  const t = useT();
   const [more, setMore] = useState(false);
   const moreId = useId();
   const { rows, others } = voiceModelRows(kind, models, v);
@@ -179,8 +189,8 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
   const view = (r: VoiceModelRow) => <ModelRowView key={r.info.id} row={r} onPick={() => pick(kind, r.status, v)} />;
   return (
     <div className="space-y-4">
-      <div className="-ml-2 flex items-center gap-1">
-        <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label="Back to Voice" onClick={onBack} />
+      <div className="-ms-2 flex items-center gap-1">
+        <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label={t('prefs.voice.back')} onClick={onBack} />
         <h2 className="text-title font-semibold text-fg">{title}</h2>
       </div>
       <SettingsCard>
@@ -192,7 +202,7 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
               aria-expanded={more}
               aria-controls={moreId}
               onClick={() => setMore((o) => !o)}
-              className={cn(SETTINGS_ROW, 'flex w-full items-center gap-2 text-left text-copy text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]')}
+              className={cn(SETTINGS_ROW, 'flex w-full items-center gap-2 text-start text-copy text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]')}
             >
               <span className="flex-1">{othersLabel(others.length)}</span>
               <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150', more && 'rotate-90')} />
@@ -203,10 +213,14 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
       </SettingsCard>
       {kind === 'stt' ? (
         <p className="text-note leading-normal text-muted">
-          Wrong words: the{' '}
-          <button type="button" className="text-link hover:underline" onClick={() => void native().openExternal(ASR_LEADERBOARD.url)}>Open ASR Leaderboard</button>
-          ’s English average, {new Date(`${ASR_LEADERBOARD.asOf}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. Wait: measured on a Mac with Apple silicon.
-          Everything runs on {THIS_MACHINE}; nothing you say leaves it.
+          <Trans
+            k="prefs.voice.legend"
+            params={{
+              ...machineParams(),
+              leaderboard: <button type="button" className="text-link hover:underline" onClick={() => void native().openExternal(ASR_LEADERBOARD.url)}>Open ASR Leaderboard</button>,
+              date: new Date(`${ASR_LEADERBOARD.asOf}T12:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' }),
+            }}
+          />
         </p>
       ) : null}
     </div>
@@ -215,6 +229,7 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
 
 /** What's downloaded, folded: one quiet line each with its size and Remove. */
 function Storage({ models }: { models: VoiceModelStatus[] }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const { models: stored, bytes } = storedModels(models);
@@ -228,10 +243,10 @@ function Storage({ models }: { models: VoiceModelStatus[] }) {
           aria-controls={bodyId}
           onClick={() => setOpen((o) => !o)}
           // the focus ring sits inside the button: an outline outside it would be clipped by the card into a stray line
-          className={cn(SETTINGS_ROW, 'flex w-full items-center gap-2 text-left outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]')}
+          className={cn(SETTINGS_ROW, 'flex w-full items-center gap-2 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]')}
         >
           <span className={cn('flex-1', SETTINGS_ROW_TITLE)}>
-            Voice files <span className="font-normal text-muted">· {voiceModelSize(bytes)}</span>
+            {t('prefs.voice.files')} <span className="font-normal text-muted">· {voiceModelSize(bytes)}</span>
           </span>
           <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150', open && 'rotate-90')} />
         </button>
@@ -241,7 +256,7 @@ function Storage({ models }: { models: VoiceModelStatus[] }) {
               <div key={m.id} className="flex items-center gap-2 px-4 py-1.5 text-copy">
                 <span className="min-w-0 flex-1 truncate text-fg-2">{storedLabel(m)}</span>
                 <span className="text-note text-muted tabular-nums">{voiceModelSize(m.bytes)}</span>
-                <Button size="xs" variant="ghost" className="text-muted" onClick={() => void act('voice.models.remove', m.id, 'Couldn’t remove it')}>Remove</Button>
+                <Button size="xs" variant="ghost" className="text-muted" onClick={() => void act('voice.models.remove', m.id, t('prefs.voice.removeFailed'))}>{t('prefs.voice.remove')}</Button>
               </div>
             ))}
           </div>
@@ -252,6 +267,7 @@ function Storage({ models }: { models: VoiceModelStatus[] }) {
 }
 
 export function VoiceSection() {
+  const t = useT();
   const settings = useStore((s) => s.settings);
   const status = useStore((s) => s.voice);
   const botName = useStore((s) => selectSelectedBot(s)?.name ?? s.bots[0]?.name ?? 'Appu');
@@ -266,7 +282,7 @@ export function VoiceSection() {
   if (!status || (!status.supported && !speaksOnly)) {
     return (
       <SettingsGroup bare>
-        <SettingsEmptyState>{status?.reason ?? (status ? `Speech can’t run on ${THIS_MACHINE}.` : 'Voice needs a newer version of AppuBot.')}</SettingsEmptyState>
+        <SettingsEmptyState>{status?.reason ?? (status ? t('prefs.voice.cantRun', machineParams()) : t('prefs.voice.needsUpdate'))}</SettingsEmptyState>
       </SettingsGroup>
     );
   }
@@ -286,28 +302,28 @@ export function VoiceSection() {
   const voice = voiceFor(ttsId, v.voice);
   const picker = (kind: VoiceKind, name: string | undefined, label: string) => (
     <Button size="sm" variant="secondary" iconRight={ChevronRight} aria-label={`${label}: ${name ?? ''}`} onClick={() => setBrowsing(kind)}>
-      {name ?? 'Choose'}
+      {name ?? t('prefs.voice.choose')}
     </Button>
   );
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title="Speech" description={speaksOnly ? 'This computer reads replies aloud. In voice mode, your words are heard on the device you talk on.' : undefined}>
+      <SettingsGroup title={t('prefs.voice.speech')} description={speaksOnly ? t('prefs.voice.speaksOnly') : undefined}>
         {speaksOnly ? null : <SettingRow
           title={SPEECH_MODEL_TITLE}
           description={<>
-            <span className="block">Bots hear you on {THIS_MACHINE}. Nothing you say leaves it.</span>
-            <DownloadLine m={hearing} missing="Downloads the first time you talk" />
+            <span className="block">{t('prefs.voice.hearsHere', machineParams())}</span>
+            <DownloadLine m={hearing} missing={t('prefs.voice.downloadsFirstTalk')} />
             <ModelCredit id={sttId as VoiceModelId} />
           </>}
         >
           {picker('stt', sttInfo?.name ?? hearing?.name, SPEECH_MODEL_TITLE)}
         </SettingRow>}
         {languages.length && !speaksOnly ? (
-          <SettingRow title={WHICH_LANGUAGE_TITLE} description={languages[0] === 'auto' ? 'Automatic works it out each time you talk.' : `${sttInfo?.name ?? 'This model'} needs to know which one you speak.`}>
+          <SettingRow title={WHICH_LANGUAGE_TITLE} description={languages[0] === 'auto' ? t('prefs.voice.language.auto') : sttInfo?.name ? t('prefs.voice.language.needs', { name: sttInfo.name }) : t('prefs.voice.language.needsThis')}>
             <Select aria-label={WHICH_LANGUAGE_TITLE} fit value={shown} onChange={(e) => updateVoice(v, { language: e.target.value })}>
-              {languages.map((code) => ({ code, name: code === 'auto' ? 'Automatic' : languageName(code) }))
-                .sort((a, b) => (a.code === 'auto' ? -1 : b.code === 'auto' ? 1 : a.name.localeCompare(b.name)))
+              {languages.map((code) => ({ code, name: code === 'auto' ? t('prefs.voice.automatic') : languageName(code) }))
+                .sort((a, b) => (a.code === 'auto' ? -1 : b.code === 'auto' ? 1 : a.name.localeCompare(b.name, intlLocale())))
                 .map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </Select>
           </SettingRow>
@@ -316,14 +332,14 @@ export function VoiceSection() {
         <SettingRow
           title={VOICE_MODEL_TITLE}
           description={<>
-            <span className="block">What reads your bots’ replies aloud.</span>
-            <DownloadLine m={voiceModel} missing="Downloads the first time a bot talks" />
+            <span className="block">{t('prefs.voice.voiceModel.desc')}</span>
+            <DownloadLine m={voiceModel} missing={t('prefs.voice.downloadsFirstReply')} />
             <ModelCredit id={ttsId as VoiceModelId} />
           </>}
         >
           {picker('tts', ttsInfo?.name ?? voiceModel?.name, VOICE_MODEL_TITLE)}
         </SettingRow>
-        <SettingRow title={SPEECH_VOICE_TITLE} description="How your bots sound when they talk back.">
+        <SettingRow title={SPEECH_VOICE_TITLE} description={t('prefs.voice.voice.desc')}>
           {!voiceModel || voiceModel.phase === 'ready' ? (
             <>
               <ListenButton botName={botName} />
@@ -333,13 +349,13 @@ export function VoiceSection() {
             </>
           ) : voiceModel.phase === 'missing' ? (
             <Button size="sm" variant="secondary" icon={Download} onClick={() => void download(voiceModel.id)}>
-              Download voice ({voiceModelSize(voiceModel.bytes)})
+              {t('prefs.voice.downloadVoice', { size: voiceModelSize(voiceModel.bytes) })}
             </Button>
           ) : null}
         </SettingRow>
 
         {/* a voice message has to be heard before it can be answered: only where the computer hears */}
-        {speaksOnly ? null : <SettingRow title={TELEGRAM_VOICE_TITLE} description="When you send a bot a voice message on Telegram, it answers with one too. The text always comes along.">
+        {speaksOnly ? null : <SettingRow title={TELEGRAM_VOICE_TITLE} description={t('prefs.voice.telegram.desc')}>
           <Switch label={TELEGRAM_VOICE_TITLE} checked={v.telegramVoiceReplies} onChange={(telegramVoiceReplies) => updateVoice(v, { telegramVoiceReplies })} />
         </SettingRow>}
       </SettingsGroup>

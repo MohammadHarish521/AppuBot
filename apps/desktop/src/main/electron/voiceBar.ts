@@ -10,6 +10,7 @@
 import { join } from 'node:path';
 import { BrowserWindow, ipcMain, screen, shell } from 'electron';
 import { browserMayOpen, mainWindow, showMainWindow } from './window';
+import { t } from '../core/i18n';
 
 let bar: BrowserWindow | null = null;
 let botId: string | null = null;
@@ -60,7 +61,7 @@ export function openVoiceBar(bot: string): void {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    title: 'AppuBot call',
+    title: t('main.voiceBar.title'),
     // macOS: an NSPanel floats over full-screen apps without taking the app's other windows along
     ...(process.platform === 'darwin' ? { type: 'panel' as const, hiddenInMissionControl: true } : {}),
     webPreferences: {

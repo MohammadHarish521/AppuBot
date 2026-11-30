@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowUp, Info } from '../../components/ui/icons';
 import { BotAvatar, Icon, cn } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, useT } from '../../lib/i18n';
 import { APPU_ORANGE } from './art';
 import { MockReply, MockScreen, MockSent, MockStatus } from './mocks';
 import { DEMO_ACK_MS, DEMO_BOT_NAME, DEMO_TYPED_REPLY, demoGreeting, demoJobFor, demoTimeline, jobsLeft, type DemoJob } from './demoScript';
@@ -25,10 +25,12 @@ const SCREEN_WIDTH = 420;
  * Anything else typed gets an honest "this is a demo". Set up AppuBot goes on to where the bots work.
  */
 export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+  const t = useT();
+  const { machine } = machineParams();
   const seq = useRef(0);
   const nextId = () => ++seq.current;
   const [items, setItems] = useState<Item[]>(() => {
-    const greeting = demoGreeting(MACHINE);
+    const greeting = demoGreeting(machineParams().machine);
     return greeting.map((text, i) => ({ id: nextId(), kind: 'bot', text, spot: spots(greeting.length)[i]! }));
   });
   const [done, setDone] = useState<string[]>([]);
@@ -36,7 +38,7 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
   const [draft, setDraft] = useState('');
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => () => { for (const t of timers.current) clearTimeout(t); }, []);
+  useEffect(() => () => { for (const timer of timers.current) clearTimeout(timer); }, []);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }); }, [items]);
   const later = (ms: number, fn: () => void) => { timers.current.push(setTimeout(fn, ms)); };
   const add = (...more: Item[]) => setItems((xs) => [...xs, ...more]);
@@ -45,16 +47,16 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
   const run = (job: DemoJob) => {
     setBusy(true);
     add({ id: nextId(), kind: 'me', text: job.ask });
-    const t = demoTimeline(job);
+    const plan = demoTimeline(job);
     const statusId = nextId();
     const screenId = nextId();
     later(DEMO_ACK_MS, () => add({ id: statusId, kind: 'status', text: job.steps[0]!, done: false }, { id: screenId, kind: 'screen', job, step: 0 }));
     job.steps.forEach((step, i) => {
       if (i === 0) return;
-      later(t.steps[i]!, () => setItems((xs) => xs.map((x) => (x.id === statusId ? { ...x, text: step } : x.id === screenId && x.kind === 'screen' ? { ...x, step: i } : x))));
+      later(plan.steps[i]!, () => setItems((xs) => xs.map((x) => (x.id === statusId ? { ...x, text: step } : x.id === screenId && x.kind === 'screen' ? { ...x, step: i } : x))));
     });
-    later(t.reply, () => {
-      setItems((xs) => xs.map((x) => (x.id === statusId ? { ...x, text: 'Done', done: true } : x.id === screenId && x.kind === 'screen' ? { ...x, step: job.steps.length } : x)));
+    later(plan.reply, () => {
+      setItems((xs) => xs.map((x) => (x.id === statusId ? { ...x, text: t('onboarding.demo.done'), done: true } : x.id === screenId && x.kind === 'screen' ? { ...x, step: job.steps.length } : x)));
       say(job.reply);
       setDone((d) => [...d, job.id]);
       setBusy(false);
@@ -84,16 +86,16 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <span className="text-[17px] leading-[22px] font-semibold text-fg">{DEMO_BOT_NAME}</span>
-              <span className="ab-pill flex h-[21px] items-center rounded-[6px] bg-accent-soft px-2 text-[12px] font-semibold text-accent">Demo</span>
+              <span className="ab-pill flex h-[21px] items-center rounded-[6px] bg-accent-soft px-2 text-[12px] font-semibold text-accent">{t('onboarding.demo.tag')}</span>
             </div>
-            <div className={cn('text-[13px] leading-[17px]', busy ? 'text-accent' : 'text-muted')}>{busy ? 'Working' : 'No account needed'}</div>
+            <div className={cn('text-[13px] leading-[17px]', busy ? 'text-accent' : 'text-muted')}>{busy ? t('onboarding.demo.working') : t('onboarding.demo.noAccount')}</div>
           </div>
         </div>
 
         <div ref={list} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto py-4">
           <div className="squircle mb-1.5 flex items-start gap-2 rounded-[16px] bg-surface p-3 shadow-[0_0_0_1px_var(--ab-border-subtle)]">
             <Icon icon={Info} size={16} className="mt-px shrink-0 text-fg-2" />
-            <p className="text-[13.5px] leading-[19px] text-fg-2">This is a demo. The replies are written in advance and nothing leaves this {MACHINE}. Real bots work on this {MACHINE} or on a cloud computer.</p>
+            <p className="text-[13.5px] leading-[19px] text-fg-2">{t('onboarding.demo.note', { machine })}</p>
           </div>
           {items.map((it) => (
             <motion.div key={it.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.26, ease: [0.25, 1, 0.5, 1] }}
@@ -110,21 +112,21 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
           {left.length && !busy ? (
             <div className="flex flex-col items-end gap-1.5">
               {left.map((j) => (
-                <button key={j.id} type="button" onClick={() => send(j.ask)} aria-label={`Ask: ${j.ask}`}
-                  className="ab-press squircle max-w-[80%] rounded-[16px] bg-surface px-3.5 py-2 text-left text-[14.5px] leading-5 text-fg shadow-[0_0_0_1px_var(--ab-border-subtle)] hover:bg-surface-2">
+                <button key={j.id} type="button" onClick={() => send(j.ask)} aria-label={t('onboarding.demo.askAria', { ask: j.ask })}
+                  className="ab-press squircle max-w-[80%] rounded-[16px] bg-surface px-3.5 py-2 text-start text-[14.5px] leading-5 text-fg shadow-[0_0_0_1px_var(--ab-border-subtle)] hover:bg-surface-2">
                   {j.ask}
                 </button>
               ))}
             </div>
           ) : null}
           <form onSubmit={(e) => { e.preventDefault(); send(draft); }}
-            className="squircle flex items-center gap-2 rounded-[22px] bg-surface py-1.5 pr-1.5 pl-4 shadow-[0_0_0_1px_var(--ab-border-subtle)]">
+            className="squircle flex items-center gap-2 rounded-[22px] bg-surface py-1.5 pe-1.5 ps-4 shadow-[0_0_0_1px_var(--ab-border-subtle)]">
             <input
               value={draft} onChange={(e) => setDraft(e.target.value)}
-              placeholder={`Message ${DEMO_BOT_NAME} (demo)`} aria-label={`Message ${DEMO_BOT_NAME}, a demo bot`}
+              placeholder={t('onboarding.demo.placeholder', { name: DEMO_BOT_NAME })} aria-label={t('onboarding.demo.inputAria', { name: DEMO_BOT_NAME })}
               className="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] text-fg outline-none placeholder:text-muted"
             />
-            <button type="submit" disabled={!canSend} aria-label="Send"
+            <button type="submit" disabled={!canSend} aria-label={t('onboarding.demo.send')}
               className={cn('flex size-9 shrink-0 items-center justify-center rounded-full transition-colors', canSend ? 'bg-fg text-bg' : 'bg-surface-2 text-muted')}>
               <Icon icon={ArrowUp} size={18} />
             </button>
@@ -132,7 +134,7 @@ export function DemoStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
         </div>
       </div>
       <footer className="flex shrink-0 flex-col items-center px-10 pt-4 pb-7 [@media(max-height:760px)]:pb-4">
-        <Cta title="Set up AppuBot" onClick={onNext} />
+        <Cta title={t('onboarding.demo.setUp')} onClick={onNext} />
       </footer>
     </div>
   );

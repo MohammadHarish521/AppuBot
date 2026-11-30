@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { groupChats, transferLimit, type Exportable, type ExportableBot, type Group, type GroupMessage, type SharedSkillText } from '@appubot/protocol';
 import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { useStore } from '../../lib/store';
+import { t } from '../../lib/i18n';
 import { cloudClientReady, useCloudLink } from '../cloud/cloudClient';
 import { useThisComputer } from '../cloud/thisComputer';
 import { LONG_MS, blobFrom, uploadTo } from '../bots/MoveBotDialog';
@@ -90,7 +91,7 @@ export function useTransfer(o: { only?: (item: ExportableBot) => boolean } = {})
     setLoadError('');
     localGateway().call('bots.exportable', {}, { timeoutMs: 60_000 }).then(setRaw, (e: unknown) => {
       const msg = errorMessage(e);
-      setLoadError(/unknown_method|Unknown method/i.test(msg) ? 'AppuBot on this Mac needs a restart to transfer bots (Settings › About).' : `Couldn’t read this Mac’s bots: ${msg}`);
+      setLoadError(/unknown_method|Unknown method/i.test(msg) ? t('transfer.needsRestartBots') : t('transfer.readBotsFailed', { error: msg }));
     });
     // this Mac's groups (an AppuBot here from before groups has none to bring)
     localGateway().call('groups.list', {}).then(setMacGroups, () => setMacGroups([]));
@@ -127,9 +128,9 @@ export function useTransfer(o: { only?: (item: ExportableBot) => boolean } = {})
       exportBot: (id, include, sharedSkills) => src.call('bots.export', { id, include, ...(sharedSkills.length ? { sharedSkills } : {}) }, { timeoutMs: LONG_MS }),
       carry: async (file, name) => {
         let blob: Blob;
-        try { blob = await blobFrom(src, 'local', file); } catch (e) { throw new Error(`Couldn’t read the bot’s bundle on this Mac: ${errorMessage(e)}`); }
+        try { blob = await blobFrom(src, 'local', file); } catch (e) { throw new Error(t('transfer.readBundleFailed', { error: errorMessage(e) })); }
         try { return await uploadTo(dst, blob, file.name); } catch (e) {
-          throw new Error(sizeRefusalText(e, { name, bytes: file.size, target: target.name }) ?? `Couldn’t send it to ${target.name}: ${errorMessage(e)}`);
+          throw new Error(sizeRefusalText(e, { name, bytes: file.size, target: target.name }) ?? t('transfer.sendFailed', { computer: target.name, error: errorMessage(e) }));
         }
       },
       // routines arrive switched off (the Mac keeps running its own) unless this is a move
@@ -156,7 +157,7 @@ export function useTransfer(o: { only?: (item: ExportableBot) => boolean } = {})
     let wires: TransferIo;
     try { wires = await io(!!o.routinesOn); } catch (e) {
       setRunning(false);
-      const failed: Record<string, ItemState> = Object.fromEntries(items.map((i) => [i.key, { ...(states[i.key] ?? initialState(i)), status: i.kind === 'skip' ? 'skipped' as const : 'failed' as const, error: `Couldn’t reach ${target.name}: ${errorMessage(e)}` }]));
+      const failed: Record<string, ItemState> = Object.fromEntries(items.map((i) => [i.key, { ...(states[i.key] ?? initialState(i)), status: i.kind === 'skip' ? 'skipped' as const : 'failed' as const, error: t('transfer.reachFailed', { computer: target.name, error: errorMessage(e) }) }]));
       setStates((st) => ({ ...st, ...failed }));
       return failed;
     }

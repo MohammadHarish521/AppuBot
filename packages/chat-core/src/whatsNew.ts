@@ -6,6 +6,7 @@
  * one number (1107) is above any month (≤12). A release's notes may be written under an earlier version than the one
  * it ships as: an installed version shows the newest notes at or below it.
  */
+import { intlLocale } from './i18n';
 
 export interface ReleaseFeature {
   /** unique within its release */
@@ -84,8 +85,6 @@ export function whatsNewOpensNow(s: WhatsNewOpenState): boolean {
   return s.pending && s.onboarded && s.loaded && s.inFront && !s.covered;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** The day a version was released, as year, month and day: 2026.10.27 and 2026.1107.2 are dates; other versions aren't. */
 export function versionDay(version: string): { year: number; month: number; day: number } | undefined {
   const old = /^(\d{4})\.(\d{1,2})\.(\d{1,2})$/.exec(version);
@@ -99,5 +98,5 @@ export function versionDay(version: string): { year: number; month: number; day:
 /** "2026.10.27" and "2026.1027.2" → "Oct 27, 2026"; other versions as they are */
 export function releaseDate(version: string): string {
   const d = versionDay(version);
-  return d ? `${MONTHS[d.month - 1]} ${d.day}, ${d.year}` : version;
+  return d ? new Date(Date.UTC(d.year, d.month - 1, d.day)).toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : version;
 }

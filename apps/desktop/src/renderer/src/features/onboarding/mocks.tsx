@@ -12,6 +12,7 @@ import { Bell, Check, Clock, Hand, Repeat, Telegram } from '../../components/ui/
 import { BotAvatar, Icon, cn } from '../../components/ui';
 import { APPU_ORANGE } from './art';
 import { DEMO_BOT_NAME, type DemoScreen } from './demoScript';
+import { t } from '../../lib/i18n';
 
 const calm = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -39,8 +40,8 @@ export function useSteps(count: number, ms: number, o: { hold?: number; playing?
     if (still) return;
     setTick(0);
     const total = count + (o.hold ?? 2);
-    const t = setInterval(() => setTick((k) => (k + 1) % total), ms);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setTick((k) => (k + 1) % total), ms);
+    return () => clearInterval(timer);
   }, [still, count, ms, o.hold]);
   return still ? count - 1 : Math.min(tick, count - 1);
 }
@@ -68,9 +69,9 @@ export function MockSent({ text }: { text: string }) {
 
 const CORNERS = {
   only: 'rounded-[16px]',
-  first: 'rounded-[16px] rounded-bl-[4px]',
-  middle: 'rounded-[16px] rounded-l-[4px]',
-  last: 'rounded-[16px] rounded-tl-[4px]',
+  first: 'rounded-[16px] rounded-es-[4px]',
+  middle: 'rounded-[16px] rounded-s-[4px]',
+  last: 'rounded-[16px] rounded-ss-[4px]',
 } as const;
 
 /** A bot's bubble. */
@@ -95,7 +96,7 @@ export function MockChatHeader({ working }: { working: boolean }) {
       <BotAvatar shape="circle" color={APPU_ORANGE} size={30} mood={working ? 'working' : 'rest'} compact />
       <div className="min-w-0 flex-1">
         <div className="text-[15px] leading-[19px] font-semibold text-fg">{DEMO_BOT_NAME}</div>
-        <div className={cn('text-[12px] leading-4', working ? 'text-accent' : 'text-muted')}>{working ? 'Working' : 'Ready'}</div>
+        <div className={cn('text-[12px] leading-4', working ? 'text-accent' : 'text-muted')}>{working ? t('onboarding.demo.working') : t('onboarding.mock.ready')}</div>
       </div>
     </div>
   );
@@ -103,7 +104,7 @@ export function MockChatHeader({ working }: { working: boolean }) {
 
 /* ---------- slide a: give a bot a job ---------- */
 
-const CHAT_STEPS = ['Opening the browser', 'Reading reviews on 4 sites', 'Writing your summary'];
+const CHAT_STEPS = () => [t('onboarding.demo.research.step1'), t('onboarding.demo.research.step2'), t('onboarding.demo.research.step4')];
 
 /** A job sent, worked on and answered, over and over. */
 export function MockChat({ width, playing }: { width: number; playing?: boolean }) {
@@ -114,13 +115,13 @@ export function MockChat({ width, playing }: { width: number; playing?: boolean 
     <MockCard width={width}>
       <MockChatHeader working={working} />
       <div className="flex min-h-[220px] flex-col gap-2">
-        <MockSent text="Find the 3 best standing desks under $400 and send me a summary" />
-        {working ? <MockStatus text={CHAT_STEPS[step - 1]!} /> : null}
+        <MockSent text={t('onboarding.demo.research.ask')} />
+        {working ? <MockStatus text={CHAT_STEPS()[step - 1]!} /> : null}
         {step >= 4 ? (
           <motion.div {...pop} className="flex flex-col gap-[3px]">
-            <MockStatus text="Worked for 2 min" done />
-            <MockReply spot="first" text={'1. Lift One, $349: steadiest\n2. Rise S2, $299: quietest\n3. Oak Stand, $389: biggest top'} />
-            <MockReply spot="last" text="Sent to your email with links." />
+            <MockStatus text={t('onboarding.mock.worked')} done />
+            <MockReply spot="first" text={t('onboarding.mock.reply')} />
+            <MockReply spot="last" text={t('onboarding.mock.sent')} />
           </motion.div>
         ) : null}
       </div>
@@ -135,7 +136,7 @@ function BrowserBar({ url }: { url: string }) {
   return (
     <div className="flex h-[24px] items-center gap-[5px] border-b border-border-subtle bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] px-2">
       {['#ff5f57', '#febc2e', '#28c840'].map((col) => <span key={col} className="size-[7px] rounded-full" style={{ background: col }} />)}
-      <span className="ml-1.5 flex h-[15px] flex-1 items-center truncate rounded-[4px] bg-surface px-2 text-[9px] text-muted">{url}</span>
+      <span className="ms-1.5 flex h-[15px] flex-1 items-center truncate rounded-[4px] bg-surface px-2 text-[9px] text-muted">{url}</span>
     </div>
   );
 }
@@ -151,8 +152,8 @@ function Tiny({ children, strong, color }: { children: string; strong?: boolean;
 }
 
 const RESULTS = [
-  { name: 'Lift One standing desk', price: '$349', stars: '4.7' },
-  { name: 'Rise S2 electric desk', price: '$299', stars: '4.6' },
+  { get name() { return t('onboarding.mock.desk1'); }, price: '$349', stars: '4.7' },
+  { get name() { return t('onboarding.mock.desk2'); }, price: '$299', stars: '4.6' },
   { name: 'Oak Stand 160', price: '$389', stars: '4.5' },
   { name: 'Basic Riser', price: '$459', stars: '4.1' },
 ];
@@ -169,7 +170,7 @@ const tint = (pct: number, color = 'var(--ab-accent)') => `color-mix(in srgb, ${
 function ResearchPage({ step }: { step: number }) {
   return (
     <div className="flex flex-col gap-[5px] p-2">
-      <div className="flex h-[16px] items-center rounded-[4px] px-1.5 shadow-[inset_0_0_0_1px_var(--ab-border-subtle)]"><Tiny>best standing desk under $400</Tiny></div>
+      <div className="flex h-[16px] items-center rounded-[4px] px-1.5 shadow-[inset_0_0_0_1px_var(--ab-border-subtle)]"><Tiny>{t('onboarding.mock.search')}</Tiny></div>
       {RESULTS.map((r, i) => {
         const on = step >= 1 && i === Math.min(step - 1, 2);
         const kept = step >= 4 && i < 3;
@@ -187,15 +188,15 @@ function ResearchPage({ step }: { step: number }) {
 }
 
 const FORM = [
-  { label: 'Name', value: 'Sam Rivera' },
-  { label: 'Email', value: 'sam@example.com' },
-  { label: 'Start', value: '9:00' },
+  { get label() { return t('onboarding.mock.name'); }, value: 'Sam Rivera' },
+  { get label() { return t('onboarding.mock.email'); }, value: 'sam@example.com' },
+  { get label() { return t('onboarding.mock.start'); }, value: '9:00' },
 ];
 
 function FormPage({ step }: { step: number }) {
   return (
     <div className="flex flex-col gap-[5px] p-2">
-      <Tiny strong>Saturday 5K: sign up</Tiny>
+      <Tiny strong>{t('onboarding.mock.formTitle')}</Tiny>
       {FORM.map((f, i) => (
         <div key={f.label} className="flex flex-col gap-0.5">
           <Tiny>{f.label}</Tiny>
@@ -205,7 +206,7 @@ function FormPage({ step }: { step: number }) {
         </div>
       ))}
       <span className={cn('mt-0.5 flex h-[17px] items-center self-end rounded-[4px] px-2.5', step >= 4 ? 'bg-success' : 'bg-accent')}>
-        <Tiny strong color="#ffffff">{step >= 4 ? 'Sent ✓' : 'Sign up'}</Tiny>
+        <Tiny strong color="#ffffff">{step >= 4 ? t('onboarding.mock.formSent') : t('onboarding.mock.signUp')}</Tiny>
       </span>
     </div>
   );
@@ -215,7 +216,7 @@ function RoutinePage({ step }: { step: number }) {
   return (
     <div className="flex flex-col gap-1.5 p-2">
       <div className="flex gap-1.5">
-        {[['Weather', '18° Sunny', 1], ['Calendar', '10:30 Design review', 2]].map(([a, b, at]) => (
+        {[[t('onboarding.mock.weather'), t('onboarding.mock.sunny'), 1], [t('onboarding.mock.calendar'), t('onboarding.mock.meeting'), 2]].map(([a, b, at]) => (
           <div key={a as string} className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-[6px] p-1.5" style={{ background: step >= (at as number) ? tint(12) : tint(5, 'var(--ab-fg)') }}>
             <Tiny>{a as string}</Tiny><Tiny strong>{b as string}</Tiny>
           </div>
@@ -223,9 +224,9 @@ function RoutinePage({ step }: { step: number }) {
       </div>
       <div className="flex flex-col gap-[3px] rounded-[6px] p-1.5 shadow-[inset_0_0_0_1px_var(--ab-border-subtle)]">
         <div className="flex items-center gap-1"><Icon icon={Telegram} size={10} className="text-[#2aabee]" /><Tiny strong>Telegram</Tiny></div>
-        {step >= 3 ? <Tiny>Good morning! 18° and sunny. First up: Design review at 10:30.</Tiny> : <Bar w="60%" h={3} />}
+        {step >= 3 ? <Tiny>{t('onboarding.mock.morning')}</Tiny> : <Bar w="60%" h={3} />}
       </div>
-      <Tiny color="var(--ab-muted)">Routine · every day at 8:00</Tiny>
+      <Tiny color="var(--ab-muted)">{t('onboarding.mock.routine')}</Tiny>
     </div>
   );
 }
@@ -233,9 +234,9 @@ function RoutinePage({ step }: { step: number }) {
 /** "Live", with its dot breathing. */
 function LiveBadge() {
   return (
-    <span className="absolute top-[4px] right-1.5 flex h-[16px] items-center gap-1 rounded-[5px] bg-black/60 px-1.5">
+    <span className="absolute top-[4px] end-1.5 flex h-[16px] items-center gap-1 rounded-[5px] bg-black/60 px-1.5">
       <span className="size-[5px] animate-pulse rounded-full bg-[#ff3b30]" />
-      <span className="text-[8.5px] font-semibold text-white">LIVE</span>
+      <span className="text-[8.5px] font-semibold text-white">{t('onboarding.mock.live')}</span>
     </span>
   );
 }
@@ -251,11 +252,11 @@ export function MockScreen({ kind, step, width, live = true }: { kind: DemoScree
   const [px, py] = path[Math.max(0, Math.min(step, path.length - 1))]!;
   const url = kind === 'research' ? 'search.example.com' : kind === 'form' ? 'run5k.example.com/sign-up' : 'calendar.example.com';
   return (
-    <div className="squircle relative overflow-hidden rounded-[12px] bg-content shadow-[0_0_0_1px_var(--ab-border-subtle)]" style={{ width, height }} role="img" aria-label={`The bot's computer screen${live ? ', live' : ''}`}>
+    <div className="squircle relative overflow-hidden rounded-[12px] bg-content shadow-[0_0_0_1px_var(--ab-border-subtle)]" style={{ width, height }} role="img" aria-label={live ? t('onboarding.mock.screenLiveAria') : t('onboarding.mock.screenAria')}>
       <BrowserBar url={url} />
       {kind === 'research' ? <ResearchPage step={step} /> : kind === 'form' ? <FormPage step={step} /> : <RoutinePage step={step} />}
       <motion.svg
-        width={13} height={17} viewBox="0 0 13 17" className="pointer-events-none absolute top-[-2px] left-[-2px]"
+        width={13} height={17} viewBox="0 0 13 17" className="pointer-events-none absolute top-[-2px] start-[-2px]"
         initial={false} animate={{ x: px * width, y: py * (height - 24) + 24 }} transition={{ duration: reduced ? 0 : 0.7, ease: [0.65, 0, 0.35, 1] }}
       >
         <path d="M1 1 L1 14 L4.4 10.8 L6.8 16 L9 15 L6.7 9.9 L11.5 9.9 Z" fill="var(--ab-fg)" stroke="var(--ab-bg)" strokeWidth={1} strokeLinejoin="round" />
@@ -275,9 +276,9 @@ export function MockLive({ width, playing }: { width: number; playing?: boolean 
       <MockChatHeader working={step < 4} />
       <MockScreen kind="form" step={step} width={width - 28} />
       <div className="flex items-center gap-2.5">
-        <div className="min-w-0 flex-1"><MockStatus text={step >= 4 ? 'Form sent' : step >= 1 ? 'Filling in your details' : 'Opening the race page'} done={step >= 4} /></div>
+        <div className="min-w-0 flex-1"><MockStatus text={step >= 4 ? t('onboarding.mock.formDone') : step >= 1 ? t('onboarding.mock.filling') : t('onboarding.demo.form.step1')} done={step >= 4} /></div>
         <span className="squircle flex h-[34px] items-center gap-1.5 rounded-[10px] bg-fg px-3 text-[13.5px] font-semibold text-bg">
-          <Icon icon={Hand} size={15} />Take over
+          <Icon icon={Hand} size={15} />{t('onboarding.mock.takeOver')}
         </span>
       </div>
     </MockCard>
@@ -304,16 +305,16 @@ export function MockAway({ width, playing }: { width: number; playing?: boolean 
   const step = useSteps(4, 1200, { hold: 4, playing });
   return (
     <MockCard width={width} className="p-3">
-      <AwayRow color="var(--ab-accent)" icon={<Icon icon={Repeat} size={17} />} title="Morning brief" line="Routine · every day at 8:00"
+      <AwayRow color="var(--ab-accent)" icon={<Icon icon={Repeat} size={17} />} title={t('onboarding.mock.brief')} line={t('onboarding.mock.routine')}
         right={<span className="flex h-5 w-[34px] items-center justify-end rounded-full bg-success px-0.5"><span className="size-4 rounded-full bg-white" /></span>} />
       {step >= 1 ? (
         <motion.div {...pop}>
-          <AwayRow color="#2aabee" icon={<Icon icon={Telegram} size={17} />} title="Appu on Telegram" line="Good morning! 18° and sunny. First up: Design review at 10:30." />
+          <AwayRow color="#2aabee" icon={<Icon icon={Telegram} size={17} />} title={t('onboarding.mock.telegram')} line={t('onboarding.mock.morning')} />
         </motion.div>
       ) : null}
       {step >= 2 ? (
         <motion.div {...pop}>
-          <AwayRow color="var(--ab-warning)" icon={<Icon icon={Clock} size={17} />} title="Monthly report" line="Working for 2 h 14 min" />
+          <AwayRow color="var(--ab-warning)" icon={<Icon icon={Clock} size={17} />} title={t('onboarding.mock.report')} line={t('onboarding.mock.longJob')} />
           <div className="mx-3 -mt-1 h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]">
             <motion.div className="h-1 rounded-full bg-accent" initial={{ width: '35%' }} animate={{ width: ['35%', '85%', '35%'] }} transition={{ duration: 5.2, repeat: Infinity, ease: 'easeInOut' }} />
           </div>
@@ -324,8 +325,8 @@ export function MockAway({ width, playing }: { width: number; playing?: boolean 
           className="squircle flex items-center gap-2.5 rounded-[18px] bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] p-2.5">
           <BotAvatar shape="circle" color={APPU_ORANGE} size={30} mood="happy" compact />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-[5px] text-[11.5px] text-muted"><Icon icon={Bell} size={11} />AppuBot · now</div>
-            <div className="line-clamp-2 text-[13.5px] leading-[18px] font-medium text-fg">Appu finished: the monthly report is in your inbox.</div>
+            <div className="flex items-center gap-[5px] text-[11.5px] text-muted"><Icon icon={Bell} size={11} />{t('onboarding.mock.now')}</div>
+            <div className="line-clamp-2 text-[13.5px] leading-[18px] font-medium text-fg">{t('onboarding.mock.finished')}</div>
           </div>
         </motion.div>
       ) : null}

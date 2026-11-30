@@ -42,10 +42,10 @@ describe("the chief's badge", () => {
     }
   });
 
-  it('keeps its corner while the presence dot shows: the dot moves to the top-right', () => {
+  it('keeps its corner while the presence dot shows: the dot moves to the top corner at the end', () => {
     const html = draw({ bot: chief, size: 36, presence: 'needs-you', badge: true });
     expect(badges(html)).toHaveLength(1);
-    expect(html).toMatch(/class="absolute -right-px rounded-full -top-px ring-2[^"]*bg-attention/);
-    expect(draw({ bot: chief, size: 36, presence: 'needs-you' })).toMatch(/class="absolute -right-px rounded-full -bottom-px[^"]*bg-attention/);
+    expect(html).toMatch(/class="absolute -end-px rounded-full -top-px ring-2[^"]*bg-attention/);
+    expect(draw({ bot: chief, size: 36, presence: 'needs-you' })).toMatch(/class="absolute -end-px rounded-full -bottom-px[^"]*bg-attention/);
   });
 });

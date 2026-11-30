@@ -4,6 +4,7 @@ import { formatTokens } from '@appubot/chat-core';
 import { Button, Popover, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { wantCommands } from './threadCommands';
+import { useT } from '../../lib/i18n';
 
 /*
  * How full the chat's context is (a small ring beside the model): the agent's own count (`Thread.context`, from ACP
@@ -15,6 +16,7 @@ const R = 7;
 const C = 2 * Math.PI * R;
 
 export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?: Thread; bot?: Bot }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const ctx = thread?.context;
@@ -24,11 +26,11 @@ export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?:
   const tone = share >= 0.95 ? 'text-danger' : share >= 0.8 ? 'text-warning' : 'text-fg-2';
   const canCompact = thread.commands.some((c) => c.name === 'compact');
   const busy = thread.status === 'running' || thread.status === 'waiting';
-  const name = bot?.name ?? 'The bot';
+  const name = bot?.name ?? t('chat.context.theBot');
 
   const compact = async () => {
     setOpen(false);
-    await call('chat.send', { threadId: thread.id, text: '/compact', attachments: [], images: [] }, { errorTitle: 'Could not compact the chat' });
+    await call('chat.send', { threadId: thread.id, text: '/compact', attachments: [], images: [] }, { errorTitle: t('chat.context.compactFailed') });
   };
 
   return (
@@ -36,9 +38,9 @@ export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?:
       <span ref={anchor} className="inline-flex">
         <button
           type="button"
-          aria-label={`Context ${pct}% full`}
+          aria-label={t('chat.context.full', { pct })}
           aria-expanded={open}
-          title={`Context ${pct}% full`}
+          title={t('chat.context.full', { pct })}
           onClick={() => { if (!open) wantCommands(thread.id); setOpen((o) => !o); }}
           className={cn('flex size-7 items-center justify-center rounded-full hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', tone)}
         >
@@ -52,22 +54,22 @@ export const ContextRing = memo(function ContextRing({ thread, bot }: { thread?:
           </svg>
         </button>
       </span>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" align="end" label="Context" className="w-[280px] rounded-card">
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" align="end" label={t('chat.context.title')} className="w-[280px] rounded-card">
         <div className="flex flex-col gap-2.5 p-3.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-copy font-medium text-fg">Context</span>
-            <span className={cn('text-note tabular-nums', tone)}>{pct}% full</span>
+            <span className="text-copy font-medium text-fg">{t('chat.context.title')}</span>
+            <span className={cn('text-note tabular-nums', tone)}>{t('chat.context.percent', { pct })}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-surface-3">
             <div className={cn('h-full rounded-full bg-current', tone)} style={{ width: `${Math.max(2, pct)}%` }} />
           </div>
-          <p className="text-note tabular-nums text-muted">{formatTokens(ctx.used)} of {formatTokens(ctx.size)} tokens</p>
+          <p className="text-note tabular-nums text-muted">{t('chat.context.tokens', { used: formatTokens(ctx.used), size: formatTokens(ctx.size) })}</p>
           <p className="text-note leading-snug text-muted">
-            When it fills up, {name} compacts the chat: it sums up the earlier turns to make room and carries on.
+            {t('chat.context.explain', { name })}
           </p>
           {canCompact ? (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void compact()} title={busy ? `Once ${name} is done` : undefined}>
-              Compact now
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void compact()} title={busy ? t('chat.context.onceDone', { name }) : undefined}>
+              {t('chat.context.compactNow')}
             </Button>
           ) : null}
         </div>

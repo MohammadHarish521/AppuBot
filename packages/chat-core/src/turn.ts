@@ -5,6 +5,7 @@
  */
 import type { Message, Part } from '@appubot/protocol';
 import { formatDuration } from './format';
+import { t, t as tr, tn } from './i18n';
 import { commandReadTargets, diffStat, isSendFileTitle, rawCommand, thoughtLine, toolPaths, type ToolCallPart } from './toolText';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
@@ -138,22 +139,10 @@ export function categoryOf(t: ToolCallPart): Category {
   }
 }
 
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
-
 function phrase(c: Category, n: number, sole: boolean): string {
-  switch (c) {
-    case 'read': return `read ${plural(n, 'file')}`;
-    case 'edit': return `edited ${plural(n, 'file')}`;
-    case 'search': return `searched ${times(n)}`;
-    case 'command': return `ran ${plural(n, 'command')}`;
-    case 'fetch': return `fetched ${plural(n, 'page')}`;
-    case 'computer': return `used the computer ${times(n)}`;
-    case 'ask': return n === 1 ? 'asked you a question' : `asked you ${n} questions`;
-    case 'send': return `sent you ${plural(n, 'file')}`;
-    case 'tool': return `used ${plural(n, 'tool')}`;
-    case 'other': return sole ? `ran ${n} tool call${n === 1 ? '' : 's'}` : `${n} other action${n === 1 ? '' : 's'}`;
-  }
+  if ((c === 'search' || c === 'computer') && n === 2) return tr(`shared.turn.group.${c}Twice`);
+  if (c === 'other') return tn(sole ? 'shared.turn.group.toolCalls' : 'shared.turn.group.otherActions', n);
+  return tn(`shared.turn.group.${c}`, n);
 }
 
 export interface GroupSummary { label: string; failed: number; running: boolean; icon: Category | 'mixed' }
@@ -178,8 +167,8 @@ export function summarizeGroup(tools: ToolCallPart[], settled: boolean): GroupSu
   const named = parts.length > 3 ? parts.slice(0, 2) : parts;
   const overflow = parts.slice(named.length).reduce((n, [, k]) => n + k, 0);
   const phrases = named.map(([c, n]) => phrase(c, n, parts.length === 1));
-  if (overflow) phrases.push(`${overflow} other action${overflow === 1 ? '' : 's'}`);
-  const label = phrases.join(', ');
+  if (overflow) phrases.push(tn('shared.turn.group.otherActions', overflow));
+  const label = phrases.join(tr('shared.list.separator'));
   return { label: label.charAt(0).toUpperCase() + label.slice(1), failed, running, icon: parts.length === 1 ? parts[0]![0] : 'mixed' };
 }
 
@@ -202,12 +191,12 @@ export function turnHeader(msg: Pick<Message, 'status' | 'error' | 'createdAt' |
  */
 export function formatTurnHeaderLabel(h: TurnHeader): string {
   switch (h.outcome) {
-    case 'stopped': return h.elapsed ? `Stopped after ${h.elapsed}` : 'Stopped';
+    case 'stopped': return h.elapsed ? t('shared.turn.stoppedAfter', { elapsed: h.elapsed }) : t('shared.turn.stopped');
     case 'interrupted': {
-      const base = h.elapsed ? `Interrupted after ${h.elapsed}` : 'Interrupted';
+      const base = h.elapsed ? t('shared.turn.interruptedAfter', { elapsed: h.elapsed }) : t('shared.turn.interrupted');
       return h.reason ? `${base} · ${h.reason}` : base;
     }
-    case 'completed': return h.elapsed ? `Worked for ${h.elapsed}` : 'Details';
+    case 'completed': return h.elapsed ? t('shared.turn.workedFor', { elapsed: h.elapsed }) : t('shared.turn.details');
   }
 }
 

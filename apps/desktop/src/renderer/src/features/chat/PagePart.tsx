@@ -26,6 +26,7 @@ import { lostComputers } from '../cloud/remoteFileCore';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { remotePagePath, type PageCopy } from '../cloud/remotePages';
 import { FramePool } from './framePool';
+import { useT } from '../../lib/i18n';
 
 type PagePart = Extract<Part, { type: 'page' }>;
 
@@ -180,6 +181,7 @@ function PageFrame({ src, title, fileId, heightKey }: { src: string; title: stri
 const PAGE_CARD = 'chat-page my-1.5 w-full overflow-hidden rounded-[18px] bg-agent-bubble';
 
 export function PagePart({ part }: { part: PagePart }) {
+  const t = useT();
   const dark = useIsDark();
   const { src, tag, key } = usePageSrc(part.file, dark);
   const remembered = pageHeights.peek(key);
@@ -189,7 +191,7 @@ export function PagePart({ part }: { part: PagePart }) {
         // waiting for its copy (a cloud computer's page seen for the first time): at the size it will have, if known
         <div className="flex items-center justify-center text-muted" style={{ height: remembered ? fitHeight(remembered) : 160 }}><Spinner size={16} /></div>
       ) : src === 'error' ? (
-        <p className="px-3 py-6 text-center text-ui text-muted">This page can’t be shown here.</p>
+        <p className="px-3 py-6 text-center text-ui text-muted">{t('chat.page.cantShow')}</p>
       ) : (
         <PageFrame src={src} title={part.title} fileId={tag} heightKey={key} />
       )}
@@ -199,6 +201,7 @@ export function PagePart({ part }: { part: PagePart }) {
 
 /** A page by itself, live, on the reply bubble's fill (the file viewer shows a bot's visual with it). */
 export function PageViewerBody({ file, title }: { file: { id: string; name: string }; title: string }) {
+  const t = useT();
   const dark = useIsDark();
   const { src, tag, key } = usePageSrc(file, dark);
   return (
@@ -206,7 +209,7 @@ export function PageViewerBody({ file, title }: { file: { id: string; name: stri
       {src === null ? (
         <div className="flex h-60 items-center justify-center text-muted"><Spinner size={16} /></div>
       ) : src === 'error' ? (
-        <p className="px-3 py-10 text-center text-ui text-muted">This page can’t be shown here.</p>
+        <p className="px-3 py-10 text-center text-ui text-muted">{t('chat.page.cantShow')}</p>
       ) : (
         <PageFrame src={src} title={title} fileId={tag} heightKey={key} />
       )}

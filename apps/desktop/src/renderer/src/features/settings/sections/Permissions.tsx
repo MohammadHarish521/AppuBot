@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { Bell } from '../../../components/ui/icons';
 import { Icon, cn } from '../../../components/ui';
-import { COMPUTER_USE, IS_MAC, PLATFORM, THIS_MACHINE } from '../../../lib/platform';
+import { COMPUTER_USE, IS_MAC, PLATFORM } from '../../../lib/platform';
+import { machineParams, useT } from '../../../lib/i18n';
 import { macSettingsOf, useStore } from '../../../lib/store';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { CheckAgain, PermissionEnd, PermissionRows, refreshComputerStatus } from '../../computer/PermissionRows';
@@ -37,9 +38,8 @@ export function usePermissionsNeeded(): boolean {
   return (computer && !lacks.permissions) || notifications;
 }
 
-const NOTIFY_WHY = 'Lets AppuBot tell you when a bot finishes, needs approval, or asks you something.';
-
 function NotificationRow() {
+  const t = useT();
   const access = useNotificationAccess();
   const wanted = useStore((s) => macSettingsOf(s)?.notifications.desktop ?? false);
   const ok = access === 'on';
@@ -48,21 +48,22 @@ function NotificationRow() {
       <div className={cn('flex items-center gap-3', SETTINGS_ROW)}>
         <Icon icon={Bell} size={17} className={cn('shrink-0', ok || access === 'unknown' || !wanted ? 'text-fg-2' : 'text-warning')} />
         <div className="min-w-0 flex-1">
-          <div className="text-copy font-medium text-fg">Notifications</div>
+          <div className="text-copy font-medium text-fg">{t('general.notifications')}</div>
           <div className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>
-            {!wanted ? 'Turned off in Settings › General.' : access === 'unknown' ? `${NOTIFY_WHY} ${THIS_MACHINE.replace(/^./, (c) => c.toUpperCase())} doesn’t say whether they show.` : NOTIFY_WHY}
+            {!wanted ? t('prefs.permissions.notify.off') : access === 'unknown' ? t('prefs.permissions.notify.unknown', machineParams()) : t('prefs.permissions.notify.why')}
           </div>
         </div>
         {ok ? <PermissionEnd state="ok" />
-          : access === 'unknown' ? <PermissionEnd state="info" label="Can’t tell" />
-            : PLATFORM === 'linux' ? <PermissionEnd state="missing" label="Off" />
-              : <PermissionEnd state="missing" title="Notifications" action={access === 'not-asked' ? 'Allow' : 'Open'} onAction={() => void turnOnNotifications()} />}
+          : access === 'unknown' ? <PermissionEnd state="info" label={t('prefs.permissions.cantTell')} />
+            : PLATFORM === 'linux' ? <PermissionEnd state="missing" label={t('prefs.permissions.off')} />
+              : <PermissionEnd state="missing" title={t('general.notifications')} action={access === 'not-asked' ? t('prefs.permissions.allow') : t('prefs.permissions.open')} onAction={() => void turnOnNotifications()} />}
       </div>
     </div>
   );
 }
 
 export function PermissionsGroup() {
+  const t = useT();
   const computerMissing = useComputerMissing();
   const needed = usePermissionsNeeded();
   // with an AppuBot computer on screen the page is this Mac's notifications alone: it is this Mac that shows them
@@ -70,29 +71,29 @@ export function PermissionsGroup() {
   const lacks = useCloudLacks();
   useEffect(() => { void refreshComputerStatus(); }, []);
 
-  const description = !needed ? 'Everything AppuBot needs is allowed.'
-    : !COMPUTER_USE || lacks.permissions ? 'What AppuBot needs to tell you when bots finish or need you.'
-      : IS_MAC ? 'Accessibility and Screen Recording let bots see and use your apps; notifications tell you when they finish or need you. Input Monitoring is only for Teach mode.'
-        : PLATFORM === 'win32' ? 'Bots use your apps through Windows UI Automation and see them through screen capture (nothing to grant), and notifications tell you when they finish or need you.'
-          : 'Bots use your apps through the accessibility bus (AT-SPI) and see them through X11 screen capture (nothing to grant), and notifications tell you when they finish or need you.';
+  const description = !needed ? t('prefs.permissions.allAllowed')
+    : !COMPUTER_USE || lacks.permissions ? t('prefs.permissions.notificationsOnly')
+      : IS_MAC ? t('prefs.permissions.desc.mac')
+        : PLATFORM === 'win32' ? t('prefs.permissions.desc.win')
+          : t('prefs.permissions.desc.linux');
   // two titled groups, like every other page: what bots reach the computer through, then notifications (the one
   // group, with the page's line, where computer use doesn't exist)
   if (!COMPUTER_USE || lacks.permissions) {
     return (
-      <SettingsGroup title="Notifications" description={description} action={<CheckAgain />} bare>
+      <SettingsGroup title={t('general.notifications')} description={description} action={<CheckAgain />} bare>
         <NotificationRow />
       </SettingsGroup>
     );
   }
   return (
     <>
-      <SettingsGroup title="Computer use" description={description} action={<CheckAgain />} bare>
+      <SettingsGroup title={t('settings.page.computer')} description={description} action={<CheckAgain />} bare>
         <PermissionRows settings />
         {computerMissing && IS_MAC ? (
-          <p className="px-4 text-note leading-snug text-muted">Screen Recording takes effect after AppuBot restarts; macOS offers to do it.</p>
+          <p className="px-4 text-note leading-snug text-muted">{t('prefs.permissions.restartNote')}</p>
         ) : null}
       </SettingsGroup>
-      <SettingsGroup title="Notifications" bare>
+      <SettingsGroup title={t('general.notifications')} bare>
         <NotificationRow />
       </SettingsGroup>
     </>

@@ -14,9 +14,10 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { Bot } from '@appubot/protocol';
-import { CLOUD_PROMO, CLOUD_PROMO_SNOOZE_MS, cloudPromoCta, cloudPromoFrom, cloudPromoShows, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
+import { CLOUD_PROMO_SNOOZE_MS, cloudPromo, cloudPromoCta, cloudPromoFrom, cloudPromoShows, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
 import { ArrowRight, X } from '../../components/ui/icons';
 import { BotAvatar, Icon } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { useCloudOfferEligible } from './cloudOffer';
@@ -55,15 +56,15 @@ export function Scene({ cheer }: { cheer: number }) {
         <span key={i} className="cp-star absolute rounded-full bg-fg" style={{ left: `${x}%`, top: y, width: w, height: w, animationDelay: `-${at}s` }} />
       ))}
       {/* a crescent moon */}
-      <svg viewBox="0 0 24 24" className="absolute top-3 right-[11%] size-[13px] text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">
+      <svg viewBox="0 0 24 24" className="absolute top-3 end-[11%] size-[13px] text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">
         <path d="M20.5 14.2A8.7 8.7 0 0 1 9.8 3.5a8.7 8.7 0 1 0 10.7 10.7Z" fill="currentColor" />
       </svg>
-      <Cloud className="cp-wisp absolute top-[46px] left-[4%] w-10" />
-      <Cloud className="cp-wisp absolute top-[56px] right-[3%] w-8" way="back" />
+      <Cloud className="cp-wisp absolute top-[46px] start-[4%] w-10" />
+      <Cloud className="cp-wisp absolute top-[56px] end-[3%] w-8" way="back" />
       {/* the cloud they ride: its back, the bots, then its front over their feet */}
       <span className="absolute bottom-[-9px] left-1/2 block h-[92px] w-[196px] -translate-x-1/2">
         <span className="cp-float absolute inset-0 block">
-          <Cloud className="cp-back absolute bottom-0 left-0 w-full" />
+          <Cloud className="cp-back absolute bottom-0 start-0 w-full" />
           {/* seated in it: the front cloud covers their lower part */}
           <span className="absolute bottom-[29px] left-1/2 flex -translate-x-1/2 items-end -space-x-1.5">
             {riders.map(({ bot, size }) => <BotAvatar key={bot.id} bot={bot} size={size} cheerKey={cheer} />)}
@@ -76,6 +77,7 @@ export function Scene({ cheer }: { cheer: number }) {
 }
 
 export function CloudPromoCard() {
+  const t = useT();
   const eligible = useCloudOfferEligible();
   const loaded = useCloud((s) => !!s.view);
   const cheapest = useCloud((s) => (s.view?.catalog?.plans ?? [])
@@ -86,13 +88,14 @@ export function CloudPromoCard() {
   const trialDays = useCloud((s) => trialDaysOf(s.view?.catalog, s.view?.signedIn ? (s.view.account ?? {}) : null));
   const trialPrice = useCloud((s) => trialPriceOf(s.view?.catalog));
   const cta = cloudPromoCta(trialDays, trialPrice);
+  const promo = cloudPromo();
   const [snoozedUntil, setSnoozedUntil] = useState(snoozedUntilSaved);
   const [now, setNow] = useState(() => Date.now());
   // put away for a day: back by itself when the day is over, the app left open or not
   useEffect(() => {
     if (!snoozedUntil || snoozedUntil <= now) return;
-    const t = setTimeout(() => setNow(Date.now()), Math.min(snoozedUntil - now + 500, 2 ** 31 - 1));
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(snoozedUntil - now + 500, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
   }, [snoozedUntil, now]);
   const snooze = () => {
     const until = Date.now() + CLOUD_PROMO_SNOOZE_MS;
@@ -117,17 +120,17 @@ export function CloudPromoCard() {
               type="button"
               onClick={() => ui.openSettings('billing')}
               onMouseEnter={() => setCheer((n) => n + 1)}
-              aria-label={`${CLOUD_PROMO.title}: ${cta}`}
-              className="no-drag squircle flex w-full flex-col overflow-hidden rounded-[14px] bg-surface-2 text-left hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
+              aria-label={t('cloud.card.aria', { title: promo.title, cta })}
+              className="no-drag squircle flex w-full flex-col overflow-hidden rounded-[14px] bg-surface-2 text-start hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
             >
               <Scene cheer={cheer} />
               <span className="flex flex-col px-3 pt-1.5 pb-3">
-                <span className="text-ui leading-[18px] font-semibold tracking-ui text-fg">{CLOUD_PROMO.title}</span>
-                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{CLOUD_PROMO.line}</span>
+                <span className="text-ui leading-[18px] font-semibold tracking-ui text-fg">{promo.title}</span>
+                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{promo.line}</span>
                 <span className="mt-2.5 flex items-center gap-2">
                   {/* the offer, as the app's own small secondary button (the whole card is the button): a white one
                       was the loudest thing in the sidebar */}
-                  <span className="ab-pill squircle inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] pr-2 pl-2.5 text-[12.5px] leading-none font-semibold text-fg group-hover:bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)]">
+                  <span className="ab-pill squircle inline-flex h-7 shrink-0 items-center gap-1 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] pe-2 ps-2.5 text-[12.5px] leading-none font-semibold text-fg group-hover:bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)]">
                     {cta}
                     <Icon icon={ArrowRight} size={13} className="transition-transform duration-200 group-hover:translate-x-0.5" />
                   </span>
@@ -140,9 +143,9 @@ export function CloudPromoCard() {
             <button
               type="button"
               onClick={snooze}
-              aria-label="Hide for a day"
-              title="Hide for a day"
-              className="no-drag ab-pill absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_14%,var(--ab-tone-side))] text-[color-mix(in_srgb,var(--ab-fg)_62%,transparent)] opacity-0 outline-none group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+              aria-label={t('cloud.card.hide')}
+              title={t('cloud.card.hide')}
+              className="no-drag ab-pill absolute top-2 end-2 grid size-6 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_14%,var(--ab-tone-side))] text-[color-mix(in_srgb,var(--ab-fg)_62%,transparent)] opacity-0 outline-none group-hover:opacity-100 hover:text-fg focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
             >
               <Icon icon={X} size={12} strokeWidth={2.2} />
             </button>

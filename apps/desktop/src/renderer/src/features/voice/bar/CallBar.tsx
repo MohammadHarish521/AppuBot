@@ -5,7 +5,7 @@
 // Whisper hears and the microphone. Hanging up ends voice mode, then the window closes (`onEnd`).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { findVoiceModel, voiceFor, type Bot, type Settings, type Thread } from '@appubot/protocol';
-import { languageChoices, pickedModel, shownLanguage } from '@appubot/chat-core';
+import { getLocale, languageChoices, pickedModel, shownLanguage } from '@appubot/chat-core';
 import { BotAvatar, Button, FIELD_LABEL, Select, SettingsSegmented, cn } from '../../../components/ui';
 import { Mic, MicOff, PhoneOff, Play, ScrollText, Settings as SettingsIcon, Stop } from '../../../components/ui/icons';
 import { setThreadEffort, updateSettings, useThreadChoices } from '../../../lib/choices';
@@ -14,6 +14,7 @@ import { micDeviceId } from '../audio';
 import { readingLanguage, speaker as reader, useReading } from '../speech';
 import { endVoice, replyText, setVoiceInput, setVoiceMuted, useVoiceState, type VoicePhase } from '../useVoiceConversation';
 import css from './CallBar.module.css';
+import { t, useT } from '../../../lib/i18n';
 
 type Panel = 'transcript' | 'settings';
 type Said = { id: string; mine: boolean; text: string };
@@ -22,15 +23,15 @@ type Said = { id: string; mine: boolean; text: string };
 const SAMPLE = 'callbar-sample';
 const METER_BARS = 21;
 
-const STATUS: Record<VoicePhase, string> = {
-  starting: 'Connecting…',
-  listening: 'Listening',
-  transcribing: 'Catching that…',
-  thinking: 'Thinking…',
-  speaking: 'Speaking',
-  offline: 'Reconnecting…',
-  error: 'Call trouble',
-};
+const STATUS = {
+  starting: 'voice.status.connecting',
+  listening: 'voice.status.listening',
+  transcribing: 'voice.call.catching',
+  thinking: 'chat.trail.thinking',
+  speaking: 'voice.status.speaking',
+  offline: 'common.reconnecting',
+  error: 'voice.call.trouble',
+} as const satisfies Record<VoicePhase, string>;
 
 function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -38,17 +39,17 @@ function clock(ms: number): string {
 }
 
 function languageLabel(code: string): string {
-  if (code === 'auto') return 'Auto-detect';
+  if (code === 'auto') return t('voice.call.autoDetect');
   try {
-    return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) ?? code;
+    return new Intl.DisplayNames([getLocale()], { type: 'language' }).of(code) ?? code;
   } catch {
     return code;
   }
 }
 
 /** The microphones this window can hear through, the system default first (names show once the mic is allowed). */
-function useMicrophones(): { id: string; name: string }[] {
-  const [mics, setMics] = useState<{ id: string; name: string }[]>([]);
+function useMicrophones(): { id: string; name: string; n: number }[] {
+  const [mics, setMics] = useState<{ id: string; name: string; n: number }[]>([]);
   useEffect(() => {
     const devices = navigator.mediaDevices;
     if (!devices?.enumerateDevices) return;
@@ -56,8 +57,8 @@ function useMicrophones(): { id: string; name: string }[] {
       devices.enumerateDevices().then((all) => {
         const named = all
           .filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
-          .map((d, i) => ({ id: d.deviceId, name: d.label || `Microphone ${i + 1}` }));
-        setMics([{ id: 'default', name: 'System default' }, ...named]);
+          .map((d, i) => ({ id: d.deviceId, name: d.label, n: i + 1 }));
+        setMics([{ id: 'default', name: '', n: 0 }, ...named]);
       }, () => undefined);
     void read();
     devices.addEventListener('devicechange', read);
@@ -96,7 +97,7 @@ function useSample(botName: string) {
   const toggle = (voice: string) => {
     reader.stop(SAMPLE);
     if (playing === voice) { setPlaying(null); return; }
-    const line = `Hi, I'm ${botName}. This is how I sound.`;
+    const line = t('voice.call.sample', { name: botName });
     setPlaying(voice);
     reader.enqueue(SAMPLE, line, readingLanguage(line), { voice });
   };
@@ -150,6 +151,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
+  useT();
   const voice = useStore((st) => st.settings?.voice);
   const mics = useMicrophones();
   const [mic, setMic] = useState(() => micDeviceId() ?? 'default');
@@ -170,9 +172,9 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
   return (
     <div className="flex flex-col gap-3 px-3.5 py-3">
       {voices.length ? (
-        <Row label="Voice">
+        <Row label={t('voice.call.voice')}>
           <div className="flex items-center gap-1.5">
-            <Select className="min-w-0 flex-1" aria-label="Voice" value={picked} onChange={(e) => { if (e.target.value !== voice.voice) save({ voice: e.target.value }); }}>
+            <Select className="min-w-0 flex-1" aria-label={t('voice.call.voice')} value={picked} onChange={(e) => { if (e.target.value !== voice.voice) save({ voice: e.target.value }); }}>
               {voices.map((v) => (
                 <option key={v.id} value={v.id}>{v.about ? `${v.name} · ${v.about}` : v.name}</option>
               ))}
@@ -180,17 +182,17 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
             <Button
               size="icon"
               icon={sample.playing === picked ? Stop : Play}
-              aria-label={sample.playing === picked ? `Stop ${pickedName}'s sample` : `Hear ${pickedName}`}
-              title={sample.playing === picked ? 'Stop sample' : 'Hear this voice'}
+              aria-label={sample.playing === picked ? t('voice.call.stopSampleOf', { name: pickedName }) : t('voice.call.hear', { name: pickedName })}
+              title={sample.playing === picked ? t('voice.call.stopSample') : t('voice.call.hearVoice')}
               onClick={() => sample.toggle(picked)}
             />
           </div>
         </Row>
       ) : null}
       {thread && efforts.length > 1 ? (
-        <Row label="Reasoning effort">
+        <Row label={t('voice.call.effort')}>
           <SettingsSegmented
-            label="Reasoning effort"
+            label={t('voice.call.effort')}
             value={thread.effortId ?? bot.effort ?? efforts[0]!.id}
             options={efforts.map((e) => ({ value: e.id, label: e.name }))}
             onChange={(id) => { if (id !== thread.effortId) void setThreadEffort(thread, id); }}
@@ -198,16 +200,16 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
         </Row>
       ) : null}
       {languages.length ? (
-        <Row label="Language">
-          <Select aria-label="Language" value={shownLanguage(voice)} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
+        <Row label={t('voice.call.language')}>
+          <Select aria-label={t('voice.call.language')} value={shownLanguage(voice)} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
             {languages.map((l) => <option key={l} value={l}>{languageLabel(l)}</option>)}
           </Select>
         </Row>
       ) : null}
       {mics.length ? (
-        <Row label="Microphone">
-          <Select aria-label="Microphone" value={mic} onChange={(e) => { setMic(e.target.value); setVoiceInput(e.target.value === 'default' ? null : e.target.value); }}>
-            {mics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        <Row label={t('voice.call.microphone')}>
+          <Select aria-label={t('voice.call.microphone')} value={mic} onChange={(e) => { setMic(e.target.value); setVoiceInput(e.target.value === 'default' ? null : e.target.value); }}>
+            {mics.map((m) => <option key={m.id} value={m.id}>{m.id === 'default' ? t('voice.call.systemDefault') : m.name || t('voice.call.micN', { n: m.n })}</option>)}
           </Select>
         </Row>
       ) : null}
@@ -216,6 +218,7 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
 }
 
 function CallTranscript({ said, botName }: { said: Said[]; botName: string }) {
+  useT();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
@@ -225,10 +228,10 @@ function CallTranscript({ said, botName }: { said: Said[]; botName: string }) {
     <div ref={box} className="flex max-h-[240px] flex-col gap-2.5 overflow-y-auto overscroll-contain px-3.5 py-3" aria-live="polite">
       {said.length ? said.map((x) => (
         <div key={x.id} className={cn('flex flex-col gap-0.5', x.id === 'heard' && 'opacity-60')}>
-          <span className="text-note font-semibold text-muted">{x.mine ? 'You' : botName}</span>
+          <span className="text-note font-semibold text-muted">{x.mine ? t('voice.call.you') : botName}</span>
           <p className="whitespace-pre-wrap text-ui leading-snug text-fg">{x.text}</p>
         </div>
-      )) : <p className="py-5 text-center text-note text-muted">Nothing said yet.</p>}
+      )) : <p className="py-5 text-center text-note text-muted">{t('voice.call.nothingSaid')}</p>}
     </div>
   );
 }
@@ -253,6 +256,7 @@ export function CallBar({
   onEnd: () => void;
 }) {
   // an effort picked here shows at once and stays while the computer catches up (lib/choices.ts)
+  useT();
   const thread = useThreadChoices(reported ?? undefined) ?? null;
   const phase = useVoiceState((v) => v.phase);
   const muted = useVoiceState((v) => v.muted);
@@ -296,10 +300,10 @@ export function CallBar({
 
   const toggle = (p: Panel) => setPanel((open) => (open === p ? null : p));
   const mood = needsYou ? 'needs-you' : phase === 'thinking' || phase === 'transcribing' ? 'working' : 'rest';
-  const status = muted && phase === 'listening' ? 'Muted' : STATUS[phase];
+  const status = muted && phase === 'listening' ? t('voice.call.muted') : t(STATUS[phase]);
 
   return (
-    <section data-call-hit="" aria-label={`Voice call with ${bot.name}`} className={cn(css.card, leaving && css.leaving)}>
+    <section data-call-hit="" aria-label={t('voice.call.label', { name: bot.name })} className={cn(css.card, leaving && css.leaving)}>
       <header className="flex items-center gap-2.5 px-3.5 pt-3.5">
         <BotAvatar bot={bot} size={36} mood={mood} />
         <div className="min-w-0 flex-1">
@@ -322,30 +326,30 @@ export function CallBar({
           size="icon"
           variant={muted ? 'primary' : 'secondary'}
           icon={muted ? MicOff : Mic}
-          aria-label={muted ? 'Unmute' : 'Mute'}
+          aria-label={muted ? t('voice.unmute') : t('voice.mute')}
           aria-pressed={muted}
-          title={muted ? 'Unmute' : 'Mute'}
+          title={muted ? t('voice.unmute') : t('voice.mute')}
           onClick={() => setVoiceMuted(!muted)}
         />
         <Button
           size="icon"
           variant={panel === 'transcript' ? 'primary' : 'secondary'}
           icon={ScrollText}
-          aria-label="Transcript"
+          aria-label={t('voice.call.transcript')}
           aria-expanded={panel === 'transcript'}
-          title="Transcript"
+          title={t('voice.call.transcript')}
           onClick={() => toggle('transcript')}
         />
         <Button
           size="icon"
           variant={panel === 'settings' ? 'primary' : 'secondary'}
           icon={SettingsIcon}
-          aria-label="Call settings"
+          aria-label={t('voice.call.settings')}
           aria-expanded={panel === 'settings'}
-          title="Settings"
+          title={t('common.settings')}
           onClick={() => toggle('settings')}
         />
-        <Button className="ml-auto" variant="danger" icon={PhoneOff} onClick={hangUp}>End</Button>
+        <Button className="ms-auto" variant="danger" icon={PhoneOff} onClick={hangUp}>{t('voice.call.end')}</Button>
       </footer>
     </section>
   );

@@ -129,6 +129,14 @@ body {
 .app-main { padding: 0; }
 html[data-glass="off"] body { background-image: none; }
 .app-panel { padding-left: 0; }
+/* Right to left (Arabic): the window's frame keeps its places (the sidebar by macOS's traffic lights, the side panel
+   and the window buttons on the right) and everything inside each part reads right to left. */
+html[dir='rtl'] .app-shell, html[dir='rtl'] .app-main { direction: ltr; }
+html[dir='rtl'] .app-shell > *, html[dir='rtl'] .app-main > * { direction: rtl; }
+/* an arrow that points the way the text reads (Continue →, Back ←) turns round with it */
+html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
+/* what people and bots wrote takes the direction of its own words (dir="auto" on it); code reads left to right */
+.chat-markdown pre, .chat-markdown code, .chat-markdown .chat-markdown-table { direction: ltr; unicode-bidi: isolate; }
 .app-panel > .content-card { width: 100% !important; box-shadow: inset .5px 0 0 var(--ab-hairline); }
 .app-header { box-shadow: none; }
 /* find in chat (ThreadSearch): every match, and the current one */
@@ -226,7 +234,7 @@ html[data-glass="off"] body { background-image: none; }
 }
 
 .stream-caret {
-  display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em;
+  display: inline-block; width: 2px; height: 1.05em; margin-inline-start: 2px; vertical-align: -0.15em;
   background: var(--ab-accent); border-radius: 1px; animation: var(--animate-caret);
 }
 
@@ -242,8 +250,8 @@ html[data-glass="off"] body { background-image: none; }
 .chat-markdown > :first-child { margin-top: 0; }
 .chat-markdown > :last-child { margin-bottom: 0; }
 .chat-markdown p, .chat-markdown ul, .chat-markdown ol, .chat-markdown blockquote, .chat-markdown pre, .chat-markdown .chat-markdown-table { margin: .65rem 0; }
-.chat-markdown ul { padding-left: 1.25rem; list-style-type: disc; }
-.chat-markdown ol { padding-left: 1.25rem; list-style-type: decimal; }
+.chat-markdown ul { padding-inline-start: 1.25rem; list-style-type: disc; }
+.chat-markdown ol { padding-inline-start: 1.25rem; list-style-type: decimal; }
 .chat-markdown ul ul { list-style-type: circle; }
 .chat-markdown ul ul ul { list-style-type: square; }
 .chat-markdown ol ol { list-style-type: lower-alpha; }
@@ -267,9 +275,9 @@ html[data-glass="off"] body { background-image: none; }
 .chat-markdown :is(h1 + h2, h2 + h3, h3 + h4, h4 + h5, h5 + h6) { margin-top: .5em; }
 .chat-markdown a { color: var(--ab-link); text-decoration: none; cursor: pointer; }
 .chat-markdown a:hover, .chat-markdown a:focus-visible { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
-.chat-markdown blockquote { border-left: 2px solid var(--ab-border); padding-left: .8rem; color: var(--ab-muted); }
+.chat-markdown blockquote { border-inline-start: 2px solid var(--ab-border); padding-inline-start: .8rem; color: var(--ab-muted); }
 /* GitHub `> [!NOTE]` alerts */
-.chat-markdown blockquote[data-github-alert] { --alert: #0969da; border-left: 3px solid var(--alert); color: var(--ab-fg); }
+.chat-markdown blockquote[data-github-alert] { --alert: #0969da; border-inline-start: 3px solid var(--alert); color: var(--ab-fg); }
 .dark .chat-markdown blockquote[data-github-alert] { --alert: #4493f8; }
 .chat-markdown blockquote[data-github-alert="tip"] { --alert: var(--ab-success); }
 .chat-markdown blockquote[data-github-alert="important"] { --alert: #8250df; }
@@ -295,7 +303,7 @@ html[data-glass="off"] body { background-image: none; }
 .chat-markdown .chat-markdown-codeblock__note { margin: 0; padding: 0 .6rem .45rem; font-size: 12px; line-height: 1.4; color: var(--ab-muted); }
 .chat-markdown .chat-markdown-table { overflow-x: auto; }
 .chat-markdown table { width: 100%; border-collapse: collapse; }
-.chat-markdown th, .chat-markdown td { border: 1px solid var(--ab-border); padding: .35rem .45rem; text-align: left; }
+.chat-markdown th, .chat-markdown td { border: 1px solid var(--ab-border); padding: .35rem .45rem; text-align: start; }
 /* sent messages: tighter blocks, code steps off the bubble tint */
 .chat-markdown--user { font-size: 14px; line-height: 1.6; }
 .chat-markdown--user :is(p, ul, ol, blockquote, pre, .chat-markdown-table) { margin: .45rem 0; }

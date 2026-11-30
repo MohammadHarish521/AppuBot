@@ -34,7 +34,7 @@ export const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
  * Shared by the app's other lists that read as menus.
  */
 export const MENU_ITEM =
-  'squircle flex h-9 w-full items-center gap-2.5 rounded-control-sm px-2.5 text-left text-copy outline-none disabled:opacity-40';
+  'squircle flex h-9 w-full items-center gap-2.5 rounded-control-sm px-2.5 text-start text-copy outline-none disabled:opacity-40';
 export const MENU_ITEM_IDLE = cn('text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]', ROW_HOVER, ROW_PRESS);
 export const MENU_ITEM_DANGER = 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft';
 /** A separator between groups of a menu: the Settings cards' row hairline. */
@@ -208,7 +208,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                     {it.leading ?? (it.icon ? <Icon icon={it.icon} size={16} className={it.danger ? '' : 'text-muted'} /> : null)}
                     <span className="flex-1">{it.label}</span>
                     {it.hint}
-                    {it.items ? <Icon icon={ChevronRight} size={14} className="-mr-0.5 text-muted" /> : null}
+                    {it.items ? <Icon icon={ChevronRight} size={14} className="-me-0.5 text-muted" /> : null}
                   </button>
                 ),
               )}

@@ -14,6 +14,7 @@ import { useRef, useState, type ClipboardEvent, type ComponentProps, type Keyboa
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { cn } from '../ui/cn';
+import { t } from '../../lib/i18n';
 
 const PATTERNS = {
   numbers: /^[0-9]$/,
@@ -306,7 +307,7 @@ export function OtpInput({
               autoComplete={index === 0 ? "one-time-code" : "off"}
               autoFocus={autoFocus && index === 0}
               disabled={disabled}
-              aria-label={`${numeric ? "Digit" : "Character"} ${index + 1} of ${length}`}
+              aria-label={t(numeric ? 'ui.otp.digit' : 'ui.otp.character', { n: index + 1, total: length })}
               className={cn(
                 SLOT_CLASS,
                 scale.box,
@@ -387,7 +388,7 @@ export function OtpInput({
               opacity: BLINK,
             }}
             className={cn(
-              "pointer-events-none absolute left-0 top-1/2 w-0.5 rounded-full bg-black dark:bg-white",
+              "pointer-events-none absolute start-0 top-1/2 w-0.5 rounded-full bg-black dark:bg-white",
               scale.caret,
             )}
           />

@@ -1,12 +1,13 @@
 import { Fragment, useState } from 'react';
 import { ArrowUp, ChevronRight, Download, Globe, HardDrive, Pencil, Plus, RefreshCw, Trash2 } from '../../../components/ui/icons';
 import type { ModelEndpoint, Provider, RegistryAgent } from '@appubot/protocol';
-import { providerLogin } from '@appubot/chat-core';
+import { intlLocale, providerLogin } from '@appubot/chat-core';
 import { Badge, Button, Icon, Input, Switch, cn } from '../../../components/ui';
 import { call, confirm, toastCallError } from '../../../lib/actions';
 import { updateAgent, updateFailureText, type AgentUpdateResult } from '../../providers/agentUpdates';
 import { optimisticCall } from '../../../lib/optimistic';
-import { THIS_MACHINE } from '../../../lib/platform';
+import { machineParams, t, tn, useT } from '../../../lib/i18n';
+import { Trans } from '../../../lib/Trans';
 import { native } from '../../../lib/native';
 import { byId, pushToast, setState, upsertBy, useStore } from '../../../lib/store';
 import { ProviderActions, ProviderMark, ProviderStatusBadge, refreshProviders } from '../../providers/ProviderRow';
@@ -18,7 +19,7 @@ import { AddProfileRow, FoundProfileRow, PROFILE_ROW, shortPath, useFoundProfile
 import { ACP_REGISTRY, PROFILE_HOME_ENV } from '@appubot/protocol';
 import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { settingAnchorId } from '../nav';
-import { CLOUD_AGENTS_NOTE } from '../../cloud/CloudAgentLogin';
+import { cloudAgentsNote } from '../../cloud/CloudAgentLogin';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
 
 /** where an agent that only installs with npm sends someone without Node.js */
@@ -34,20 +35,20 @@ function upsertParams(p: Provider, patch: Partial<Provider> = {}) {
 
 async function setEnabled(p: Provider, enabled: boolean): Promise<void> {
   await optimisticCall('providers.upsert', upsertParams(p, { enabled }), [{ kind: 'patch', coll: 'providers', id: p.id, fields: { enabled } }], {
-    errorTitle: `Could not update ${p.name}`, answered: (x) => ({ coll: 'providers', entity: x }),
+    errorTitle: t('prefs.providers.updateFailed', { name: p.name }), answered: (x) => ({ coll: 'providers', entity: x }),
   });
 }
 
 function removeProvider(p: Provider, baseName?: string): void {
   confirm({
-    title: `Remove ${p.name}?`,
+    title: t('prefs.providers.remove.title', { name: p.name }),
     body: p.profile
-      ? `Bots on this profile go back to ${baseName ?? 'the agent'}'s usual account. Its folder and login stay on ${THIS_MACHINE}, so you can add it again.`
-      : 'Bots using this agent will need a different provider before they can run again.',
-    confirmLabel: 'Remove',
+      ? (baseName ? t('prefs.providers.remove.profile', { agent: baseName, ...machineParams() }) : t('prefs.providers.remove.profileAgent', machineParams()))
+      : t('prefs.providers.remove.body'),
+    confirmLabel: t('prefs.providers.remove'),
     danger: true,
     onConfirm: async () => {
-      const res = await call('providers.delete', { id: p.id }, { errorTitle: `Could not remove ${p.name}`, success: `Removed ${p.name}` });
+      const res = await call('providers.delete', { id: p.id }, { errorTitle: t('prefs.providers.removeFailed', { name: p.name }), success: t('prefs.providers.removed', { name: p.name }) });
       if (res) setState((s) => ({ providers: s.providers.filter((x) => x.id !== p.id) }));
     },
   });
@@ -55,27 +56,27 @@ function removeProvider(p: Provider, baseName?: string): void {
 
 /** Look for newer versions of every agent (npm, Homebrew, the ACP registry); says what it found. */
 async function checkUpdates(): Promise<void> {
-  const list = await call('providers.checkUpdates', {}, { errorTitle: 'Could not check for updates' });
+  const list = await call('providers.checkUpdates', {}, { errorTitle: t('prefs.providers.checkFailed') });
   if (!list) return;
   setState({ providers: list });
   const out = list.filter((p) => p.updateAvailable);
   const failed = list.find((p) => p.update?.error);
   pushToast(out.length
-    ? { title: out.length === 1 ? `An update for ${out[0]!.name} is available` : `${out.length} agent updates are available`, level: 'info' }
+    ? { title: out.length === 1 ? t('prefs.providers.updateOne', { name: out[0]!.name }) : tn('prefs.providers.updates', out.length), level: 'info' }
     : failed
-      ? { title: 'Could not check every agent', body: `${failed.name}: ${failed.update!.error}`, level: 'warning' }
-      : { title: 'Your agents are up to date', level: 'success' });
+      ? { title: t('prefs.providers.checkSome'), body: `${failed.name}: ${failed.update!.error}`, level: 'warning' }
+      : { title: t('prefs.providers.upToDate'), level: 'success' });
 }
 
 /** Update an agent to its newest version (`providers.update` waits for the install, which can take minutes). */
 async function updateProvider(p: Provider): Promise<void> {
   let r: AgentUpdateResult;
-  try { r = await updateAgent(p); } catch (e) { toastCallError(e, `Could not update ${p.name}`); return; }
+  try { r = await updateAgent(p); } catch (e) { toastCallError(e, t('prefs.providers.updateFailed', { name: p.name })); return; }
   // the agent's own update notice, when it's up, already tells the outcome
   if (useStore.getState().toasts.some((t) => t.id === `agent-update:${p.id}`)) return;
   pushToast(r.ok
-    ? { title: `Updated ${p.name}`, body: r.message, level: 'success' }
-    : { title: `Could not update ${p.name}`, body: updateFailureText(r), level: r.message && !r.output ? 'warning' : 'error' });
+    ? { title: t('prefs.providers.updated', { name: p.name }), body: r.message, level: 'success' }
+    : { title: t('prefs.providers.updateFailed', { name: p.name }), body: updateFailureText(r), level: r.message && !r.output ? 'warning' : 'error' });
 }
 
 /**
@@ -90,14 +91,15 @@ function newerVersion(p: Provider, registry: Registry): { from?: string; to: str
 
 /** "Update available v2.0.14 → v2.0.20" under the description, with how it updates (or why it can't from here). */
 function UpdateLine({ provider: p, newer }: { provider: Provider; newer: { from?: string; to: string } }) {
+  const t = useT();
   const running = !!p.update?.running;
   const manual = !p.registry && !p.update?.via;
   return (
     <div className="mt-1.5 flex min-w-0 items-center gap-2">
-      <Badge tone="accent" dot className="shrink-0">{running ? 'Updating…' : 'Update available'}</Badge>
+      <Badge tone="accent" dot className="shrink-0">{running ? t('prefs.providers.updating') : t('prefs.providers.updateAvailable')}</Badge>
       <span className="shrink-0 font-mono text-note text-fg-2">{newer.from ? `v${newer.from} → ` : ''}v{newer.to}</span>
       <span className="min-w-0 truncate text-note text-muted" title={p.update?.via}>
-        {manual ? 'Update it the way you installed it' : p.registry ? 'from the ACP registry' : <>with <span className="font-mono text-note">{p.update?.via}</span></>}
+        {manual ? t('prefs.providers.updateManual') : p.registry ? t('prefs.providers.fromRegistry') : <Trans k="prefs.providers.updateVia" params={{ via: <span className="font-mono text-note">{p.update?.via}</span> }} />}
       </span>
     </div>
   );
@@ -105,19 +107,20 @@ function UpdateLine({ provider: p, newer }: { provider: Provider; newer: { from?
 
 /** A profile's name, edited in place (Enter saves, Escape cancels). */
 function RenameProfile({ provider: p, onDone }: { provider: Provider; onDone: () => void }) {
-  const current = p.profile?.name ?? p.profileName ?? 'Main';
+  const t = useT();
+  const current = p.profile?.name ?? p.profileName ?? t('prefs.providers.mainProfile');
   const [name, setName] = useState(current);
   const save = async () => {
     const n = name.trim();
     if (n && n !== current) {
-      const res = await call('providers.renameProfile', { id: p.id, name: n }, { errorTitle: 'Could not rename the profile' });
+      const res = await call('providers.renameProfile', { id: p.id, name: n }, { errorTitle: t('prefs.providers.renameFailed') });
       if (res) setState((s) => ({ providers: upsertBy(s.providers, res, byId) }));
     }
     onDone();
   };
   return (
     <Input
-      value={name} autoFocus maxLength={40} aria-label="Profile name" className="h-7 w-48 text-copy"
+      value={name} autoFocus maxLength={40} aria-label={t('prefs.providers.profileName')} className="h-7 w-48 text-copy"
       onChange={(e) => setName(e.target.value)}
       onBlur={() => void save()}
       onKeyDown={(e) => { if (e.key === 'Enter') void save(); if (e.key === 'Escape') onDone(); }}
@@ -126,6 +129,7 @@ function RenameProfile({ provider: p, onDone }: { provider: Provider; onDone: ()
 }
 
 function ProviderItem({ provider: p, registry }: { provider: Provider; registry: Registry }) {
+  const t = useT();
   const home = useStore((s) => s.system?.homeDir);
   const baseName = useStore((s) => (p.profile ? s.providers.find((x) => x.id === p.profile!.of)?.name : undefined));
   const [renaming, setRenaming] = useState(false);
@@ -138,7 +142,7 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
   // the CLI's own version when the update check read it (a built-in's `version` is its bundled ACP adapter's)
   const shownVersion = p.update?.current ?? p.version;
   const versionTitle = p.update?.current && p.version && p.version !== p.update.current && !p.registry
-    ? `${p.name} v${p.update.current} · ACP adapter v${p.version}` : shownVersion ? `v${shownVersion}` : undefined;
+    ? t('prefs.providers.versionTitle', { name: p.name, version: p.update.current, adapter: p.version }) : shownVersion ? `v${shownVersion}` : undefined;
   const missing = providerLogin(p).kind === 'not_installed';
   const command = [p.command, ...p.args].join(' ');
   return (
@@ -149,10 +153,10 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {renaming ? <RenameProfile provider={p} onDone={() => setRenaming(false)} /> : <span className={cn('max-w-full min-w-0 truncate', SETTINGS_ROW_TITLE)} title={p.name}>
             {p.profile ? p.profile.name : p.name}
-            {hasProfiles ? <span className="font-normal text-fg-2"> · {p.profileName ?? 'Main'}</span> : null}
+            {hasProfiles ? <span className="font-normal text-fg-2"> · {p.profileName ?? t('prefs.providers.mainProfile')}</span> : null}
           </span>}
           {shownVersion && !p.profile ? <span className="max-w-[9rem] shrink-0 truncate font-mono text-note text-muted" title={versionTitle}>v{shownVersion}</span> : null}
-          {p.profile ? <Badge tone="neutral" className="shrink-0">{p.profile.source === 'synara' ? 'Synara' : 'Profile'}</Badge> : p.registry ? <Badge tone="neutral">ACP registry</Badge> : !p.builtin ? <Badge tone="neutral">Custom</Badge> : null}
+          {p.profile ? <Badge tone="neutral" className="shrink-0">{p.profile.source === 'synara' ? 'Synara' : t('prefs.providers.profile')}</Badge> : p.registry ? <Badge tone="neutral">{t('prefs.providers.registry')}</Badge> : !p.builtin ? <Badge tone="neutral">{t('prefs.providers.custom')}</Badge> : null}
           <ProviderStatusBadge provider={p} />
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-0.5">
@@ -165,8 +169,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
             type="button"
             onClick={() => setShowCommand((v) => !v)}
             aria-expanded={showCommand}
-            aria-label={showCommand ? 'Hide command' : 'Show command'}
-            title={showCommand ? 'Hide command' : 'Show command'}
+            aria-label={showCommand ? t('prefs.providers.hideCommand') : t('prefs.providers.showCommand')}
+            title={showCommand ? t('prefs.providers.hideCommand') : t('prefs.providers.showCommand')}
             className="ab-pill inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
           >
             <Icon icon={ChevronRight} size={12} className={cn('transition-transform duration-150', showCommand && 'rotate-90')} />
@@ -180,8 +184,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
         ) : null}
         {missing && p.installNeeds === 'node' ? (
           <p className="mt-1.5 text-ui leading-snug text-warning">
-            Needs Node.js, which isn’t on {THIS_MACHINE}.{' '}
-            <button type="button" className="text-fg-2 underline underline-offset-2 hover:text-fg" onClick={() => void native().openExternal(NODE_DOWNLOAD)}>Get Node.js</button>
+            {t('prefs.providers.needsNode', machineParams())}{' '}
+            <button type="button" className="text-fg-2 underline underline-offset-2 hover:text-fg" onClick={() => void native().openExternal(NODE_DOWNLOAD)}>{t('prefs.providers.getNode')}</button>
           </p>
         ) : null}
         {newer ? <UpdateLine provider={p} newer={newer} /> : null}
@@ -196,17 +200,17 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
             title={`${newer!.from ? `v${newer!.from} → ` : ''}v${newer!.to}`}
             onClick={async () => { setUpdating(true); await updateProvider(p); setUpdating(false); }}
           >
-            Update
+            {t('prefs.providers.update')}
           </Button>
         ) : null}
         <ProviderActions provider={p} />
         {p.profile || hasProfiles ? (
-          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={`Rename ${p.name}${hasProfiles ? ' profile' : ''}`} title="Rename" onClick={() => setRenaming(true)} />
+          <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={hasProfiles ? t('prefs.providers.renameProfileOf', { name: p.name }) : t('prefs.providers.rename', { name: p.name })} title={t('common.rename')} onClick={() => setRenaming(true)} />
         ) : null}
         {!p.builtin ? (
-          <Button size="icon-sm" variant="danger" icon={Trash2} aria-label={`Remove ${p.name}`} title="Remove" onClick={() => removeProvider(p, baseName)} />
+          <Button size="icon-sm" variant="danger" icon={Trash2} aria-label={t('prefs.providers.removeNamed', { name: p.name })} title={t('prefs.providers.remove')} onClick={() => removeProvider(p, baseName)} />
         ) : null}
-        <Switch label={`Enable ${p.name}`} checked={p.enabled} onChange={(v) => void setEnabled(p, v)} />
+        <Switch label={t('prefs.providers.enable', { name: p.name })} checked={p.enabled} onChange={(v) => void setEnabled(p, v)} />
       </div>
     </div>
   );
@@ -214,13 +218,14 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
 
 /** Asked in place by the row's own bin (Rare UI's delete button). Bots on one of its models go back to OpenCode's default. */
 async function removeEndpoint(e: ModelEndpoint): Promise<void> {
-  const res = await call('endpoints.delete', { id: e.id }, { errorTitle: `Could not remove ${e.name}`, success: `Removed ${e.name}` });
+  const res = await call('endpoints.delete', { id: e.id }, { errorTitle: t('prefs.providers.removeFailed', { name: e.name }), success: t('prefs.providers.removed', { name: e.name }) });
   if (res) await Promise.all([reloadEndpoints(), refreshProviders()]);
 }
 
 /** A custom model server: name, address and models, with Edit and Remove. */
 function EndpointItem({ endpoint: e, onEdit }: { endpoint: ModelEndpoint; onEdit: () => void }) {
-  const models = e.models.length === 1 ? e.models[0]! : `${e.models.length} models`;
+  const t = useT();
+  const models = e.models.length === 1 ? e.models[0]! : tn('prefs.providers.models', e.models.length);
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2">
@@ -235,13 +240,14 @@ function EndpointItem({ endpoint: e, onEdit }: { endpoint: ModelEndpoint; onEdit
           <span className="font-mono text-note">{e.baseUrl}</span> · {models}
         </p>
       </div>
-      <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={`Edit ${e.name}`} title="Edit" onClick={onEdit} />
-      <DeleteButton label={`Remove ${e.name}`} onConfirm={() => void removeEndpoint(e)} />
+      <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={t('prefs.providers.editNamed', { name: e.name })} title={t('prefs.providers.edit')} onClick={onEdit} />
+      <DeleteButton label={t('prefs.providers.removeNamed', { name: e.name })} onConfirm={() => void removeEndpoint(e)} />
     </div>
   );
 }
 
 export function ProvidersSection() {
+  const t = useT();
   const providers = useStore((s) => s.providers);
   const [refreshing, setRefreshing] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -265,25 +271,25 @@ export function ProvidersSection() {
     <div className="space-y-6">
       <SettingsGroup
         bare
-        title="Agents"
-        description={onCloud ? CLOUD_AGENTS_NOTE : `The coding agents your bots run on. Each one uses its own login on ${THIS_MACHINE}.`}
+        title={t('settings.page.providers')}
+        description={onCloud ? cloudAgentsNote() : t('prefs.providers.desc', machineParams())}
         action={
           <div className="flex items-center gap-2">
-            <Button id={settingAnchorId('Add custom')} size="xs" variant="outline" icon={Plus} className="scroll-mt-24" onClick={() => setDialog('menu')}>
-              Add custom
+            <Button id={settingAnchorId(t('prefs.providers.addCustom'))} size="xs" variant="outline" icon={Plus} className="scroll-mt-24" onClick={() => setDialog('menu')}>
+              {t('prefs.providers.addCustom')}
             </Button>
             <Button
               size="xs" variant="outline" icon={ArrowUp} loading={checking}
-              title={lastCheck ? `Last checked ${new Date(lastCheck).toLocaleString()}` : undefined}
+              title={lastCheck ? t('prefs.providers.lastChecked', { time: new Date(lastCheck).toLocaleString(intlLocale()) }) : undefined}
               onClick={async () => { setChecking(true); await checkUpdates(); setChecking(false); }}
             >
-              Check for updates
+              {t('prefs.providers.check')}
             </Button>
             <Button
               size="xs" variant="outline" icon={RefreshCw} loading={refreshing}
               onClick={async () => { setRefreshing(true); await refreshProviders(); setRefreshing(false); }}
             >
-              Refresh all
+              {t('prefs.providers.refreshAll')}
             </Button>
           </div>
         }
@@ -305,7 +311,7 @@ export function ProvidersSection() {
             ))}
           </SettingsCard>
         ) : (
-          <SettingsEmptyState>Refresh to detect installed agents.</SettingsEmptyState>
+          <SettingsEmptyState>{t('prefs.providers.empty')}</SettingsEmptyState>
         )}
       </SettingsGroup>
 
@@ -314,8 +320,8 @@ export function ProvidersSection() {
       {endpoints.length ? (
         <SettingsGroup
           bare
-          title="Custom models"
-          description="Model servers OpenCode runs your bots on. Their models are in OpenCode's model list."
+          title={t('prefs.providers.customModels')}
+          description={t('prefs.providers.customModels.desc')}
         >
           <SettingsCard>
             {endpoints.map((e) => <EndpointItem key={e.id} endpoint={e} onEdit={() => setDialog({ kind: 'endpoint', type: e.kind, edit: e })} />)}
@@ -324,7 +330,7 @@ export function ProvidersSection() {
       ) : null}
 
       {onCloud ? null : (
-        <SettingsGroup title="Services" description={`Tailscale lets your phone reach ${THIS_MACHINE} from anywhere.`}>
+        <SettingsGroup title={t('prefs.providers.services')} description={t('prefs.providers.services.desc', machineParams())}>
           <TailscaleSettingRow />
         </SettingsGroup>
       )}

@@ -10,6 +10,7 @@ import { Plus, Smile } from '../../components/ui/icons';
 import { Icon, Tooltip, cn } from '../../components/ui';
 import { EMOJI_SURFACE, EmojiBar, useEmojiBurst } from '../../components/rare/EmojiReaction';
 import { optimisticCall } from '../../lib/optimistic';
+import { t, useT } from '../../lib/i18n';
 
 /**
  * Set (or take back, `emoji` null) the user's reaction: at once on screen, kept over what the computer says until it
@@ -18,7 +19,7 @@ import { optimisticCall } from '../../lib/optimistic';
 export async function reactTo(msg: Message, emoji: string | null): Promise<void> {
   const prev = msg.reactions ?? [];
   const next = [...prev.filter((r) => r.by !== 'user'), ...(emoji ? [{ emoji, by: 'user' as const, at: Date.now() }] : [])];
-  await optimisticCall('chat.react', { threadId: msg.threadId, messageId: msg.id, emoji }, [{ kind: 'reactions', threadId: msg.threadId, messageId: msg.id, reactions: next }], { errorTitle: 'Could not react' });
+  await optimisticCall('chat.react', { threadId: msg.threadId, messageId: msg.id, emoji }, [{ kind: 'reactions', threadId: msg.threadId, messageId: msg.id, reactions: next }], { errorTitle: t('chat.react.failed') });
 }
 
 const EDGE = 8;
@@ -33,6 +34,7 @@ const GAP = 16;
  * the rest in a panel under the pill. Esc, a click outside or scrolling closes it.
  */
 export function ReactionButton({ msg, className }: { msg: Message; className?: string }) {
+  useT();
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -78,10 +80,10 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
 
   return (
     <span ref={ref} className={cn('relative inline-flex', open && 'opacity-100!', className)}>
-      <Tooltip label="React">
+      <Tooltip label={t('chat.react.label')}>
         <button
           type="button"
-          aria-label="React"
+          aria-label={t('chat.react.label')}
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
           className="ab-pill inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
@@ -107,7 +109,7 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
                 <div className={cn('grid grid-cols-8 gap-0.5 rounded-[20px] p-1.5', EMOJI_SURFACE)}>
                   {MORE_REACTIONS.map((e) => (
                     <button
-                      key={e} type="button" aria-label={`React ${e}`}
+                      key={e} type="button" aria-label={t('chat.react.with', { emoji: e })}
                       onClick={(ev) => pick(e, ev.currentTarget.getBoundingClientRect())}
                       className={cn('flex size-8 items-center justify-center rounded-full text-[18px] leading-none transition-transform duration-100 hover:scale-[1.2] hover:bg-black/5 dark:hover:bg-white/10', e === mine && 'bg-black/10 dark:bg-white/15')}
                     >
@@ -125,8 +127,8 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
                 onPick={pick}
                 trailing={(
                   <button
-                    type="button" aria-label="More reactions" aria-expanded={more} onClick={() => setMore((v) => !v)}
-                    className={cn('relative z-10 ml-0.5 flex size-[34px] items-center justify-center rounded-full text-[#868593] hover:bg-black/5 hover:text-black dark:hover:bg-white/10 dark:hover:text-white', more && 'bg-black/5 text-black dark:bg-white/10 dark:text-white')}
+                    type="button" aria-label={t('chat.react.more')} aria-expanded={more} onClick={() => setMore((v) => !v)}
+                    className={cn('relative z-10 ms-0.5 flex size-[34px] items-center justify-center rounded-full text-[#868593] hover:bg-black/5 hover:text-black dark:hover:bg-white/10 dark:hover:text-white', more && 'bg-black/5 text-black dark:bg-white/10 dark:text-white')}
                   >
                     <Icon icon={Plus} size={16} />
                   </button>
@@ -143,9 +145,10 @@ export function ReactionButton({ msg, className }: { msg: Message; className?: s
 
 /** A reaction chip: the user's own (click to take it back) or the bot's. */
 export function ReactionChip({ msg, by, botName }: { msg: Message; by: 'user' | 'bot'; botName?: string }) {
+  useT();
   const emoji = reactionBy(msg, by);
   if (!emoji) return null;
-  const label = by === 'user' ? `You reacted ${emoji}. Click to remove` : `${botName ?? 'The bot'} reacted ${emoji}`;
+  const label = by === 'user' ? t('chat.react.yours', { emoji }) : botName ? t('chat.react.bots', { name: botName, emoji }) : t('chat.react.theBots', { emoji });
   // `chat-reaction`: the Messages theme redraws it as a chip on the bubble's edge (themes/messages.css)
   const CHIP = 'chat-reaction ab-pill squircle inline-flex h-6 items-center rounded-control-sm border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-surface))] px-2 text-copy leading-none shadow-[0_1px_2px_rgba(0,0,0,.08)]';
   return by === 'user' ? (

@@ -7,6 +7,7 @@ import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { SectionLoading, SettingsEmptyState } from './shared';
 import { useStore } from '../../../lib/store';
 import { invitedTeam } from '../nav';
+import { useT } from '../../../lib/i18n';
 
 /*
  * Settings › Team (only while the person is on a team; the 2026-11-05 revamp, direction A "Plan cards"): the team's
@@ -16,6 +17,7 @@ import { invitedTeam } from '../nav';
  * Several teams: a picker on top.
  */
 export function TeamSection() {
+  const tr = useT();
   const view = useCloud((s) => s.view);
   const teams = view?.signedIn ? (view.teams ?? []) : [];
   // the account menu's Invite teammates opens the page on that team's invite
@@ -28,12 +30,12 @@ export function TeamSection() {
   useEffect(() => { if (t) void loadTeam(t.team.id); }, [t?.team.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view) return <SectionLoading />;
-  if (!t) return <SettingsEmptyState>You’re not on a team. Work plans are in Billing.</SettingsEmptyState>;
+  if (!t) return <SettingsEmptyState>{tr('prefs.team.none')}</SettingsEmptyState>;
   const admin = t.team.canManage;
   return (
     <div className="space-y-8">
       {teams.length > 1 ? (
-        <SettingsSegmented label="Team" value={t.team.id} onChange={setPicked} options={teams.map((x) => ({ value: x.team.id, label: computerDisplayName({ team: x.team.name }) }))} />
+        <SettingsSegmented label={tr('settings.page.team')} value={t.team.id} onChange={setPicked} options={teams.map((x) => ({ value: x.team.id, label: computerDisplayName({ team: x.team.name }) }))} />
       ) : null}
       <TeamHeader view={view} t={t} onInvite={() => setInviting(true)} onSeats={() => setSeats(true)} />
       <PeopleGroup view={view} t={t} />

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { REPAIR_OPTIONS, UNREACHABLE_FIX_HINT, WATCHING_KEEPS_AWAKE, unreachableFixes } from '@appubot/chat-core';
+import { cloudText, fixText, repairOptions, unreachableFixes } from '@appubot/chat-core';
 import { Cloud, Maximize2, Moon, RefreshCw, RotateCw, Wrench } from '../../components/ui/icons';
 import { Button, Icon, Spinner, cn } from '../../components/ui';
+import { t as translate, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { startCloud, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
@@ -36,6 +37,7 @@ function useVisible(): boolean {
 }
 
 export function ComputerPanel() {
+  const t = useT();
   const link = useCloudLink();
   const account = useCloud((s) => s.view);
   const teamView = link.team ? account?.teams?.find((t) => t.team.id === link.team) : undefined;
@@ -96,19 +98,19 @@ export function ComputerPanel() {
             <button
               type="button"
               onClick={() => expand()}
-              aria-label={`Open ${bot ? `${bot.name}’s screen` : title} full screen`}
-              title={`Open full screen. ${WATCHING_KEEPS_AWAKE}.`}
+              aria-label={bot ? t('cloud.panel.openBotFull', { bot: bot.name }) : t('cloud.panel.openFull', { name: title })}
+              title={t('cloud.panel.openFullTitle', { note: cloudText('watchingKeepsAwake') })}
               className="absolute inset-0 cursor-zoom-in rounded-card outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
             />
           ) : null}
           {card.kind === 'live' || card.kind === 'reconnecting' ? (
-            <span className="pointer-events-none absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
+            <span className="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur group-hover:opacity-100 group-focus-within:opacity-100">
               <Icon icon={Maximize2} size={14} />
             </span>
           ) : null}
           {card.kind === 'reconnecting' ? (
             <span className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
-              <span className="ab-pill squircle flex items-center gap-1.5 rounded-control-sm bg-black/65 px-2.5 py-1 text-note text-white/85 backdrop-blur"><Spinner size={11} /> Reconnecting…</span>
+              <span className="ab-pill squircle flex items-center gap-1.5 rounded-control-sm bg-black/65 px-2.5 py-1 text-note text-white/85 backdrop-blur"><Spinner size={11} /> {t('common.reconnecting')}</span>
             </span>
           ) : null}
           {card.kind !== 'live' && card.kind !== 'reconnecting' ? <CardState card={card} onWake={wake} onRetry={tryAgain} /> : null}
@@ -116,9 +118,9 @@ export function ComputerPanel() {
 
         {fixes.length ? (
           <div className="mt-5 flex flex-col items-center gap-2.5 text-center">
-            <p className="text-ui leading-relaxed text-muted">{UNREACHABLE_FIX_HINT}</p>
+            <p className="text-ui leading-relaxed text-muted">{fixText('unreachableHint')}</p>
             <div className="flex flex-wrap justify-center gap-2">
-              {fixes.map((k) => <Button key={k} size="sm" variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{REPAIR_OPTIONS[k].title}…</Button>)}
+              {fixes.map((k) => <Button key={k} size="sm" variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{repairOptions()[k].title}…</Button>)}
             </div>
           </div>
         ) : null}
@@ -130,6 +132,7 @@ export function ComputerPanel() {
 
 /** what the card says while there's no live picture (over the card's own button: only the action takes clicks) */
 function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => void; onRetry: () => void }) {
+  const t = useT();
   const busy = card.kind === 'waking' || card.kind === 'connecting';
   return (
     <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-surface-2/85 px-4 text-center" role="status">
@@ -138,9 +141,9 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
       </span>
       <span className="text-copy font-medium text-fg-2">{card.title}</span>
       {card.line ? <span className="line-clamp-2 max-w-[260px] text-note leading-snug text-muted">{card.line}</span> : null}
-      {card.kind === 'asleep' ? <Button size="sm" variant="primary" className="pointer-events-auto mt-1" onClick={onWake}>Wake</Button> : null}
-      {card.kind === 'paused' ? <Button size="sm" variant="secondary" className="pointer-events-auto mt-1" onClick={retryScreen}>Keep watching</Button> : null}
-      {card.kind === 'unreachable' ? <Button size="sm" variant="secondary" icon={RotateCw} className="pointer-events-auto mt-1" onClick={onRetry}>Try again</Button> : null}
+      {card.kind === 'asleep' ? <Button size="sm" variant="primary" className="pointer-events-auto mt-1" onClick={onWake}>{t('cloud.panel.wake')}</Button> : null}
+      {card.kind === 'paused' ? <Button size="sm" variant="secondary" className="pointer-events-auto mt-1" onClick={retryScreen}>{t('cloud.panel.keepWatching')}</Button> : null}
+      {card.kind === 'unreachable' ? <Button size="sm" variant="secondary" icon={RotateCw} className="pointer-events-auto mt-1" onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}
     </span>
   );
 }
@@ -148,5 +151,5 @@ function CardState({ card, onWake, onRetry }: { card: ScreenCard; onWake: () => 
 function mockCard(kind: string): ScreenCard {
   const phase: ScreenPhase = kind === 'connecting' ? 'connecting' : kind === 'live' ? 'connected' : kind === 'reconnecting' ? 'reconnecting' : kind === 'paused' ? 'paused' : kind === 'unreachable' ? 'failed' : 'idle';
   const cloud: CloudPhase = kind === 'asleep' ? 'asleep' : kind === 'waking' ? 'waking' : 'running';
-  return screenCard({ cloud, conn: 'connected', phase, why: kind === 'unreachable' ? 'The connection to your AppuBot computer dropped.' : '' });
+  return screenCard({ cloud, conn: 'connected', phase, why: kind === 'unreachable' ? translate('cloud.screen.dropped') : '' });
 }

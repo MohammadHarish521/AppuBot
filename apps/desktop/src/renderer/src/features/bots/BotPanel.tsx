@@ -24,11 +24,12 @@ import { useComputerAccessMissing } from '../computer/PermissionRows';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker, genericMode } from '../providers/PermissionPicker';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
+import { useT } from '../../lib/i18n';
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
 /** a picker at a row's end: its value in the row's own type, its chevron on the row's right edge, a long name cut short */
-const ROW_PICKER = '-mr-2 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink';
+const ROW_PICKER = '-me-2 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink';
 
 /** One line of a list: what it is at the left, its value or control at the end. */
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -46,6 +47,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * the same permission choice, which the bot keeps as that agent's own.
  */
 function BotModel({ bot }: { bot: Bot }) {
+  const t = useT();
   const defaultProviderId = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
   const defaultModelId = useStore((s) => s.settings?.defaultModelId ?? '');
   const defaultModeId = useStore((s) => s.settings?.defaultModeId ?? 'auto');
@@ -58,7 +60,7 @@ function BotModel({ bot }: { bot: Bot }) {
     } else if (n.modelId !== undefined) patch.modelId = n.modelId;
     if (n.effort !== undefined) patch.effort = n.effort;
     if (n.fast !== undefined) patch.fast = n.fast;
-    if (Object.keys(patch).length) void updateBot(bot, patch, { errorTitle: 'Could not save bot' });
+    if (Object.keys(patch).length) void updateBot(bot, patch, { errorTitle: t('bots.saveFailed') });
   };
   return (
     <ModelPicker
@@ -82,6 +84,7 @@ function BotModel({ bot }: { bot: Bot }) {
  * device made it, and an admin can hand it to someone else; on "shared" every bot uses the team's.
  */
 function LoginsRow({ bot }: { bot: Bot }) {
+  const t = useT();
   const cloud = useStore((s) => s.system?.cloud);
   const teamId = useCloudLink((s) => (s.computer === 'cloud' ? s.team : undefined));
   const admin = useCloud((s) => !!s.view?.teams?.find((t) => t.team.id === teamId)?.team.canManage);
@@ -91,10 +94,10 @@ function LoginsRow({ bot }: { bot: Bot }) {
   const owner = value ? { email: members.find((m) => m.id === value)?.email ?? value } : undefined;
   const canPick = admin && cloud.logins === 'own' && members.length > 0;
   return (
-    <Row label="Logins">
+    <Row label={t('bots.panel.logins')}>
       {canPick ? (
-        <Select fit value={value} onChange={(e) => void updateBot(bot, { memberId: e.target.value }, { errorTitle: 'Could not save bot' })} aria-label="Whose logins">
-          <option value="">No one yet</option>
+        <Select fit value={value} onChange={(e) => void updateBot(bot, { memberId: e.target.value }, { errorTitle: t('bots.saveFailed') })} aria-label={t('bots.panel.whoseLogins')}>
+          <option value="">{t('bots.panel.noOne')}</option>
           {members.map((m) => <option key={m.id} value={m.id}>{m.email}</option>)}
         </Select>
       ) : <span className="min-w-0 truncate text-ui text-muted">{botLoginsText(cloud.logins, owner)}</span>}
@@ -108,6 +111,7 @@ function LoginsRow({ bot }: { bot: Bot }) {
  * now), so there is no Save button.
  */
 function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
+  const t = useT();
   const saved = bot.instructions ?? '';
   const [draft, setDraft] = useState(saved);
   const { queue, flush, busy } = useAutoSave(900);
@@ -118,7 +122,7 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
   const edit = (value: string) => {
     setDraft(value);
     // shown at once; a refusal is toasted and put back by updateBot itself
-    queue(() => updateBot(bot, { instructions: value }, { errorTitle: 'Could not save the instructions' }));
+    queue(() => updateBot(bot, { instructions: value }, { errorTitle: t('bots.instructions.saveFailed') }));
   };
   return (
     <div className="flex h-full flex-col px-3.5 pt-1 pb-24">
@@ -126,23 +130,23 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
         <button
           type="button"
           onClick={() => { flush(); onBack(); }}
-          className="ab-pill squircle -ml-1.5 inline-flex h-8 items-center gap-1 rounded-control-sm pr-3 pl-1.5 text-copy text-fg outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+          className="ab-pill squircle -ms-1.5 inline-flex h-8 items-center gap-1 rounded-control-sm pe-3 ps-1.5 text-copy text-fg outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
         >
           <Icon icon={ChevronLeft} size={15} className="shrink-0 text-muted" />
-          Instructions
+          {t('bots.instructions')}
         </button>
         <span className="flex-1" />
-        {busy ? <span role="status" className="text-note text-muted">Saving…</span> : null}
+        {busy ? <span role="status" className="text-note text-muted">{t('bots.instructions.saving')}</span> : null}
       </div>
       <MarkdownEditor
         value={draft}
         onChange={edit}
-        label="Instructions"
-        ariaLabel={`${bot.name}’s instructions`}
+        label={t('bots.instructions')}
+        ariaLabel={t('bots.instructions.of', { name: bot.name })}
         accent={bot.color}
         lineNumbers={false}
         spellCheck
-        placeholder="How it should work, what to avoid, who it works for. Plain language is fine."
+        placeholder={t('bots.instructions.placeholder')}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key.toLowerCase() === 's')) { e.preventDefault(); flush(); } }}
         className="min-h-0 flex-1"
       />
@@ -151,17 +155,18 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
 }
 
 export function BotPanel() {
+  const t = useT();
   const bot = useStore(selectSelectedBot);
   const thread = useStore(selectSelectedThread);
   const accessMissing = useComputerAccessMissing();
   /** the bot whose instructions are open (the row's right arrow) */
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
-  if (!bot) return <EmptyState title="No bot" body="Pick a bot to see what it runs on." />;
+  if (!bot) return <EmptyState title={t('bots.panel.none')} body={t('bots.panel.none.body')} />;
   // the chat on screen, when it is this bot's
   const chat = thread?.botId === bot.id ? thread : undefined;
   const ctx = chat?.context;
   const pct = ctx ? Math.round(Math.min(1, ctx.used / ctx.size) * 100) : 0;
-  const save = (patch: Parameters<typeof updateBot>[1]) => void updateBot(bot, patch, { errorTitle: 'Could not save bot' });
+  const save = (patch: Parameters<typeof updateBot>[1]) => void updateBot(bot, patch, { errorTitle: t('bots.saveFailed') });
   // the Instructions row's own view (keyed by the bot, so another bot on screen starts on the list with its own text)
   if (instructionsFor === bot.id) return <Instructions key={bot.id} bot={bot} onBack={() => setInstructionsFor(null)} />;
 
@@ -171,7 +176,7 @@ export function BotPanel() {
       {/* a container: the model's row drops its effort and context size where the panel is narrow (ModelPicker).
           shrink-0 on every card: a card clips its content, so in a short window it would shrink instead of the tab scrolling */}
       <SettingsCard className="@container shrink-0">
-        <Row label="Model">
+        <Row label={t('bots.panel.model')}>
           {chat
             // the chat's at once, and the bot's own from then on
             ? <ThreadModelPicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onModel={(modelId) => save({ modelId })} />
@@ -179,62 +184,62 @@ export function BotPanel() {
         </Row>
         {chat ? (
           chat.modes.length > 1 ? (
-            <Row label="Permissions">
+            <Row label={t('bots.panel.permissions')}>
               <ModePicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onMode={(modeId) => save({ modeId })} />
             </Row>
           ) : null
         ) : (
-          <Row label="Permissions">
+          <Row label={t('bots.panel.permissions')}>
             <PermissionPicker variant="chrome" side="bottom" align="end" className={ROW_PICKER} providerId={bot.providerId} value={bot.modeId ?? ''} onChange={(modeId) => save({ modeId })} />
           </Row>
         )}
         {COMPUTER_USE ? (
-          <Row label="Computer use">
-            <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label="Computer use" />
+          <Row label={t('bots.panel.computerUse')}>
+            <Switch checked={bot.computerUse} onChange={(v) => save({ computerUse: v })} label={t('bots.panel.computerUse')} />
           </Row>
         ) : null}
         {/* macOS hasn't let AppuBot see and control the screen yet: a row like the others, its value the way to allow it */}
         {COMPUTER_USE && bot.computerUse && accessMissing ? (
-          <Row label="Mac access">
+          <Row label={t('bots.panel.macAccess')}>
             <button
               type="button"
               onClick={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))}
-              aria-label="macOS hasn’t given AppuBot Accessibility and Screen Recording yet. Allow"
-              className="ab-pill squircle -mr-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+              aria-label={t('bots.panel.macAccess.aria')}
+              className="ab-pill squircle -me-2 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-control-sm px-2 text-ui text-warning outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
             >
               <Icon icon={AlertCircle} size={14} className="shrink-0" />
-              Allow
+              {t('bots.panel.allow')}
               <Icon icon={ChevronRight} size={13} className="shrink-0 opacity-70" />
             </button>
           </Row>
         ) : null}
         {/* a chief may message every bot at once and leads the groups it is in */}
-        <Row label="Chief">
-          <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label="Chief: can message every bot and leads its groups" />
+        <Row label={t('bots.panel.chief')}>
+          <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label={t('bots.panel.chief.aria')} />
         </Row>
         <LoginsRow bot={bot} />
         <button
           type="button"
           onClick={() => ui.openApps('connected')}
-          className={cn(ROW, 'w-full text-left outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
         >
-          <span className={ROW_LABEL}>Apps</span>
+          <span className={ROW_LABEL}>{t('bots.panel.apps')}</span>
           <span className="flex-1" />
           <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
         </button>
         <button
           type="button"
           onClick={() => setInstructionsFor(bot.id)}
-          className={cn(ROW, 'w-full text-left outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
         >
-          <span className={ROW_LABEL}>Instructions</span>
-          <span className="min-w-0 flex-1 truncate text-right text-ui text-muted">{bot.instructions?.trim() ? '' : 'None yet'}</span>
+          <span className={ROW_LABEL}>{t('bots.instructions')}</span>
+          <span className="min-w-0 flex-1 truncate text-end text-ui text-muted">{bot.instructions?.trim() ? '' : t('bots.instructions.none')}</span>
           <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
         </button>
         {ctx ? (
-          <Row label="Context">
-            <span className="text-ui tabular-nums text-muted">{pct}% full</span>
-            <span className="-mr-1.5 inline-flex"><ContextRing thread={chat} bot={bot} /></span>
+          <Row label={t('bots.panel.context')}>
+            <span className="text-ui tabular-nums text-muted">{t('bots.panel.contextFull', { percent: pct })}</span>
+            <span className="-me-1.5 inline-flex"><ContextRing thread={chat} bot={bot} /></span>
           </Row>
         ) : null}
       </SettingsCard>

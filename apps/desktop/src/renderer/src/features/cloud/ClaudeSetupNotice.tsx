@@ -11,6 +11,7 @@ import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
 import { call } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
+import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 
 /** the notice's words for a chat on `providerId` now (null: none), so ThreadView can slot it with the others */
@@ -21,16 +22,17 @@ export function useClaudeSetup(providerId: string | undefined) {
 }
 
 export function ClaudeSetupNotice({ providerId }: { providerId: string | undefined }) {
+  const t = useT();
   const notice = useClaudeSetup(providerId);
   const [trying, setTrying] = useState(false);
   if (!notice) return null;
   const retry = async () => {
     setTrying(true);
-    try { await call('providers.install', { id: 'claude-code' }, { errorTitle: 'Claude couldn’t be set up', timeoutMs: 15 * 60_000 }); } finally { setTrying(false); }
+    try { await call('providers.install', { id: 'claude-code' }, { errorTitle: t('cloud.claudeSetupFailed'), timeoutMs: 15 * 60_000 }); } finally { setTrying(false); }
   };
   return (
     <NoticeCard icon={Sparkles} spinning={notice.busy || trying} tone={notice.tone === 'attention' ? 'attention' : undefined} title={notice.title} detail={notice.detail}>
-      {notice.retry ? <Button size="sm" variant="primary" loading={trying} onClick={() => void retry()}>Try again</Button> : null}
+      {notice.retry ? <Button size="sm" variant="primary" loading={trying} onClick={() => void retry()}>{t('cloud.tryAgain')}</Button> : null}
     </NoticeCard>
   );
 }

@@ -10,6 +10,7 @@ import { useRemoteComputer } from '../cloud/remoteFiles';
 import { DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { DiffStat } from './ToolDetails';
 import { basename, type FileChange } from '@appubot/chat-core';
+import { tn, useT } from '../../lib/i18n';
 
 const MAX_FILES = 5;
 
@@ -29,6 +30,7 @@ function relative(path: string, cwd: string | undefined): string {
 }
 
 export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string }) {
+  const t = useT();
   const remote = useRemoteComputer();
   const [open, setOpen] = useState(false);
   const added = files.reduce((n, f) => n + f.added, 0);
@@ -41,12 +43,12 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--ab-user-bubble)_40%,transparent)] px-3 py-1.5 text-left text-copy"
+        className="flex w-full items-center justify-between gap-3 bg-[color-mix(in_srgb,var(--ab-user-bubble)_40%,transparent)] px-3 py-1.5 text-start text-copy"
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <Icon icon={FileEdit} size={14} className="text-muted/70" />
           <span className="min-w-0">
-            <span className="block truncate text-fg/92">Edited {files.length} file{files.length === 1 ? '' : 's'}</span>
+            <span className="block truncate text-fg/92">{tn('chat.changes.edited', files.length)}</span>
             {added || removed ? <span className="block tabular-nums"><DiffStat added={added} removed={removed} /></span> : null}
           </span>
         </span>
@@ -59,13 +61,13 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
           const rel = relative(f.path, cwd);
           const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
           return (
-            <div key={f.path} className="group/file-row flex items-center gap-2 border-t border-border-subtle py-1.5 pr-2 pl-3 text-copy">
-              <button type="button" title={f.path} onClick={() => void call('system.openPath', { path: f.path }, { errorTitle: 'Could not open the file' })} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+            <div key={f.path} className="group/file-row flex items-center gap-2 border-t border-border-subtle py-1.5 pe-2 ps-3 text-copy">
+              <button type="button" title={f.path} onClick={() => void call('system.openPath', { path: f.path }, { errorTitle: t('chat.changes.openFailed') })} className="flex min-w-0 flex-1 items-center gap-2 text-start">
                 <Icon icon={FileText} size={15} className="text-muted" />
                 <span className="shrink-0 text-fg underline-offset-2 group-hover/file-row:underline">{basename(f.path)}</span>
                 {dir ? <span className="min-w-0 truncate text-muted">{dir}</span> : null}
-                {f.created ? <span className="shrink-0 text-muted">new</span> : null}
-                <DiffStat added={f.added} removed={f.removed} className="ml-auto shrink-0" />
+                {f.created ? <span className="shrink-0 text-muted">{t('chat.changes.new')}</span> : null}
+                <DiffStat added={f.added} removed={f.removed} className="ms-auto shrink-0" />
               </button>
               {remote ? null : <Tooltip label={SHOW_IN_FOLDER} side="top">
                 <button type="button" aria-label={SHOW_IN_FOLDER} onClick={() => void native().showInFolder(f.path)} className="ab-pill flex size-6 shrink-0 items-center justify-center rounded-md text-muted opacity-0 group-hover/file-row:opacity-100 hover:text-fg focus-visible:opacity-100">
@@ -75,7 +77,7 @@ export function ChangesCard({ files, cwd }: { files: FileChange[]; cwd?: string 
             </div>
           );
         })}
-        {files.length > MAX_FILES ? <div className="border-t border-border-subtle px-3 py-1.5 text-ui text-muted">and {files.length - MAX_FILES} more</div> : null}
+        {files.length > MAX_FILES ? <div className="border-t border-border-subtle px-3 py-1.5 text-ui text-muted">{t('chat.changes.andMore', { count: files.length - MAX_FILES })}</div> : null}
       </DisclosureRegion>
     </div>
   );

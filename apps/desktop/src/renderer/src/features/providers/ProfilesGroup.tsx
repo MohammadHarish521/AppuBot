@@ -9,17 +9,17 @@ import { Plus, X } from '../../components/ui/icons';
 import type { FoundProfile, Provider } from '@appubot/protocol';
 import { Badge, Button, Icon, Input, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { TERMINAL } from '../../lib/platform';
+import { terminalLabel } from '../../lib/platform';
 import { byId, pushToast, setState, upsertBy, useStore } from '../../lib/store';
 import { ProviderMark } from './ProviderRow';
 import { useCloudLink } from '../cloud/cloudClient';
 import { CloudSignInDialog } from '../cloud/CloudAgentLogin';
 import { deviceSignIn } from '@appubot/chat-core';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE } from '../settings/sections/shared';
+import { t, useT } from '../../lib/i18n';
 
-const SOURCE_LABEL: Record<FoundProfile['source'], string> = { synara: 'Synara', folder: 'Folder' };
 /** a profile row: indented under its agent */
-export const PROFILE_ROW = cn(SETTINGS_ROW, 'pl-9');
+export const PROFILE_ROW = cn(SETTINGS_ROW, 'ps-9');
 
 /** `~` for the home folder in a path shown to the user. */
 export function shortPath(path: string, home?: string): string {
@@ -36,7 +36,7 @@ export function useFoundProfiles(): FoundProfile[] {
   const [found, setFound] = useState<FoundProfile[]>([]);
   useEffect(() => {
     let live = true;
-    void call('providers.profiles', {}, { errorTitle: 'Could not look for profiles' }).then((r) => { if (live && r) setFound(r.found); });
+    void call('providers.profiles', {}, { errorTitle: t('agents.profile.lookFailed') }).then((r) => { if (live && r) setFound(r.found); });
     return () => { live = false; };
   }, [profileCount]);
   return found;
@@ -44,6 +44,7 @@ export function useFoundProfiles(): FoundProfile[] {
 
 /** A profile folder found on this Mac: Add keeps it as it is (already signed in). */
 export function FoundProfileRow({ found: f, base }: { found: FoundProfile; base: Provider }) {
+  const tr = useT();
   const home = useStore((s) => s.system?.homeDir);
   const [busy, setBusy] = useState(false);
   return (
@@ -52,8 +53,8 @@ export function FoundProfileRow({ found: f, base }: { found: FoundProfile; base:
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <span className={cn('max-w-[55%] shrink-0 truncate text-fg-2', SETTINGS_ROW_TITLE)} title={f.name}>{f.name}</span>
-          <Badge tone="neutral" className="shrink-0">{SOURCE_LABEL[f.source]}</Badge>
-          <span className="min-w-0 truncate text-note text-muted">Not added</span>
+          <Badge tone="neutral" className="shrink-0">{f.source === 'synara' ? 'Synara' : tr('agents.profile.folder')}</Badge>
+          <span className="min-w-0 truncate text-note text-muted">{tr('agents.profile.notAdded')}</span>
         </div>
         <p className={cn('selectable mt-0.5 truncate font-mono text-note', SETTINGS_ROW_DESCRIPTION)} title={f.home}>{shortPath(f.home, home)}</p>
       </div>
@@ -61,12 +62,12 @@ export function FoundProfileRow({ found: f, base }: { found: FoundProfile; base:
         size="xs" variant="outline" icon={Plus} loading={busy}
         onClick={async () => {
           setBusy(true);
-          const p = await call('providers.addProfile', { of: f.of, name: f.name, home: f.home }, { errorTitle: `Could not add ${f.name}`, success: `Added ${base.name} · ${f.name}` });
+          const p = await call('providers.addProfile', { of: f.of, name: f.name, home: f.home }, { errorTitle: tr('agents.profile.addFailed', { name: f.name }), success: tr('agents.profile.added', { agent: base.name, name: f.name }) });
           setBusy(false);
           if (p) added(p);
         }}
       >
-        Add
+        {tr('agents.add')}
       </Button>
     </div>
   );
@@ -74,6 +75,7 @@ export function FoundProfileRow({ found: f, base }: { found: FoundProfile; base:
 
 /** "Add profile" under an agent: a name, then a new empty profile whose login opens (in Terminal, or the agent's own in the browser). */
 export function AddProfileRow({ base }: { base: Provider }) {
+  const tr = useT();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,13 +86,13 @@ export function AddProfileRow({ base }: { base: Provider }) {
     const n = name.trim();
     if (!n) return;
     setBusy(true);
-    const p = await call('providers.addProfile', { of: base.id, name: n }, { errorTitle: 'Could not add the profile' });
+    const p = await call('providers.addProfile', { of: base.id, name: n }, { errorTitle: tr('agents.profile.addProfileFailed') });
     if (p) {
       added(p);
       if (onCloud && deviceSignIn(p)) setSignIn(p);
       else {
-        const r = await call('providers.authenticate', { id: p.id }, { errorTitle: `Could not log in to ${p.name}` });
-        if (r) pushToast({ title: r.ok ? `Log in to ${p.name}` : 'Finish logging in', body: r.message, level: 'info' });
+        const r = await call('providers.authenticate', { id: p.id }, { errorTitle: tr('agents.login.failed', { name: p.name }) });
+        if (r) pushToast({ title: r.ok ? tr('agents.login.title', { name: p.name }) : tr('agents.login.finish'), body: r.message, level: 'info' });
       }
       setName('');
       setOpen(false);
@@ -106,13 +108,13 @@ export function AddProfileRow({ base }: { base: Provider }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn(PROFILE_ROW, 'flex w-full items-center gap-3 text-left text-copy text-muted hover:bg-fg/2 hover:text-fg')}
+        className={cn(PROFILE_ROW, 'flex w-full items-center gap-3 text-start text-copy text-muted hover:bg-fg/2 hover:text-fg')}
       >
         <span className="ab-pill flex size-7 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_22%,transparent)]">
           <Icon icon={Plus} size={14} />
         </span>
-        <span className="shrink-0">Add {base.name} profile</span>
-        <span className="min-w-0 truncate text-note text-muted/70">another account, with its own login</span>
+        <span className="shrink-0">{tr('agents.profile.addNamed', { name: base.name })}</span>
+        <span className="min-w-0 truncate text-note text-muted/70">{tr('agents.profile.addHint')}</span>
       </button>
       </>
     );
@@ -121,14 +123,14 @@ export function AddProfileRow({ base }: { base: Provider }) {
     <form className={cn(PROFILE_ROW, 'flex items-center gap-2')} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <ProviderMark provider={base} size={28} />
       <Input
-        value={name} autoFocus maxLength={40} placeholder="Profile name, e.g. Work" aria-label="Profile name" className="min-w-0 flex-1"
+        value={name} autoFocus maxLength={40} placeholder={tr('agents.profile.namePlaceholder')} aria-label={tr('agents.profile.name')} className="min-w-0 flex-1"
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setName(''); } }}
       />
-      <Button type="submit" size="xs" variant="secondary" icon={Plus} disabled={!name.trim()} loading={busy} title={base.builtin ? `Adds the profile, then opens its login in ${TERMINAL}` : 'Adds the profile, then opens its login'}>
-        Add and log in
+      <Button type="submit" size="xs" variant="secondary" icon={Plus} disabled={!name.trim()} loading={busy} title={base.builtin ? tr('agents.profile.addTitleIn', { terminal: terminalLabel() }) : tr('agents.profile.addTitle')}>
+        {tr('agents.profile.addAndLogin')}
       </Button>
-      <Button size="icon-sm" variant="ghost" icon={X} aria-label="Cancel" onClick={() => { setOpen(false); setName(''); }} />
+      <Button size="icon-sm" variant="ghost" icon={X} aria-label={tr('common.cancel')} onClick={() => { setOpen(false); setName(''); }} />
     </form>
   );
 }

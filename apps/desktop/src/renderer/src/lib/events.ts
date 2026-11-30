@@ -5,6 +5,7 @@ import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
 import { endsNothingNewRun } from '@appubot/chat-core';
+import { t as tr } from './i18n';
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -152,7 +153,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const known = s.threads.some((t) => t.id === d.threadId);
       if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
-        pushToast({ title: 'A run failed', body: d.error ?? 'The agent stopped with an error.', level: 'error', threadId: d.threadId });
+        pushToast({ title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', threadId: d.threadId });
       }
       return;
     }
@@ -167,7 +168,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (!seenOnScreen(getState(), q.threadId) && toastHere(getState())) {
         // a member's question in a group opens the room, never its hidden thread
         const room = groupThreadOf(getState(), q.threadId);
-        pushToast({ title: 'Question for you', body: q.question, level: 'info', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: q.threadId }) });
+        pushToast({ title: tr('app.toast.question'), body: q.question, level: 'info', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: q.threadId }) });
       }
       return;
     }
@@ -178,7 +179,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       setState((s) => ({ pendingPermissions: upsertBy(s.pendingPermissions, p, byId) }));
       if (!seenOnScreen(getState(), p.threadId) && toastHere(getState())) {
         const room = groupThreadOf(getState(), p.threadId);
-        pushToast({ title: 'Approval needed', body: p.title, level: 'warning', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: p.threadId }) });
+        pushToast({ title: tr('app.toast.approval'), body: p.title, level: 'warning', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: p.threadId }) });
       }
       return;
     }
@@ -240,11 +241,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const prev = getState().teach;
       setState({ teach: t.status === 'cancelled' ? null : t });
       if (t.status === 'done' && prev?.status !== 'done') {
-        pushToast({ title: 'Skill saved', body: t.skillName ? `“${t.skillName}” is ready to use.` : 'Your bot learned a new task.', level: 'success', threadId: t.threadId });
+        pushToast({ title: tr('app.toast.skillSaved'), body: t.skillName ? tr('app.toast.skillSaved.named', { name: t.skillName }) : tr('app.toast.skillSaved.body'), level: 'success', threadId: t.threadId });
         if (t.threadId) void openThread(t.threadId);
         setTimeout(() => { if (getState().teach?.id === t.id) setState({ teach: null }); }, 4000);
       } else if (t.status === 'error') {
-        pushToast({ title: 'Teaching failed', body: t.error ?? 'Could not learn this task.', level: 'error' });
+        pushToast({ title: tr('app.toast.teachFailed'), body: t.error ?? tr('app.toast.teachFailed.body'), level: 'error' });
       }
       return;
     }

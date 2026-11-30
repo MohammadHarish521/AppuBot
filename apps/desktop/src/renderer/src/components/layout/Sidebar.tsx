@@ -1,4 +1,4 @@
-import { useT } from '../../lib/i18n';
+import { tn, useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, threadTitle } from '@appubot/chat-core';
@@ -38,10 +38,10 @@ const TILE = 'squircle relative min-w-0 rounded-[12px]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
 /** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
-const TILE_UNREAD = 'absolute -right-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+const TILE_UNREAD = 'absolute -end-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
-const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
@@ -92,6 +92,7 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
 
 /** A group of bots in the roster: its members on a turning shape, its name, the room's last line, who is working. */
 function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
+  const t = useT();
   const bots = useStore((s) => s.bots);
   const members = group.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const working = group.working.map((id) => bots.find((b) => b.id === id)?.name).filter(Boolean) as string[];
@@ -107,10 +108,10 @@ function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
-            <span className={ROW_NAME}>{group.name}</span>
+            <span dir="auto" className={ROW_NAME}>{group.name}</span>
           </span>
-          <span className={cn(ROW_PREVIEW, PREVIEW_INK)}>
-            {working.length ? `${working.join(', ')} working…` : group.lastMessagePreview || `${members.map((b) => b.name).join(', ') || 'No bots yet'}`}
+          <span dir="auto" className={cn(ROW_PREVIEW, PREVIEW_INK)}>
+            {working.length ? t('nav.group.working', { names: working.join(', ') }) : group.lastMessagePreview || members.map((b) => b.name).join(', ') || t('sidebar.noBots')}
           </span>
         </span>
       </button>
@@ -125,14 +126,14 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
   // a computer from before groups could be pinned: no Pin there (it would never stick)
   const pins = useStore((s) => !!s.system?.groupPins);
   return (
-    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 right-1.5 -translate-y-1/2')}>
+    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
-        trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={`Actions for ${group.name}`} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
+        trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('nav.group.actions', { name: group.name })} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
           ...(pins ? [{ label: group.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => void updateGroup(group.id, { pinned: !group.pinned }) }, 'separator' as const] : []),
-          { label: 'Edit group', icon: Pencil, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
+          { label: t('nav.group.edit'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
           'separator',
-          { label: 'Delete group', icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
+          { label: t('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
         ]}
       />
     </span>
@@ -160,7 +161,7 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
         <span className="grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}><GroupTile members={members} size={PINNED_AVATAR} /></span>
         <span className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
       </button>
-      <GroupRowMenu group={group} className="top-1.5 right-1.5" />
+      <GroupRowMenu group={group} className="top-1.5 end-1.5" />
     </div>
   );
 }
@@ -175,6 +176,7 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
   /** its threads are listed under it; clicking the bot that is already open shows or hides them */
   expanded: boolean; onToggle: () => void;
 }) {
+  const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
     <div
@@ -196,11 +198,11 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
         <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
-            <span className={ROW_NAME}>{bot.name}</span>
+            <span dir="auto" className={ROW_NAME}>{bot.name}</span>
             <span className="min-w-1 flex-1" />
-            {unread ? <span role="img" aria-label="Unread" className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
+            {unread ? <span role="img" aria-label={t('sidebar.unread')} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
           </span>
-          <span className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
+          <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
             {rosterPreview(bot, latest, presence)}
           </span>
         </span>
@@ -217,7 +219,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
   const groups = useStore((s) => s.groupsSupported);
   const t = useT();
   return (
-    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 right-1.5 -translate-y-1/2')}>
+    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
         trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('sidebar.actions', { name: bot.name })} data-bot-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
@@ -244,6 +246,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
  * bottom-right, while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
  */
 function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: boolean; unread: boolean; presence: BotPresence }) {
+  const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
     <div
@@ -259,14 +262,14 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
         <span className="relative">
           <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
           {unread && !presence ? (
-            <span role="img" aria-label="Unread" className={TILE_UNREAD} />
+            <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}
         </span>
         <span className="flex max-w-full min-w-0 items-center">
           <span className={TILE_NAME}>{bot.name}</span>
         </span>
       </button>
-      <BotRowMenu bot={bot} className="top-1.5 right-1.5" />
+      <BotRowMenu bot={bot} className="top-1.5 end-1.5" />
     </div>
   );
 }
@@ -292,12 +295,12 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
 
   if (renaming) {
     return (
-      <li className="ml-1.5 flex h-7 w-[calc(100%-6px)] items-center pl-[15px]">
+      <li className="ms-1.5 flex h-7 w-[calc(100%-6px)] items-center ps-[15px]">
         <input
           ref={input}
           value={draft}
           maxLength={120}
-          aria-label="Thread name"
+          aria-label={tr('sidebar.threadName')}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={save}
           onKeyDown={(e) => {
@@ -326,10 +329,10 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
         {/* the thread on screen is the one in full ink (unread ones have their dot) */}
         <span className="min-w-0 flex-1 truncate">{threadTitle(t)}</span>
         {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-        {waiting ? <span role="img" aria-label="Needs you" className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
-        {unread ? <span role="img" aria-label="Unread" className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
+        {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
+        {unread ? <span role="img" aria-label={tr('sidebar.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
       </button>
-      <span className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
+      <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
         <Menu
           trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={tr('sidebar.actions', { name: threadTitle(t) })} data-thread-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
           items={[
@@ -350,6 +353,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
  * the bot's whole list in (the snapshot carries 200 threads in all).
  */
 function BotThreads({ bot }: { bot: Bot }) {
+  const tr = useT();
   const all = useStore((s) => s.threads);
   const onScreenId = useStore((s) => s.selectedThreadId);
   const unread = useStore((s) => s.unread);
@@ -364,9 +368,9 @@ function BotThreads({ bot }: { bot: Bot }) {
 
   // a hairline drops from the bot's avatar (its centre: the row's 8px inset + half the 36px avatar) and the titles
   // line up with the bot's name (54px in); rows hover inside the line, quieter than the bot row's own fill
-  const ROW = 'no-drag ml-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pr-2 pl-[21px] text-left text-ui leading-normal outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+  const ROW = 'no-drag ms-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-[21px] text-start text-ui leading-normal outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
   return (
-    <ul className="mt-0.5 mb-2 ml-[26px] flex flex-col border-l border-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" aria-label={`${bot.name}'s threads`}>
+    <ul className="mt-0.5 mb-2 ms-[26px] flex flex-col border-s border-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" aria-label={tr('nav.botThreads', { name: bot.name })}>
       {threads.slice(0, shown).map((t) => {
         const onScreen = t.id === onScreenId;
         const isUnread = !!unread[t.id];
@@ -381,7 +385,7 @@ function BotThreads({ bot }: { bot: Bot }) {
       {threads.length > shown ? (
         <li>
           <button type="button" onClick={() => setShown((n) => n + THREADS_MORE)} className={cn(ROW, 'text-muted/80 hover:text-fg-2')}>
-            Show {Math.min(THREADS_MORE, threads.length - shown)} more
+            {tn('nav.botThreads.more', Math.min(THREADS_MORE, threads.length - shown))}
           </button>
         </li>
       ) : null}
@@ -399,10 +403,11 @@ const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg
 
 /** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. */
 function ConnectApps() {
+  const t = useT();
   const open = useStore((s) => s.appsOpen);
   return (
-    <Tooltip label="Connect apps" side="top">
-      <button type="button" aria-label="Connect apps" aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
+    <Tooltip label={t('nav.connectApps')} side="top">
+      <button type="button" aria-label={t('nav.connectApps')} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
         <Icon icon={AppsAdd} size={16} />
       </button>
     </Tooltip>
@@ -427,22 +432,22 @@ function AccountButton({ down }: { down: boolean }) {
   const plan = accountPlan(view);
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';
-    ui.openSettings('billing', plan.name === 'Free' ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
+    ui.openSettings('billing', plan.name === t('nav.account.free') ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
   };
   const planRows: MenuItem[] = !supported ? [] : [
-    ...(plan.upgrade ? [{ label: 'Upgrade plan', icon: CircleArrowUp, onSelect: upgrade }] : []),
-    ...(plan.inviteTeam ? [{ label: 'Invite teammates', icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
+    ...(plan.upgrade ? [{ label: t('nav.account.upgrade'), icon: CircleArrowUp, onSelect: upgrade }] : []),
+    ...(plan.inviteTeam ? [{ label: t('nav.account.invite'), icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
   ];
   const items: (MenuItem | 'separator')[] = [
     ...planRows,
     ...(planRows.length ? ['separator' as const] : []),
-    { label: 'Get AppuBot for mobile', icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
-    { label: 'Support', icon: Headset, onSelect: () => {}, items: [
-      { label: 'Chat with us', icon: MessageCircle, onSelect: openSupport },
-      { label: 'Email us', icon: Mail, onSelect: emailSupport },
+    { label: t('nav.account.mobile'), icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
+    { label: t('nav.account.support'), icon: Headset, onSelect: () => {}, items: [
+      { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
+      { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
     ] },
     { label: t('common.settings'), icon: Settings, hint: <span className="text-note text-muted">{shortcut(',')}</span>, onSelect: () => ui.openSettings() },
-    ...(view?.signedIn ? ['separator' as const, { label: 'Log out', icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
+    ...(view?.signedIn ? ['separator' as const, { label: t('nav.account.logOut'), icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
   ];
   return (
     <Menu
@@ -456,13 +461,13 @@ function AccountButton({ down }: { down: boolean }) {
             {...p}
             type="button"
             aria-label={name ? `${name}, ${t('common.settings')}` : t('common.settings')}
-            className="ab-press ab-pill squircle no-drag flex h-[43px] w-full min-w-0 items-center gap-2.5 rounded-row px-1 text-left text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+            className="ab-press ab-pill squircle no-drag flex h-[43px] w-full min-w-0 items-center gap-2.5 rounded-row px-1 text-start text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
           >
             <span className="relative grid size-[35px] shrink-0 place-items-center">
               {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
                 : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={Settings} size={16} /></span>}
               <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
-              {down ? <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
+              {down ? <span className="absolute end-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
             </span>
             <span className="min-w-0 truncate text-copy font-medium">{name ?? t('common.settings')}</span>
           </button>
@@ -516,7 +521,7 @@ export function Sidebar() {
         {/* top strip: traffic lights at its left, and at its right two round buttons, 11px apart: search (it opens the ⌘K
             palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
             starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pr-2.5 pl-[84px]">
+        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-[84px]">
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />

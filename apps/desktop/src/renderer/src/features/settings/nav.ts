@@ -6,6 +6,7 @@ import {
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
 import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
+import { en, onLocaleChange } from '@appubot/chat-core';
 import { machineParams, t } from '../../lib/i18n';
 
 /*
@@ -57,11 +58,6 @@ export const SETTINGS_NAV_GROUPS: { id: SettingsGroupId; label: string }[] = [
  * something, a way to the Permissions page (where Teach mode's "Set up" goes too).
  */
 export const SHOW_COMPUTER_SETTINGS = COMPUTER_USE;
-
-/** Settings › Vault's section: the search finds it by this title. */
-export const VAULT_TITLE = 'Saved items';
-/** Settings › Apps' own MCP servers */
-export const CONNECTORS_TITLE = 'Custom connectors';
 
 /** A page whose label and line are read in the current language (`settings.page.<id>`, `.desc`). */
 const page = (id: SettingsSection, icon: LucideIcon): SettingsPage => ({
@@ -154,9 +150,6 @@ export function settingAnchorId(title: string): string {
 /** titles that name the machine ("Keep this PC awake"), shared with the rows they find; in the current language */
 export const keepAwakeTitle = (): string => t('general.keepAwake', machineParams());
 export const openAtLoginTitle = (): string => t('general.openAtLogin');
-export const WHATS_NEW_TITLE = 'What’s new';
-/** Settings › Apps' last row (what was Sign out of the apps account) */
-export const DISCONNECT_APPS_TITLE = 'Disconnect all apps';
 /** Settings › Appearance's rows */
 export const colorSchemeTitle = (): string => t('appearance.colorScheme');
 export const backgroundTitle = (): string => t('appearance.background');
@@ -169,58 +162,120 @@ export const tooltipsTitle = (): string => t('appearance.tooltips');
 export const shapeTitle = (): string => t('appearance.shape');
 /** "Chat shows": the bot's replies alone, or its work too (Appearance › Chats; the words General's hidden row had) */
 export const chatShowsTitle = (): string => t('general.chatShows');
-/** Settings › About's links: the support chat, the site, X, email */
-export const LINKS_TITLE = 'Links';
-export const CREDITS_TITLE = 'Credits';
-export const WORK_IN_BACKGROUND_TITLE = 'Work in the background';
-/** Settings › Voice's rows (the search finds them by these titles) */
-export const SPEECH_MODEL_TITLE = 'Speech model';
-export const ALL_SPEECH_MODELS_TITLE = 'All speech models';
-export const WHICH_LANGUAGE_TITLE = 'Which language?';
-export const VOICE_MODEL_TITLE = 'Voice model';
-export const ALL_VOICE_MODELS_TITLE = 'All voice models';
-export const SPEECH_VOICE_TITLE = 'Voice';
-export const TELEGRAM_VOICE_TITLE = 'Answer voice messages with voice';
-export const VOICE_STORAGE_TITLE = 'Storage';
-/** Settings › Permissions: what AppuBot needs the system to allow (the chat's notices open it) */
-export const PERMISSIONS_TITLE = 'Permissions';
-/** Settings › Usage's groups */
-export const USAGE_LIMITS_TITLE = 'Plan limits';
-export const USAGE_TITLE = 'What the bots used';
-export const USAGE_ACTIVITY_TITLE = 'Activity';
-export const USAGE_BY_MODEL_TITLE = 'By model';
-export const USAGE_BY_AGENT_TITLE = 'By agent';
-/** Settings › Account's groups */
-export const ACCOUNT_YOU_TITLE = 'Signed in';
-export const ACCOUNT_COMPUTERS_TITLE = 'Your computers';
-/** the "Only in the cloud" / "Cloud and this Mac" choice (shown to people with a cloud computer that can work) */
-export const ACCOUNT_WHERE_TITLE = 'Where your bots work';
-/** the Fix your computer rows under a computer's Manage (Account) */
-export const FIX_COMPUTER_TITLE = 'Fix your computer';
-/** Settings › Billing's groups */
-export const BILLING_PLAN_TITLE = 'Your plan';
-export const BILLING_PLANS_TITLE = 'Plans';
+/** Settings › Transfer: its page's title names the Mac the bots come from ("Transfer from Sarthak’s MacBook Pro") */
+export const transferTitle = (macName: string): string => t('prefs.title.transfer.from', { name: macName });
 /** Settings › Team opened on a team's invite (the account menu's Invite teammates), and the team it names */
 export const teamInviteTarget = (team: string): string => `invite:${team}`;
 export const invitedTeam = (target: string | null): string | null => (target?.startsWith('invite:') ? target.slice(7) : null);
-export const BILLING_TEAMS_TITLE = 'Teams';
+
+/*
+ * Titles that rows and groups render and other places name (to scroll to them: `settingAnchorId`), in the current
+ * language: read once here and again on every language change, so each import reads the words on screen now.
+ */
+/** Settings › Vault's section: the search finds it by this title. */
+export let VAULT_TITLE = '';
+/** Settings › Apps' own MCP servers */
+export let CONNECTORS_TITLE = '';
+export let WHATS_NEW_TITLE = '';
+/** Settings › Apps' last row (what was Sign out of the apps account) */
+export let DISCONNECT_APPS_TITLE = '';
+/** Settings › About's links: the support chat, the site, X, email */
+export let LINKS_TITLE = '';
+export let CREDITS_TITLE = '';
+export let WORK_IN_BACKGROUND_TITLE = '';
+/** Settings › Agents' agents from the ACP registry (features/providers/RegistryCatalog.tsx) */
+export let MORE_AGENTS_TITLE = '';
+/** Settings › Voice's rows (the search finds them by these titles) */
+export let SPEECH_MODEL_TITLE = '';
+export let ALL_SPEECH_MODELS_TITLE = '';
+export let WHICH_LANGUAGE_TITLE = '';
+export let VOICE_MODEL_TITLE = '';
+export let ALL_VOICE_MODELS_TITLE = '';
+export let SPEECH_VOICE_TITLE = '';
+export let TELEGRAM_VOICE_TITLE = '';
+export let VOICE_STORAGE_TITLE = '';
+/** Settings › Permissions: what AppuBot needs the system to allow (the chat's notices open it) */
+export let PERMISSIONS_TITLE = '';
+/** Settings › Usage's groups */
+export let USAGE_LIMITS_TITLE = '';
+export let USAGE_TITLE = '';
+export let USAGE_ACTIVITY_TITLE = '';
+export let USAGE_BY_MODEL_TITLE = '';
+export let USAGE_BY_AGENT_TITLE = '';
+/** Settings › Account's groups */
+export let ACCOUNT_YOU_TITLE = '';
+export let ACCOUNT_COMPUTERS_TITLE = '';
+/** the "Only in the cloud" / "Cloud and this Mac" choice (shown to people with a cloud computer that can work) */
+export let ACCOUNT_WHERE_TITLE = '';
+/** the Fix your computer rows under a computer's Manage (Account) */
+export let FIX_COMPUTER_TITLE = '';
+/** Settings › Billing's groups */
+export let BILLING_PLAN_TITLE = '';
+export let BILLING_PLANS_TITLE = '';
+export let BILLING_TEAMS_TITLE = '';
 /** Settings › Team's groups */
-export const TEAM_PEOPLE_TITLE = 'People';
-export const TEAM_LOGINS_TITLE = 'AI sign-ins';
-export const TEAM_PLAN_TITLE = 'Plan and seats';
-/** Settings › Transfer: its page's title names the Mac the bots come from ("Transfer from Sarthak’s MacBook Pro") */
-export const transferTitle = (macName: string): string => `Transfer from ${macName}`;
-export const TRANSFER_BOTS_TITLE = 'Bots to bring';
-export const TRANSFER_SKILLS_TITLE = 'Shared skills';
-export const TRANSFER_GROUPS_TITLE = 'Groups to bring';
-export const TRANSFER_VAULT_TITLE = 'Vault';
-export const TRANSFER_GIT_TITLE = 'Git and GitHub';
-export const TRANSFER_FILES_TITLE = 'Files on your Mac';
-export const TRANSFER_SECRETS_TITLE = 'What stays on your Mac';
+export let TEAM_PEOPLE_TITLE = '';
+export let TEAM_LOGINS_TITLE = '';
+export let TEAM_PLAN_TITLE = '';
+/** Settings › Transfer's groups */
+export let TRANSFER_BOTS_TITLE = '';
+export let TRANSFER_SKILLS_TITLE = '';
+export let TRANSFER_GROUPS_TITLE = '';
+export let TRANSFER_VAULT_TITLE = '';
+export let TRANSFER_GIT_TITLE = '';
+export let TRANSFER_FILES_TITLE = '';
+export let TRANSFER_SECRETS_TITLE = '';
 /** Settings › Storage's rows */
-export const STORAGE_TITLE = 'Space used';
-export const KEEP_FILES_TITLE = 'Keep files in chats';
-export const KEEP_LOGS_TITLE = 'Keep logs';
+export let STORAGE_TITLE = '';
+export let KEEP_FILES_TITLE = '';
+export let KEEP_LOGS_TITLE = '';
+
+function readTitles(): void {
+  VAULT_TITLE = t('prefs.title.vault.saved');
+  CONNECTORS_TITLE = t('prefs.title.apps.connectors');
+  WHATS_NEW_TITLE = t('settings.page.whats-new');
+  DISCONNECT_APPS_TITLE = t('prefs.title.apps.disconnectAll');
+  LINKS_TITLE = t('prefs.title.about.links');
+  CREDITS_TITLE = t('prefs.title.about.credits');
+  WORK_IN_BACKGROUND_TITLE = t('prefs.title.computer.background');
+  MORE_AGENTS_TITLE = t('prefs.title.providers.moreAgents');
+  SPEECH_MODEL_TITLE = t('prefs.title.voice.speechModel');
+  ALL_SPEECH_MODELS_TITLE = t('prefs.title.voice.allSpeechModels');
+  WHICH_LANGUAGE_TITLE = t('prefs.title.voice.whichLanguage');
+  VOICE_MODEL_TITLE = t('prefs.title.voice.voiceModel');
+  ALL_VOICE_MODELS_TITLE = t('prefs.title.voice.allVoiceModels');
+  SPEECH_VOICE_TITLE = t('prefs.title.voice.voice');
+  TELEGRAM_VOICE_TITLE = t('prefs.title.voice.telegram');
+  VOICE_STORAGE_TITLE = t('prefs.title.voice.storage');
+  PERMISSIONS_TITLE = t('settings.page.permissions');
+  USAGE_LIMITS_TITLE = t('prefs.title.usage.limits');
+  USAGE_TITLE = t('prefs.title.usage.used');
+  USAGE_ACTIVITY_TITLE = t('prefs.title.usage.activity');
+  USAGE_BY_MODEL_TITLE = t('prefs.title.usage.byModel');
+  USAGE_BY_AGENT_TITLE = t('prefs.title.usage.byAgent');
+  ACCOUNT_YOU_TITLE = t('prefs.title.account.signedIn');
+  ACCOUNT_COMPUTERS_TITLE = t('prefs.title.account.computers');
+  ACCOUNT_WHERE_TITLE = t('prefs.title.account.where');
+  FIX_COMPUTER_TITLE = t('prefs.title.account.fix');
+  BILLING_PLAN_TITLE = t('prefs.title.billing.plan');
+  BILLING_PLANS_TITLE = t('prefs.title.billing.plans');
+  BILLING_TEAMS_TITLE = t('prefs.title.billing.teams');
+  TEAM_PEOPLE_TITLE = t('prefs.title.team.people');
+  TEAM_LOGINS_TITLE = t('prefs.title.team.logins');
+  TEAM_PLAN_TITLE = t('prefs.title.team.plan');
+  TRANSFER_BOTS_TITLE = t('prefs.title.transfer.bots');
+  TRANSFER_SKILLS_TITLE = t('prefs.title.transfer.skills');
+  TRANSFER_GROUPS_TITLE = t('prefs.title.transfer.groups');
+  TRANSFER_VAULT_TITLE = t('prefs.title.transfer.vault');
+  TRANSFER_GIT_TITLE = t('prefs.title.transfer.git');
+  TRANSFER_FILES_TITLE = t('prefs.title.transfer.files');
+  TRANSFER_SECRETS_TITLE = t('prefs.title.transfer.secrets');
+  STORAGE_TITLE = t('prefs.title.storage.space');
+  KEEP_FILES_TITLE = t('prefs.title.storage.keepFiles');
+  KEEP_LOGS_TITLE = t('prefs.title.storage.keepLogs');
+}
+readTitles();
+onLocaleChange(readTitles);
 
 export interface SettingsSearchEntry {
   section: SettingsSection;
@@ -229,97 +284,105 @@ export interface SettingsSearchEntry {
   keywords?: string;
 }
 
-/** Every searchable setting. Titles must match the rendered SettingRow / SettingsGroup titles. */
-/** a searchable row whose title is read in the current language (it must match the rendered row's) */
-const tr = (section: SettingsSection, key: string, keywords: string, params?: () => Record<string, string>): SettingsSearchEntry => ({
+/**
+ * A searchable setting: its title (it must match the rendered row's) and the words that find it, both in the current
+ * language; the English words (`en`) find it in every language too.
+ */
+const entry = (section: SettingsSection, title: () => string, words: string): SettingsSearchEntry => ({
   section,
-  get title() { return t(key, params?.()); },
-  keywords,
+  get title() { return title(); },
+  get keywords() {
+    const own = t(words);
+    const english = (en as Record<string, string>)[words] ?? '';
+    return own === english ? own : `${own} ${english}`;
+  },
 });
+const key = (k: string) => (): string => t(k);
 
+/** Every searchable setting. Titles must match the rendered SettingRow / SettingsGroup titles. */
 export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
-  tr('appearance', 'appearance.colorScheme', 'theme appearance dark light mode system'),
-  tr('appearance', 'appearance.background', 'background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo'),
+  entry('appearance', colorSchemeTitle, 'prefs.kw.colorScheme'),
+  entry('appearance', backgroundTitle, 'prefs.kw.background'),
   ...(IS_MAC ? [
-    tr('appearance', 'appearance.translucency', 'glass opacity transparency vibrancy'),
-    tr('appearance', 'appearance.reduceTransparency', 'glass solid background'),
+    entry('appearance', key('appearance.translucency'), 'prefs.kw.translucency'),
+    entry('appearance', key('appearance.reduceTransparency'), 'prefs.kw.reduceTransparency'),
   ] : []),
-  tr('appearance', 'appearance.glassOpacity', 'solid menus popovers composer transparency glass'),
-  tr('appearance', 'general.chatShows', 'everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose'),
-  tr('appearance', 'appearance.math', 'latex katex math formula equation'),
-  tr('appearance', 'appearance.sendShortcut', 'enter cmd ctrl send newline keyboard'),
-  tr('appearance', 'appearance.clock', 'time format 12 24 hour clock am pm'),
-  tr('appearance', 'appearance.animatedBackground', 'dither dots pixels animation motion empty chat background field'),
-  tr('appearance', 'appearance.tooltips', 'tooltips tooltip hints hover labels titles help'),
-  tr('appearance', 'appearance.shape', 'buttons shape round pill pills circle circles squircle corners rounded square'),
-  tr('general', 'general.language.title', 'language locale translation interface idioma langue sprache lingua'),
-  tr('general', 'general.model', 'default provider agent claude codex model'),
-  tr('general', 'general.permissions', 'default permissions full access approve mode'),
-  tr('general', 'general.keepAwake', 'power sleep awake caffeinate idle battery', machineParams),
-  tr('general', 'general.lid', 'power sleep lid clamshell closed laptop pmset powercfg battery'),
-  tr('general', 'general.desktopNotifications', 'alerts notify banners permission'),
-  tr('general', 'general.phoneNotifications', 'alerts push mobile'),
-  tr('general', 'general.openAtLogin', 'startup login launch boot autostart start automatically'),
-  { section: 'providers', title: 'Agents', keywords: 'providers acp refresh install' },
-  tr('instructions', 'instructions.title', 'global custom instructions every bot all agents shared rules system prompt preferences behaviour behavior'),
-  tr('about-you', 'settings.page.about-you', 'about me profile personal facts name family memory what bots know who i am'),
-  ...(ACP_REGISTRY ? [{ section: 'providers' as const, title: 'More agents', keywords: 'acp registry add install gemini goose amp cline qwen kimi droid junie agents subscription' }] : []),
-  { section: 'providers', title: 'Tailscale', keywords: 'tailnet network ip dns phone integrations' },
-  { section: 'apps', title: DISCONNECT_APPS_TITLE, keywords: 'apps account sign out log out disconnect remove access integrations' },
-  { section: 'apps', title: 'Connected apps', keywords: 'apps gmail slack github notion bots access reconnect disconnect' },
-  { section: 'devices', title: 'Paired devices', keywords: 'phone pair revoke rename qr push' },
-  { section: 'devices', title: 'AppuBot Connect', keywords: 'tunnel cloudflare remote anywhere internet address reach phone' },
-  { section: 'devices', title: 'Same Wi-Fi without Tailscale', keywords: 'wifi wi-fi local network lan home connection offline vpn' },
-  { section: 'devices', title: 'How to set up Tailscale', keywords: 'guide help install phone anywhere remote connect troubleshoot' },
+  entry('appearance', glassOpacityTitle, 'prefs.kw.glassOpacity'),
+  entry('appearance', chatShowsTitle, 'prefs.kw.chatShows'),
+  entry('appearance', mathTitle, 'prefs.kw.math'),
+  entry('appearance', sendShortcutTitle, 'prefs.kw.sendShortcut'),
+  entry('appearance', clockTitle, 'prefs.kw.clock'),
+  entry('appearance', animatedBackgroundTitle, 'prefs.kw.animatedBackground'),
+  entry('appearance', tooltipsTitle, 'prefs.kw.tooltips'),
+  entry('appearance', shapeTitle, 'prefs.kw.shape'),
+  entry('general', key('general.language.title'), 'prefs.kw.language'),
+  entry('general', key('general.model'), 'prefs.kw.model'),
+  entry('general', key('general.permissions'), 'prefs.kw.newBotPermissions'),
+  entry('general', keepAwakeTitle, 'prefs.kw.keepAwake'),
+  entry('general', key('general.lid'), 'prefs.kw.lid'),
+  entry('general', key('general.desktopNotifications'), 'prefs.kw.desktopNotifications'),
+  entry('general', key('general.phoneNotifications'), 'prefs.kw.phoneNotifications'),
+  entry('general', openAtLoginTitle, 'prefs.kw.openAtLogin'),
+  entry('providers', key('settings.page.providers'), 'prefs.kw.agents'),
+  entry('instructions', key('instructions.title'), 'prefs.kw.instructions'),
+  entry('about-you', key('settings.page.about-you'), 'prefs.kw.aboutYou'),
+  ...(ACP_REGISTRY ? [entry('providers', () => MORE_AGENTS_TITLE, 'prefs.kw.moreAgents')] : []),
+  entry('providers', () => 'Tailscale', 'prefs.kw.tailscale'),
+  entry('apps', () => DISCONNECT_APPS_TITLE, 'prefs.kw.disconnectApps'),
+  entry('apps', key('prefs.apps.connected'), 'prefs.kw.connectedApps'),
+  entry('devices', key('prefs.devices.paired'), 'prefs.kw.pairedDevices'),
+  entry('devices', () => 'AppuBot Connect', 'prefs.kw.connect'),
+  entry('devices', key('prefs.devices.sameWifi'), 'prefs.kw.sameWifi'),
+  entry('devices', key('prefs.tailscale.guide'), 'prefs.kw.tailscaleGuide'),
   ...(SHOW_COMPUTER_SETTINGS ? [
-    { section: 'computer' as const, title: 'Allow computer use', keywords: 'control mouse keyboard screen' },
-    { section: 'computer' as const, title: 'Live view', keywords: 'stream frames phone' },
-    { section: 'computer' as const, title: WORK_IN_BACKGROUND_TITLE, keywords: 'background behind front focus window watch busy keep working interrupt steal' },
-    { section: 'computer' as const, title: "Show the bot's cursor", keywords: 'pointer agent cursor' },
-    { section: 'computer' as const, title: 'Live view quality', keywords: 'frames screenshot quality network auto data saver jpeg width' },
+    entry('computer', key('prefs.computer.allow'), 'prefs.kw.allowComputerUse'),
+    entry('computer', key('prefs.computer.liveView'), 'prefs.kw.liveView'),
+    entry('computer', () => WORK_IN_BACKGROUND_TITLE, 'prefs.kw.workInBackground'),
+    entry('computer', key('prefs.computer.cursor'), 'prefs.kw.cursor'),
+    entry('computer', key('prefs.computer.liveViewQuality'), 'prefs.kw.liveViewQuality'),
   ] : []),
   // "cloud" stays a keyword (people search for it), never a name
-  { section: 'account', title: ACCOUNT_YOU_TITLE, keywords: 'account sign in sign out log out email google apple profile' },
-  { section: 'account', title: ACCOUNT_COMPUTERS_TITLE, keywords: 'appubot computer cloud server always on 24/7 remote awake asleep team this mac pc' },
-  { section: 'account', title: ACCOUNT_WHERE_TITLE, keywords: 'only in the cloud cloud only both this mac pc laptop stop turn off disable local computer use bots run routines' },
-  { section: 'account', title: FIX_COMPUTER_TITLE, keywords: 'update recover reset restore backup repair stuck broken not working unreachable rebuild manage computer cloud' },
-  { section: 'billing', title: BILLING_PLAN_TITLE, keywords: 'billing subscription plan cancel renew change upgrade downgrade yearly monthly cloud payment card invoice receipt portal dodo manage claude credit launch bonus appubot ai included' },
-  { section: 'billing', title: BILLING_PLANS_TITLE, keywords: 'plans price pricing buy subscribe free starter pro max work team business scale custom cloud add' },
-  { section: 'team', title: TEAM_PEOPLE_TITLE, keywords: 'team members invite people roles admin remove seats leave' },
-  { section: 'team', title: TEAM_LOGINS_TITLE, keywords: 'team logins sign-ins shared own accounts claude codex' },
-  { section: 'team', title: TEAM_PLAN_TITLE, keywords: 'team seats plan billing' },
+  entry('account', () => ACCOUNT_YOU_TITLE, 'prefs.kw.accountYou'),
+  entry('account', () => ACCOUNT_COMPUTERS_TITLE, 'prefs.kw.accountComputers'),
+  entry('account', () => ACCOUNT_WHERE_TITLE, 'prefs.kw.accountWhere'),
+  entry('account', () => FIX_COMPUTER_TITLE, 'prefs.kw.fixComputer'),
+  entry('billing', () => BILLING_PLAN_TITLE, 'prefs.kw.billingPlan'),
+  entry('billing', () => BILLING_PLANS_TITLE, 'prefs.kw.billingPlans'),
+  entry('team', () => TEAM_PEOPLE_TITLE, 'prefs.kw.teamPeople'),
+  entry('team', () => TEAM_LOGINS_TITLE, 'prefs.kw.teamLogins'),
+  entry('team', () => TEAM_PLAN_TITLE, 'prefs.kw.teamPlan'),
   // after Team's own rows, so "invite" finds People first
-  { section: 'billing', title: BILLING_TEAMS_TITLE, keywords: 'start a team join team invite invitation accept decline work' },
-  { section: 'import', title: 'Where are your bots now?', keywords: 'import migrate move switch from grok bot grokbot dots openai muse meta openbot mausbot openclaw hermes manus chatgpt claude gemini another assistant json file prompt export' },
-  { section: 'transfer', title: TRANSFER_BOTS_TITLE, keywords: 'transfer import copy move bots from mac to appubot computer memory skills chats routines' },
-  { section: 'transfer', title: TRANSFER_SKILLS_TITLE, keywords: 'transfer import copy skills claude agents codex shared global' },
-  { section: 'transfer', title: TRANSFER_GROUPS_TITLE, keywords: 'transfer import copy move groups group chat room team bots together lead' },
-  { section: 'transfer', title: TRANSFER_VAULT_TITLE, keywords: 'transfer vault passwords logins api keys contact bring copy carry from mac' },
-  { section: 'transfer', title: TRANSFER_GIT_TITLE, keywords: 'transfer git github token sign in ssh key commit name email gh' },
-  { section: 'transfer', title: TRANSFER_FILES_TITLE, keywords: 'transfer files folders mac read write save changes access documents desktop link lend' },
-  { section: 'channels', title: 'Telegram bot', keywords: 'channel messaging enable' },
-  { section: 'channels', title: 'Bot token', keywords: 'telegram botfather' },
-  { section: 'channels', title: 'Allowed users', keywords: 'telegram username pair' },
-  { section: 'vault', title: VAULT_TITLE, keywords: 'vault passwords logins cards credit debit contact address phone email api keys secrets saved' },
-  { section: 'apps', title: CONNECTORS_TITLE, keywords: 'mcp server servers custom connector connectors integrations add remote local stdio sse http url command npx tools json config claude cursor' },
-  { section: 'usage', title: USAGE_LIMITS_TITLE, keywords: 'usage limit limits quota remaining left reset resets 5-hour weekly plan subscription max pro plus rate limit claude chatgpt codex opencode go extra usage' },
-  { section: 'usage', title: USAGE_TITLE, keywords: 'usage tokens cost spend price money billing api claude codex grok opencode copilot gemini pi cache savings statistics' },
-  { section: 'usage', title: USAGE_ACTIVITY_TITLE, keywords: 'usage activity days year calendar grid heatmap streak history tokens most used' },
-  { section: 'usage', title: USAGE_BY_MODEL_TITLE, keywords: 'usage models opus sonnet haiku fable gpt gemini grok tokens cost' },
-  { section: 'usage', title: USAGE_BY_AGENT_TITLE, keywords: 'usage agents profiles accounts claude code codex grok opencode copilot gemini pi tokens cost' },
-  { section: 'about', title: 'Version', keywords: 'update check restart' },
-  { section: 'about', title: LINKS_TITLE, keywords: 'website site x twitter sarthak contact email follow support help chat feedback bug question' },
-  { section: 'about', title: CREDITS_TITLE, keywords: 'credits thanks acknowledgements rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices' },
-  { section: 'whats-new', title: WHATS_NEW_TITLE, keywords: 'whats new release notes changelog updates history features' },
-  { section: 'permissions', title: PERMISSIONS_TITLE, keywords: 'accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland' },
+  entry('billing', () => BILLING_TEAMS_TITLE, 'prefs.kw.billingTeams'),
+  entry('import', key('prefs.import.from'), 'prefs.kw.import'),
+  entry('transfer', () => TRANSFER_BOTS_TITLE, 'prefs.kw.transferBots'),
+  entry('transfer', () => TRANSFER_SKILLS_TITLE, 'prefs.kw.transferSkills'),
+  entry('transfer', () => TRANSFER_GROUPS_TITLE, 'prefs.kw.transferGroups'),
+  entry('transfer', () => TRANSFER_VAULT_TITLE, 'prefs.kw.transferVault'),
+  entry('transfer', () => TRANSFER_GIT_TITLE, 'prefs.kw.transferGit'),
+  entry('transfer', () => TRANSFER_FILES_TITLE, 'prefs.kw.transferFiles'),
+  entry('channels', key('prefs.channels.telegramBot'), 'prefs.kw.telegramBot'),
+  entry('channels', key('prefs.channels.botToken'), 'prefs.kw.botToken'),
+  entry('channels', key('prefs.channels.allowedUsers'), 'prefs.kw.allowedUsers'),
+  entry('vault', () => VAULT_TITLE, 'prefs.kw.vault'),
+  entry('apps', () => CONNECTORS_TITLE, 'prefs.kw.connectors'),
+  entry('usage', () => USAGE_LIMITS_TITLE, 'prefs.kw.usageLimits'),
+  entry('usage', () => USAGE_TITLE, 'prefs.kw.usageUsed'),
+  entry('usage', () => USAGE_ACTIVITY_TITLE, 'prefs.kw.usageActivity'),
+  entry('usage', () => USAGE_BY_MODEL_TITLE, 'prefs.kw.usageByModel'),
+  entry('usage', () => USAGE_BY_AGENT_TITLE, 'prefs.kw.usageByAgent'),
+  entry('about', key('prefs.about.version'), 'prefs.kw.version'),
+  entry('about', () => LINKS_TITLE, 'prefs.kw.links'),
+  entry('about', () => CREDITS_TITLE, 'prefs.kw.credits'),
+  entry('whats-new', () => WHATS_NEW_TITLE, 'prefs.kw.whatsNew'),
+  entry('permissions', () => PERMISSIONS_TITLE, 'prefs.kw.permissions'),
   // last, so Channels' own rows rank first for "telegram"
-  { section: 'voice', title: SPEECH_MODEL_TITLE, keywords: 'voice speech hear recognition transcribe dictation stt language hindi hinglish english european chinese parakeet nemotron cohere qwen sensevoice bark underdog indicconformer whisper model' },
-  { section: 'voice', title: WHICH_LANGUAGE_TITLE, keywords: 'voice speech other languages whisper automatic' },
-  { section: 'voice', title: VOICE_MODEL_TITLE, keywords: 'speak read aloud tts text to speech supertonic kokoro model' },
-  { section: 'voice', title: SPEECH_VOICE_TITLE, keywords: 'speak read aloud tts female male sound american british' },
-  { section: 'voice', title: TELEGRAM_VOICE_TITLE, keywords: 'telegram voice replies notes audio' },
-  { section: 'storage', title: STORAGE_TITLE, keywords: 'storage disk space size files logs clean up delete free room' },
-  { section: 'storage', title: KEEP_FILES_TITLE, keywords: 'storage files attachments pictures images voice messages pages delete old days retention clean' },
-  { section: 'storage', title: KEEP_LOGS_TITLE, keywords: 'storage logs delete old days retention clean' },
-  { section: 'voice', title: VOICE_STORAGE_TITLE, keywords: 'voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro' },
+  entry('voice', () => SPEECH_MODEL_TITLE, 'prefs.kw.speechModel'),
+  entry('voice', () => WHICH_LANGUAGE_TITLE, 'prefs.kw.whichLanguage'),
+  entry('voice', () => VOICE_MODEL_TITLE, 'prefs.kw.voiceModel'),
+  entry('voice', () => SPEECH_VOICE_TITLE, 'prefs.kw.speechVoice'),
+  entry('voice', () => TELEGRAM_VOICE_TITLE, 'prefs.kw.telegramVoice'),
+  entry('storage', () => STORAGE_TITLE, 'prefs.kw.storage'),
+  entry('storage', () => KEEP_FILES_TITLE, 'prefs.kw.keepFiles'),
+  entry('storage', () => KEEP_LOGS_TITLE, 'prefs.kw.keepLogs'),
+  entry('voice', () => VOICE_STORAGE_TITLE, 'prefs.kw.voiceStorage'),
 ];

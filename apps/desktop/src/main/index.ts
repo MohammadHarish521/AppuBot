@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from 'electron';
+import { onLocaleChange } from '@appubot/chat-core';
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import { computerUseSupported } from '@appubot/protocol';
 import { createCore, type Core } from './core/app';
@@ -17,6 +18,7 @@ import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
 import { linuxSessionProblem } from './core/services/inputRecorder';
 import { errMsg } from './core/util';
+import { t } from './core/i18n';
 import { agentCursorSupported, createAgentCursorHost } from './electron/agentCursor';
 import { decodeAudio } from './electron/audioDecode';
 import { ANALYTICS, VERSION_POLICY_URL, createAppUpdaterHost } from './electron/appUpdater';
@@ -26,6 +28,7 @@ import { createInputWatchHost } from './electron/inputWatch';
 import { openExternalSafe, openInTerminal, registerIpc } from './electron/ipc';
 import { fileLogger } from './electron/logger';
 import { installAppMenu } from './electron/menu';
+import { startLanguage } from './electron/language';
 import { createLinuxPowerHost, createPowerHost, createWindowsPowerHost } from './electron/power';
 import { svgToJpeg } from './electron/svgImage';
 import { pageFont } from './electron/pageFont';
@@ -52,7 +55,7 @@ const liveNotifications = new Set<Notification>();
  * AppuBot isn't allowed to notify, its first one asks). No answer in 4s counts as shown.
  */
 function showNotification(title: string, body: string, onClick?: () => void): Promise<{ shown: boolean; error?: string }> {
-  if (!Notification.isSupported()) return Promise.resolve({ shown: false, error: 'Notifications aren’t supported here.' });
+  if (!Notification.isSupported()) return Promise.resolve({ shown: false, error: t('main.desktop.notifyUnsupported') });
   const n = new Notification({ title, body, silent: false });
   liveNotifications.add(n);
   const done = () => liveNotifications.delete(n);
@@ -118,12 +121,13 @@ function unpacked(p: string): string {
 function voiceRuntime(): VoiceRuntime {
   const os = process.platform === 'darwin' ? 'darwin' : process.platform === 'win32' ? 'win' : process.platform === 'linux' ? 'linux' : null;
   const arch = process.arch === 'arm64' || process.arch === 'x64' ? process.arch : null;
-  if (!os || !arch) return { error: 'Voice needs a 64-bit Mac, Windows or Linux computer.' };
-  if (os === 'win' && arch === 'arm64') return { error: 'Voice isn’t available on Windows on Arm yet.' };
+  // (read when shown, so it follows a change of language)
+  if (!os || !arch) return { get error() { return t('main.voiceRuntime.needs64bit'); } };
+  if (os === 'win' && arch === 'arm64') return { get error() { return t('main.voiceRuntime.windowsArm'); } };
   try {
     return { addonPath: unpacked(createRequire(__filename).resolve(`sherpa-onnx-${os}-${arch}/sherpa-onnx.node`)) };
   } catch {
-    return { error: 'The speech runtime is missing from this build.' };
+    return { get error() { return t('main.voiceRuntime.runtimeMissing'); } };
   }
 }
 
@@ -205,6 +209,8 @@ async function main(): Promise<void> {
   watchSystemQuit();
   const paths = resolvePaths();
   const log = fileLogger(paths.logsDir, !!process.env.APPUBOT_DEBUG);
+  // the language the window last chose, before anything shows text (the tray, menus, notifications)
+  await startLanguage(paths.dataDir);
   registerDeepLinks((m) => log.info(m));
 
   // computer use starts its backend once the window's page is loading (CoreDeps.computerStartAfter), at the latest 2s in
@@ -344,6 +350,7 @@ async function main(): Promise<void> {
   win.webContents.once('did-navigate', () => pageLoading());
   const quit = (): void => { if (core && !stopping) void requestQuit(core); };
   installAppMenu(quit);
+  onLocaleChange(() => installAppMenu(quit));
   createTray(core, quit);
   // Windows and Linux: closing the window hides it to the tray; the first time, a notification says so
   onFirstHide(stillRunningHint);

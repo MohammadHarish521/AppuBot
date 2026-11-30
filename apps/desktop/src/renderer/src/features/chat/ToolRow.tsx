@@ -14,14 +14,16 @@ import { DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
+import { t, tn, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 import {
   basename, editedFiles, failureInfo, isRunning, summarizeGroup, thoughtLine, toolIconKey, toolMeta, toolSentence,
   type Category, type ToolCallPart, type ToolIconKey, type ToolMeta,
 } from '@appubot/chat-core';
 
 /** The row itself; the icon and sentence carry the tone so they brighten as one unit. */
-const ROW = 'group/tool-row flex w-full items-center gap-1.5 text-left transition-[opacity,translate] duration-200 focus-visible:outline-none';
-const FILE_ROW = 'group/file-row flex w-full max-w-full items-center gap-1.5 text-left transition-colors duration-150 focus-visible:outline-none';
+const ROW = 'group/tool-row flex w-full items-center gap-1.5 text-start transition-[opacity,translate] duration-200 focus-visible:outline-none';
+const FILE_ROW = 'group/file-row flex w-full max-w-full items-center gap-1.5 text-start transition-colors duration-150 focus-visible:outline-none';
 const TONE = 'text-muted transition-colors group-hover/tool-row:text-fg group-focus-visible/tool-row:text-fg';
 const FILE_TONE = 'text-muted transition-colors group-hover/file-row:text-fg group-focus-visible/file-row:text-fg';
 const CHEVRON = 'text-muted/70 group-hover/tool-row:text-fg group-hover/file-row:text-fg group-focus-visible/tool-row:text-fg group-focus-visible/file-row:text-fg';
@@ -60,12 +62,12 @@ function Sentence({ part, running }: { part: ToolCallPart; running: boolean }) {
 /** " · 12s elapsed" (live), " · Failed · exit 1", " · Cancelled · 4s elapsed". */
 function MetaTail({ meta }: { meta: ToolMeta | null }) {
   if (!meta) return null;
-  if (meta.tone === 'running') return <span> · <LiveElapsed since={meta.since} /> elapsed</span>;
+  if (meta.tone === 'running') return <span> · <Trans k="chat.tool.elapsed" params={{ time: <LiveElapsed since={meta.since} /> }} /></span>;
   return <span className={meta.tone === 'failed' ? 'text-danger' : undefined}> · {meta.text}</span>;
 }
 
 /** A row that opens its details inline: chevron after the text, details indented under it. */
-function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detailsClassName = 'ml-5 min-w-0 pt-2', title }: {
+function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detailsClassName = 'ms-5 min-w-0 pt-2', title }: {
   summary: ReactNode; after?: ReactNode; children: ReactNode; rowClassName?: string; detailsClassName?: string; title?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -85,6 +87,7 @@ interface RowProps { part: ToolCallPart; settled: boolean; interrupted?: boolean
 
 /** "Edited a.ts +3 -1", one row per file the call changed. */
 function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType<typeof editedFiles>; meta: ToolMeta | null }) {
+  useT();
   return (
     <div className="space-y-0.5">
       {files.map((f, i) => {
@@ -92,7 +95,7 @@ function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType
         const content = (
           <>
             <IconBox icon={PenLine} className={FILE_TONE} />
-            <span className={cn('shrink-0 text-copy', FILE_TONE)}>Edited</span>
+            <span className={cn('shrink-0 text-copy', FILE_TONE)}>{t('chat.tool.edited')}</span>
             <span className={cn('max-w-[28rem] truncate text-copy underline-offset-2 group-hover/file-row:underline group-focus-visible/file-row:underline', FILE_TONE)}>{basename(f.path)}</span>
             {f.added || f.removed ? <span className="shrink-0 text-copy whitespace-nowrap tabular-nums"><DiffStat added={f.added} removed={f.removed} /></span> : null}
             {i === files.length - 1 && meta ? <span className={cn('shrink-0 text-copy', FILE_TONE)}><MetaTail meta={meta} /></span> : null}
@@ -109,6 +112,7 @@ function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType
 }
 
 export const ToolRow = memo(function ToolRow({ part, settled, interrupted, endedAt }: RowProps) {
+  useT();
   const running = isRunning(part, settled);
   const meta = toolMeta(part, { settled, interrupted, endedAt });
   const awaiting = useStore((s) => running && s.pendingPermissions.some((p) => p.toolCallId === part.toolCallId));
@@ -123,14 +127,14 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
         <p className={cn('truncate text-copy leading-5', TONE)}>
           <span><Sentence part={part} running={running} /></span>
           <MetaTail meta={meta} />
-          {awaiting ? <span className="text-warning"> · needs your approval</span> : null}
+          {awaiting ? <span className="text-warning"> · {t('chat.tool.needsApproval')}</span> : null}
         </p>
       </div>
     </>
   );
   // the line that explains a failure sits under the row, aligned with its text
   const excerpt = failure?.excerpt ? (
-    <p className="truncate pl-[1.375rem] font-mono text-note leading-5 text-danger/85" title={failure.excerpt}>{failure.excerpt}</p>
+    <p className="truncate ps-[1.375rem] font-mono text-note leading-5 text-danger/85" title={failure.excerpt}>{failure.excerpt}</p>
   ) : null;
   return (
     <div className="py-0.5">
@@ -150,6 +154,7 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
 export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, folded }: {
   tools: ToolCallPart[]; settled: boolean; liveTail: boolean; interrupted?: boolean; endedAt?: number; folded?: boolean;
 }) {
+  useT();
   const [open, setOpen] = useState(false);
   const summary = summarizeGroup(tools, settled);
   const newest = !settled && (liveTail || summary.running) ? tools[tools.length - 1]! : null;
@@ -157,15 +162,15 @@ export function ToolGroupRow({ tools, settled, liveTail, interrupted, endedAt, f
   // a multi-file edit wears a count, so its own file rows still belong behind the line
   const children = newest && newestFiles <= 1 ? tools.slice(0, -1) : tools;
   let label: ReactNode;
-  if (newest) label = newestFiles > 1 ? `Edited ${newestFiles} files` : <Sentence part={newest} running={isRunning(newest, settled)} />;
-  else label = <>{summary.label}{summary.failed ? <>, <span className="text-danger">{summary.failed} failed</span></> : null}</>;
+  if (newest) label = newestFiles > 1 ? tn('chat.changes.edited', newestFiles) : <Sentence part={newest} running={isRunning(newest, settled)} />;
+  else label = <>{summary.label}{summary.failed ? <>, <span className="text-danger">{t('chat.tool.failedCount', { count: summary.failed })}</span></> : null}</>;
   return (
     <div>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-left text-copy leading-normal text-muted hover:text-fg"
+        className="inline-flex max-w-full items-center gap-1.5 py-0.5 text-start text-copy leading-normal text-muted hover:text-fg"
       >
         <IconBox icon={newest ? toolIcon(newest) : CATEGORY_ICON[summary.icon]} />
         <span className="min-w-0 truncate">{label}</span>
@@ -200,11 +205,12 @@ export const ThoughtRow = memo(function ThoughtRow({ text }: { text: string }) {
 
 /** The live turn's last line while it runs: a stepped shimmer over the icon and label together. */
 export function ThinkingRow() {
+  useT();
   return (
     <div className="pb-1">
       <div ref={syncAnimationsToTimelineOrigin} role="status" className="shimmer-group flex w-fit items-center gap-1.5 pt-0.5 text-copy leading-normal text-muted">
         <span aria-hidden className="flex shrink-0"><Icon icon={Brain} size={14} className="size-[1.125em] opacity-100" /></span>
-        <span>Thinking</span>
+        <span>{t('chat.tool.thinking')}</span>
       </div>
     </div>
   );

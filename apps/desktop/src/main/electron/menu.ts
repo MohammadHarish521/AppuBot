@@ -5,6 +5,7 @@
  * Quit, and closing the window hides it to the tray.
  */
 import { Menu, app, shell, type MenuItemConstructorOptions } from 'electron';
+import { t } from '@appubot/chat-core';
 import { resetZoom, showMainWindow } from './window';
 import { openSupportChat } from './supportChat';
 
@@ -12,29 +13,29 @@ import { openSupportChat } from './supportChat';
  * No Reload in the app: Cmd/Ctrl+R reloaded the window like a web page (the chat blinked away and came back), which no
  * app does. A dev build keeps one for working on the window, on a shortcut nobody presses by habit.
  */
-const VIEW_MENU: MenuItemConstructorOptions = {
-  label: 'View',
+const viewMenu = (): MenuItemConstructorOptions => ({
+  label: t('menu.view'),
   submenu: [
     ...(app.isPackaged ? [] : [{ role: 'reload', label: 'Reload (dev)', accelerator: 'CommandOrControl+Alt+Shift+R' } satisfies MenuItemConstructorOptions]),
     { role: 'toggleDevTools' },
     { type: 'separator' },
-    { label: 'Actual Size', accelerator: 'CommandOrControl+0', click: resetZoom },
+    { label: t('menu.actualSize'), accelerator: 'CommandOrControl+0', click: resetZoom },
     { role: 'zoomIn' },
     { role: 'zoomOut' },
     { type: 'separator' },
     { role: 'togglefullscreen' },
   ],
-};
+});
 
-const HELP_MENU: MenuItemConstructorOptions = {
+const helpMenu = (): MenuItemConstructorOptions => ({
   role: 'help',
   submenu: [
-    { label: 'Chat with Sarthak', click: () => { openSupportChat(); } },
-    { label: 'Email sarthak@appubot.com', click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
+    { label: t('menu.chatWithSarthak'), click: () => { openSupportChat(); } },
+    { label: t('menu.email', { address: 'sarthak@appubot.com' }), click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
     { type: 'separator' },
     { label: 'Agent Client Protocol', click: () => void shell.openExternal('https://agentclientprotocol.com') },
   ],
-};
+});
 
 export function installAppMenu(quit: () => void): void {
   const template: MenuItemConstructorOptions[] = process.platform === 'darwin' ? [
@@ -50,28 +51,28 @@ export function installAppMenu(quit: () => void): void {
         { role: 'unhide' },
         { type: 'separator' },
         // not the `quit` role: that goes around the "a bot is working" question in a dev build
-        { label: `Quit ${app.getName()}`, accelerator: 'Command+Q', click: quit },
+        { label: t('menu.quit', { app: app.getName() }), accelerator: 'Command+Q', click: quit },
       ],
     },
     { role: 'editMenu' },
-    VIEW_MENU,
+    viewMenu(),
     {
       role: 'window',
       submenu: [
         { role: 'minimize' },
         { role: 'zoom' },
-        { label: 'Show AppuBot', accelerator: 'Command+0', click: () => showMainWindow() },
+        { label: t('menu.show'), accelerator: 'Command+0', click: () => showMainWindow() },
         { type: 'separator' },
         { role: 'front' },
       ],
     },
-    HELP_MENU,
+    helpMenu(),
   ] : [
-    { label: 'File', submenu: [{ label: `Quit ${app.getName()}`, accelerator: 'Ctrl+Q', click: quit }] },
+    { label: t('menu.file'), submenu: [{ label: t('menu.quit', { app: app.getName() }), accelerator: 'Ctrl+Q', click: quit }] },
     { role: 'editMenu' },
-    VIEW_MENU,
+    viewMenu(),
     { role: 'windowMenu' },
-    HELP_MENU,
+    helpMenu(),
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

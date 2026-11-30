@@ -5,6 +5,7 @@ import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { useHeldFor } from '../../lib/connectionQuiet';
+import { useT } from '../../lib/i18n';
 
 /**
  * Slim strip at the top of the chat card once the socket has been reconnecting for 30 s (lib/connectionQuiet.ts): a
@@ -15,6 +16,7 @@ export function ReconnectBanner() {
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
   // a cloud computer's saved copy waiting on its first word: its own strip says so (CloudSyncStrip)
   const copyWaiting = useCloudLink((s) => s.computer === 'cloud' && s.cached && !s.ready);
+  const t = useT();
   const late = useHeldFor(conn === 'reconnecting');
   const show = late && !copyWaiting;
   return (
@@ -26,7 +28,7 @@ export function ReconnectBanner() {
           role="status"
           className="hairline-b flex shrink-0 items-center justify-center gap-2 overflow-hidden bg-[color-mix(in_srgb,var(--ab-warning)_9%,transparent)] text-note text-fg-2"
         >
-          <Spinner size={12} className="text-warning" /> {onCloud ? 'Can’t reach your AppuBot computer yet. Still trying…' : 'Can’t reach AppuBot yet. Still trying…'}
+          <Spinner size={12} className="text-warning" /> {onCloud ? t('nav.conn.stillTryingCloud') : t('nav.conn.stillTrying')}
         </motion.div>
       ) : null}
     </AnimatePresence>
@@ -37,6 +39,7 @@ export function ReconnectBanner() {
 export function ConnectionOverlay() {
   const conn = useStore((s) => s.conn);
   const err = useStore((s) => s.connError);
+  const t = useT();
   // the cloud computer's own failures show in its pane (features/cloud/CloudPane), never as this Mac's
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
   if (onCloud || (conn !== 'unauthorized' && conn !== 'closed')) return null;
@@ -45,29 +48,30 @@ export function ConnectionOverlay() {
       <div className="no-drag relative flex max-w-[400px] flex-col items-center text-center">
         <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Icon icon={WifiOff} size={22} /></div>
         <h1 className="font-display text-[24px] font-medium tracking-display text-fg">
-          {conn === 'unauthorized' ? 'AppuBot couldn’t sign in' : 'Disconnected from AppuBot'}
+          {conn === 'unauthorized' ? t('nav.conn.signInFailed') : t('nav.conn.disconnected')}
         </h1>
         <p className="mt-2 text-copy leading-relaxed text-muted">
           {conn === 'unauthorized'
-            ? 'This window couldn’t sign in to AppuBot. Relaunching usually fixes it.'
-            : 'AppuBot stopped responding. Relaunch it to start it again.'}
+            ? t('nav.conn.signInFailed.body')
+            : t('nav.conn.disconnected.body')}
         </p>
         {err ? <p className="mt-2 font-mono text-note text-muted">{err}</p> : null}
-        <Button className="mt-6" variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>Relaunch</Button>
+        <Button className="mt-6" variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>{t('nav.conn.relaunch')}</Button>
       </div>
     </div>
   );
 }
 
 export function Splash({ error }: { error?: string }) {
+  const t = useT();
   return (
     <div className="drag relative flex h-full items-center justify-center overflow-hidden">
       <div className="no-drag relative flex flex-col items-center gap-4 text-center">
         <Logo size={48} />
         {error ? (
           <>
-            <p className="max-w-[360px] text-copy text-muted">Couldn’t reach the AppuBot gateway: {error}</p>
-            <Button variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>Relaunch</Button>
+            <p className="max-w-[360px] text-copy text-muted">{t('nav.conn.gatewayError', { error })}</p>
+            <Button variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>{t('nav.conn.relaunch')}</Button>
           </>
         ) : (
           <Spinner size={18} className="text-muted" />

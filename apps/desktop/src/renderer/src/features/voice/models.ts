@@ -1,6 +1,7 @@
 // What voice needs downloaded with the current settings (the speech-to-text model picked in Settings › Voice and the
 // voice), and how far their downloads are. Pure, shared by the voice panel, dictation, the chat's notice and Settings.
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, type Settings, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+import { t } from '../../lib/i18n';
 
 export type VoiceUse = 'converse' | 'dictate';
 
@@ -29,11 +30,11 @@ export type Readiness = { state: 'ready' } | { state: 'downloading'; progress: n
 
 /** Whether what a use needs is there. */
 export function readiness(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): Readiness {
-  if (!status) return { state: 'unsupported', message: 'Voice needs a newer AppuBot.' };
-  if (!status.supported) return { state: 'unsupported', message: status.reason ?? 'Voice doesn’t run on this computer.' };
+  if (!status) return { state: 'unsupported', message: t('voice.models.needsNewer') };
+  if (!status.supported) return { state: 'unsupported', message: status.reason ?? t('voice.models.unsupported') };
   const models = neededModels(status, settings, use);
   const failed = models.find((m) => m.phase === 'error');
-  if (failed) return { state: 'error', message: failed.message ?? `${failed.name} couldn’t be downloaded.` };
+  if (failed) return { state: 'error', message: failed.message ?? t('voice.models.failed', { name: failed.name }) };
   if (models.every((m) => m.phase === 'ready')) return { state: 'ready' };
   return models.some((m) => m.phase === 'downloading') ? { state: 'downloading', progress: weighted(models) } : { state: 'missing' };
 }

@@ -6,6 +6,7 @@
  * flip with the theme. Paths from Synara's Icons.tsx (MIT) and Simple Icons (CC0).
  */
 import { FREE_MODELS_ACCOUNT, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, providerBase, type Provider } from '@appubot/protocol';
+import { en, t, type MessageKey } from './i18n';
 
 export interface ProviderMarkPath {
   d: string;
@@ -80,17 +81,17 @@ type LoginFields = Pick<Provider, 'installed' | 'authStatus' | 'auth'>;
  * yet) the ACP handshake's verdict (`authStatus`) stands in.
  */
 export function providerLogin(p: LoginFields): ProviderLoginView {
-  if (!p.installed || p.authStatus === 'not_installed') return { kind: 'not_installed', label: 'Not installed', tone: 'neutral' };
+  if (!p.installed || p.authStatus === 'not_installed') return { kind: 'not_installed', label: t('shared.provider.notInstalled'), tone: 'neutral' };
   const state = p.auth?.state;
   if (state === 'logged_in' || (!state && p.authStatus === 'authenticated')) {
     const detail = [p.auth?.account, p.auth?.plan].filter(Boolean).join(' · ');
     // the free agent with nothing signed in (protocol `freeModels.ts`): nobody logged in, and nothing is missing
-    if (p.auth?.account === FREE_MODELS_ACCOUNT) return { kind: 'logged_in', label: 'Ready', tone: 'success', detail };
-    return { kind: 'logged_in', label: 'Logged in', tone: 'success', ...(detail ? { detail } : {}) };
+    if (p.auth?.account === FREE_MODELS_ACCOUNT) return { kind: 'logged_in', label: t('shared.provider.ready'), tone: 'success', detail };
+    return { kind: 'logged_in', label: t('shared.provider.loggedIn'), tone: 'success', ...(detail ? { detail } : {}) };
   }
-  if (state === 'logged_out' || (!state && p.authStatus === 'needs_auth')) return { kind: 'logged_out', label: 'Not logged in', tone: 'warning', login: 'primary' };
-  if (!state && p.authStatus === 'error') return { kind: 'error', label: 'Error', tone: 'danger', login: 'secondary' };
-  return { kind: 'unknown', label: 'Installed', tone: 'neutral', login: 'secondary', ...(state === 'unknown' ? { detail: "Couldn't check the login" } : {}) };
+  if (state === 'logged_out' || (!state && p.authStatus === 'needs_auth')) return { kind: 'logged_out', label: t('shared.provider.loggedOut'), tone: 'warning', login: 'primary' };
+  if (!state && p.authStatus === 'error') return { kind: 'error', label: t('shared.provider.error'), tone: 'danger', login: 'secondary' };
+  return { kind: 'unknown', label: t('shared.provider.installed'), tone: 'neutral', login: 'secondary', ...(state === 'unknown' ? { detail: t('shared.provider.checkFailed') } : {}) };
 }
 
 /** One line for pickers: "Logged in · s***@example.com", "Not logged in", "Not installed". */
@@ -117,7 +118,7 @@ export function agentProfileLabel(a: AgentLike, all: readonly AgentLike[]): stri
   // the launch gift is "Claude" under its profile, "AppuBot Launch Gift"
   if (a.profile?.source === 'credit') return isLaunchGift(a) ? a.profile.name : '';
   if (!a.profile && !all.some((p) => p.profile?.of === a.id && p.profile.source !== 'credit')) return '';
-  return a.profile?.name ?? a.profileName ?? 'Main';
+  return a.profile?.name ?? a.profileName ?? t('shared.provider.mainProfile');
 }
 
 /** "Claude Code · work" for an agent with profiles (a profile's base is its built-in's name), else its own name. */
@@ -154,6 +155,18 @@ export function shownMode(modes: readonly { id: string }[], value: string): stri
 export function genericModeId(id: string): string {
   const kind = MODE_KIND[id];
   return kind ? GENERIC_MODE[kind] : id;
+}
+
+/** AppuBot's own names and lines for the modes it offers (agent-runtime's `APPROVAL_MODES` and `PROVIDER_MODES`), by their English. */
+const MODE_TEXT: ReadonlyMap<string, MessageKey> = new Map(
+  (['shared.mode.auto', 'shared.mode.bypass', 'shared.mode.approvalDesc', 'shared.mode.claudeAutoDesc', 'shared.mode.codexAutoDesc', 'shared.mode.bypassDesc'] as const).map((k) => [en[k], k]),
+);
+
+/** A permission mode in the app's language: AppuBot's own name and description translated, an agent's own kept as it is. */
+export function modeText<M extends { name: string; description?: string | null }>(m: M): M {
+  const name = MODE_TEXT.get(m.name);
+  const description = m.description ? MODE_TEXT.get(m.description) : undefined;
+  return { ...m, ...(name ? { name: t(name) } : {}), ...(description ? { description: t(description) } : {}) };
 }
 
 /** The built-in agents whose own CLI login can run on a computer for another device (`providers.deviceLogin.*`). */

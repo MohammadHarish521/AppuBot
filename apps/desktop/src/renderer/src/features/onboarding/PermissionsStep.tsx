@@ -11,6 +11,8 @@ import { turnOnNotifications, useNotificationAccess } from '../notifications/acc
 import { MicPromptMock, NotificationPromptMock, SettingsPaneMock } from './MacMocks';
 import { StepShell } from './StepShell';
 import { TaskCheck } from '../../components/rare/TaskCheck';
+import { t, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 
 type Nav = { onNext: () => void; onBack: () => void };
 type Key = 'accessibility' | 'screenRecording' | 'notifications' | 'microphone';
@@ -20,10 +22,10 @@ type MicAccess = 'granted' | 'denied' | 'not-asked' | 'unknown';
 const POLL_MS = 2000;
 
 const ITEMS: { key: Key; title: string; why: string; icon: typeof Bell; tint: string; optional?: boolean }[] = [
-  { key: 'accessibility', title: 'Accessibility', why: 'To click and type in your apps', icon: AccessibilityPerson, tint: '#0a84ff' },
-  { key: 'screenRecording', title: 'Screen Recording', why: 'To see what’s on the screen', icon: MonitorUp, tint: '#7d5cf5' },
-  { key: 'notifications', title: 'Notifications', why: 'To tell you when a bot is done', icon: Bell, tint: '#ff3b30', optional: true },
-  { key: 'microphone', title: 'Microphone', why: 'To hear you when you talk to a bot', icon: Mic, tint: '#ff9500', optional: true },
+  { key: 'accessibility', get title() { return t('onboarding.perms.accessibility'); }, get why() { return t('onboarding.perms.accessibilityWhy'); }, icon: AccessibilityPerson, tint: '#0a84ff' },
+  { key: 'screenRecording', get title() { return t('onboarding.perms.screenRecording'); }, get why() { return t('onboarding.perms.screenRecordingWhy'); }, icon: MonitorUp, tint: '#7d5cf5' },
+  { key: 'notifications', get title() { return t('onboarding.perms.notifications'); }, get why() { return t('onboarding.perms.notificationsWhy'); }, icon: Bell, tint: '#ff3b30', optional: true },
+  { key: 'microphone', get title() { return t('onboarding.perms.microphone'); }, get why() { return t('onboarding.perms.microphoneWhy'); }, icon: Mic, tint: '#ff9500', optional: true },
 ];
 
 /** The microphone's state from macOS without asking, again on focus and every few seconds until it's allowed. */
@@ -41,8 +43,8 @@ function useMicAccess(): [MicAccess, (a: MicAccess) => void] {
   }, [read]);
   useEffect(() => {
     if (access === 'granted') return;
-    const t = setInterval(read, POLL_MS);
-    return () => clearInterval(t);
+    const timer = setInterval(read, POLL_MS);
+    return () => clearInterval(timer);
   }, [access, read]);
   return [access, setAccess];
 }
@@ -58,6 +60,7 @@ export function PermissionsStep(nav: Nav) {
 }
 
 function MacPermissions({ onNext, onBack }: Nav) {
+  const t = useT();
   const perms = useStore((s) => s.computer?.permissions);
   const notify = useNotificationAccess();
   const [mic, setMic] = useMicAccess();
@@ -76,8 +79,8 @@ function MacPermissions({ onNext, onBack }: Nav) {
   useEffect(() => {
     void refreshComputerStatus();
     if (required) return;
-    const t = setInterval(() => void refreshComputerStatus(), POLL_MS);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void refreshComputerStatus(), POLL_MS);
+    return () => clearInterval(timer);
   }, [required]);
 
   // once the one on show is given, the next missing one comes up (a moment later, so its check is seen)
@@ -89,11 +92,11 @@ function MacPermissions({ onNext, onBack }: Nav) {
     const before = seen.current;
     seen.current = { key: current, done: doneNow };
     if (before.key !== current || before.done || !doneNow) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const next = ITEMS.find((it) => !latest.current[it.key])?.key;
       if (next) setCurrent(next);
     }, 1100);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [current, doneNow]);
 
   const act = async (key: Key) => {
@@ -105,7 +108,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
         else setMic(await native().requestMicrophone().catch(() => 'unknown' as const));
       } else {
         const pane = key === 'accessibility' ? 'accessibility' : 'screen_recording';
-        const s = await call('computer.requestPermissions', {}, { errorTitle: 'Could not ask macOS' });
+        const s = await call('computer.requestPermissions', {}, { errorTitle: t('onboarding.perms.askFailed') });
         if (s) setState({ computer: s });
         if (!s || !s.permissions[key]) await call('computer.openSettings', { pane });
       }
@@ -119,12 +122,12 @@ function MacPermissions({ onNext, onBack }: Nav) {
   const allDone = ITEMS.every((it) => granted[it.key]);
   return (
     <StepShell
-      title="Let your bots help"
-      body="Allow a few things so bots can see and use your apps. macOS asks once; you can change them any time."
+      title={t('onboarding.perms.title')}
+      body={t('onboarding.perms.body')}
       width="lg"
       onBack={onBack}
-      primary={{ title: 'Continue', disabled: !required, onClick: onNext }}
-      secondary={!required ? { title: 'Skip for now', onClick: onNext } : undefined}
+      primary={{ title: t('onboarding.continue'), disabled: !required, onClick: onNext }}
+      secondary={!required ? { title: t('onboarding.skipForNow'), onClick: onNext } : undefined}
     >
       <div className="grid grid-cols-1 items-start gap-5 min-[880px]:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
@@ -133,7 +136,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
               <button
                 key={it.key} type="button" onClick={() => setCurrent(it.key)}
                 className={cn(
-                  'flex w-full items-center gap-3 rounded-[13px] px-3 py-2.5 text-left transition-colors duration-150 [@media(max-height:720px)]:py-1.5',
+                  'flex w-full items-center gap-3 rounded-[13px] px-3 py-2.5 text-start transition-colors duration-150 [@media(max-height:720px)]:py-1.5',
                   current === it.key ? 'bg-surface-2' : 'hover:bg-surface-2/60',
                 )}
               >
@@ -143,7 +146,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-copy font-medium text-fg">
                     {it.title}
-                    {it.optional && !granted[it.key] ? <span className="text-note font-normal text-muted">Optional</span> : null}
+                    {it.optional && !granted[it.key] ? <span className="text-note font-normal text-muted">{t('onboarding.perms.optional')}</span> : null}
                   </span>
                   <span className="mt-px block truncate text-note text-muted">{it.why}</span>
                 </span>
@@ -153,7 +156,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
           </Card>
           <p className="flex items-start gap-2 px-2 text-note leading-snug text-muted [@media(max-height:720px)]:hidden">
             <Icon icon={ShieldCheck} size={15} className="mt-px shrink-0 text-success" />
-            <span>You stay in charge: bots ask before anything risky, and you can pause them any time.</span>
+            <span>{t('onboarding.perms.inCharge')}</span>
           </p>
         </div>
 
@@ -174,7 +177,7 @@ function MacPermissions({ onNext, onBack }: Nav) {
           </div>
           <div className="flex min-h-[64px] items-center gap-3 px-3 pt-2 pb-1 [@media(max-height:720px)]:min-h-[52px] [@media(max-height:720px)]:pt-1.5">
             <p className="min-w-0 flex-1 text-ui leading-snug text-fg-2">
-              {done ? <Granted>{allDone ? 'Everything is allowed. You’re good to go.' : `${item.title} is on.`}</Granted> : HOW[current](mic)}
+              {done ? <Granted>{allDone ? t('onboarding.perms.allDone') : t('onboarding.perms.isOn', { name: item.title })}</Granted> : HOW[current](mic)}
             </p>
             {!done ? (
               <Button size="md" variant={(required ? 'secondary' : 'primary') satisfies ButtonVariant} loading={busy} onClick={() => void act(current)}>
@@ -188,19 +191,23 @@ function MacPermissions({ onNext, onBack }: Nav) {
   );
 }
 
+const APP = <b className="font-medium text-fg">AppuBot</b>;
+function AllowWord() {
+  return <b className="font-medium text-fg">{t('onboarding.mac.allow')}</b>;
+}
 const HOW: Record<Key, (mic: MicAccess) => ReactNode> = {
-  accessibility: () => <>In System Settings, turn on <b className="font-medium text-fg">AppuBot</b>.</>,
-  screenRecording: () => <>Turn on <b className="font-medium text-fg">AppuBot</b>. If macOS asks to reopen it, say yes: you’ll be back right here.</>,
-  notifications: () => <>macOS asks at the top right. Choose <b className="font-medium text-fg">Allow</b>.</>,
+  accessibility: () => <Trans k="onboarding.perms.howAccessibility" params={{ app: APP }} />,
+  screenRecording: () => <Trans k="onboarding.perms.howScreen" params={{ app: APP }} />,
+  notifications: () => <Trans k="onboarding.perms.howNotifications" params={{ allow: <AllowWord /> }} />,
   microphone: (mic) => (mic === 'denied'
-    ? <>Turned off before. Turn on <b className="font-medium text-fg">AppuBot</b> under Microphone.</>
-    : <>macOS asks once. Choose <b className="font-medium text-fg">Allow</b>.</>),
+    ? <Trans k="onboarding.perms.howMicDenied" params={{ app: APP }} />
+    : <Trans k="onboarding.perms.howMic" params={{ allow: <AllowWord /> }} />),
 };
 const ACTION: Record<Key, (mic: MicAccess, notAsked: boolean) => string> = {
-  accessibility: () => 'Open System Settings',
-  screenRecording: () => 'Open System Settings',
-  notifications: (_m, notAsked) => (notAsked ? 'Allow notifications' : 'Open System Settings'),
-  microphone: (mic) => (mic === 'denied' ? 'Open System Settings' : 'Allow microphone'),
+  accessibility: () => t('onboarding.perms.openSettings'),
+  screenRecording: () => t('onboarding.perms.openSettings'),
+  notifications: (_m, notAsked) => (notAsked ? t('onboarding.perms.allowNotifications') : t('onboarding.perms.openSettings')),
+  microphone: (mic) => (mic === 'denied' ? t('onboarding.perms.openSettings') : t('onboarding.perms.allowMic')),
 };
 
 function Granted({ children }: { children: ReactNode }) {
@@ -216,13 +223,14 @@ function StatusMark({ on }: { on: boolean }) {
 
 /** Windows and Linux: nothing to grant; whether computer use reaches apps there, and notifications. */
 function OtherPermissions({ onNext, onBack }: Nav) {
+  const t = useT();
   const notify = useNotificationAccess();
   return (
     <StepShell
-      title="Let your bots help"
-      body={PLATFORM === 'win32' ? 'Windows needs no extra permissions. Here’s what bots use.' : 'Nothing to grant here. Here’s what bots use.'}
+      title={t('onboarding.perms.title')}
+      body={PLATFORM === 'win32' ? t('onboarding.perms.windows') : t('onboarding.perms.other')}
       onBack={onBack}
-      primary={{ title: 'Continue', onClick: onNext }}
+      primary={{ title: t('onboarding.continue'), onClick: onNext }}
     >
       <div className="mx-auto flex max-w-[560px] flex-col gap-2.5">
         <PermissionRows />
@@ -231,12 +239,12 @@ function OtherPermissions({ onNext, onBack }: Nav) {
             <Icon icon={notify === 'on' ? Check : Bell} size={16} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-copy font-medium text-fg">Notifications</span>
-            <span className="mt-0.5 block text-note leading-snug text-muted">Lets AppuBot tell you when a bot is done or needs you.</span>
+            <span className="block text-copy font-medium text-fg">{t('onboarding.perms.notifications')}</span>
+            <span className="mt-0.5 block text-note leading-snug text-muted">{t('onboarding.perms.notificationsLine')}</span>
           </span>
-          {notify === 'on' ? <Badge tone="success">Allowed</Badge>
-            : notify === 'unknown' || notify === null || PLATFORM === 'linux' ? <Badge tone="neutral">Can’t tell</Badge>
-              : <Button size="sm" variant="primary" onClick={() => void turnOnNotifications()}>{notify === 'not-asked' ? 'Allow' : 'Open Settings'}</Button>}
+          {notify === 'on' ? <Badge tone="success">{t('onboarding.perms.allowed')}</Badge>
+            : notify === 'unknown' || notify === null || PLATFORM === 'linux' ? <Badge tone="neutral">{t('onboarding.perms.cantTell')}</Badge>
+              : <Button size="sm" variant="primary" onClick={() => void turnOnNotifications()}>{notify === 'not-asked' ? t('onboarding.perms.allow') : t('onboarding.perms.openWinSettings')}</Button>}
         </Card>
       </div>
     </StepShell>

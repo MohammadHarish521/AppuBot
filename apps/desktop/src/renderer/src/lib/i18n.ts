@@ -54,6 +54,8 @@ function apply(): void {
   // (a language whose strings aren't here yet is applied when they are)
   if (!hasTranslations(code)) { void loadTranslations().then(apply, () => undefined); return; }
   setLocale(code, setting !== 'auto');
+  // main's tray, menus and notifications follow it
+  if (typeof window !== 'undefined') window.appubot?.setLanguage?.(code, setting !== 'auto');
   if (typeof document !== 'undefined') {
     document.documentElement.lang = code;
     // Arabic reads right to left: the whole layout follows (flex rows, text alignment), as the system's apps do

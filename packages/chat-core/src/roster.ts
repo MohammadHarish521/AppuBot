@@ -3,6 +3,7 @@
  * its latest message (from whichever of its threads), an unread dot, and whether it is working or needs you.
  */
 import { currentChat, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';
+import { t } from './i18n';
 
 export type BotPresence = 'working' | 'needs-you' | null;
 
@@ -54,9 +55,9 @@ export function buildRoster<B extends Bot, T extends Thread>(
 
 /** The row's second line: "Needs you…", "Working…", the last message (markdown stripped), the bot's job, or "Say hi". */
 export function rosterPreview(bot: Pick<Bot, 'job'>, chat: Pick<Thread, 'lastMessagePreview'> | undefined, presence: BotPresence): string {
-  if (presence === 'needs-you') return 'Needs you…';
+  if (presence === 'needs-you') return t('shared.roster.needsYou');
   const last = shownPreview(chat?.lastMessagePreview);
-  if (presence === 'working' && !last) return 'Working…';
+  if (presence === 'working' && !last) return t('shared.roster.working');
   const preview = last ? stripMarkdown(last) : bot.job;
-  return preview || 'Say hi';
+  return preview || t('shared.roster.sayHi');
 }

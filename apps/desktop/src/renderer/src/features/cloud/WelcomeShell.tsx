@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft } from '../../components/ui/icons';
 import { Button, cn } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 
 /** how wide a step's content is (its footer is always the widest, so Back and the actions never move between steps) */
 const WIDTHS = { sm: 'max-w-[460px]', md: 'max-w-[720px]', lg: 'max-w-[860px]', xl: 'max-w-[1040px]' } as const;
@@ -24,6 +25,7 @@ export function WelcomeShell({ hero, title, body, children, onBack, actions, not
   /** less room between the title and a tall content (the plan cards) */
   tight?: boolean;
 }) {
+  const t = useT();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 overflow-y-auto px-10">
@@ -36,9 +38,9 @@ export function WelcomeShell({ hero, title, body, children, onBack, actions, not
       </div>
       <footer className="shrink-0 px-10 pt-2 pb-7 [@media(max-height:720px)]:pb-4">
         <div className={cn('mx-auto flex w-full items-center gap-2', width === 'xl' ? WIDTHS.xl : 'max-w-[860px]')}>
-          {onBack ? <Button size="lg" variant="ghost" icon={ArrowLeft} onClick={onBack}>Back</Button> : null}
+          {onBack ? <Button size="lg" variant="ghost" icon={ArrowLeft} onClick={onBack}>{t('common.back')}</Button> : null}
           <div className="flex-1" />
-          {note ? <span className="mr-2 min-w-0 truncate text-ui text-muted">{note}</span> : null}
+          {note ? <span className="me-2 min-w-0 truncate text-ui text-muted">{note}</span> : null}
           {actions}
         </div>
       </footer>

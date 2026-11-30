@@ -7,17 +7,19 @@
  */
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { SessionMode } from '@appubot/protocol';
+import { modeText } from '@appubot/chat-core';
 import { Check, ChevronDown, ShieldAlert, ShieldCheck, type IconComponent } from '../../components/ui/icons';
 import { Icon, Popover, ROW_HOVER, ROW_PRESS, cn } from '../../components/ui';
 import { CHROME_TRIGGER, FIELD_TRIGGER } from './ModelPicker';
 import { useChoices } from './useChoices';
+import { t, useT } from '../../lib/i18n';
 
 /** Each agent's Auto and Bypass ids (Settings' default is stored as Claude Code's: `auto`, `bypassPermissions`). */
 const MODE_KIND: Record<string, 'auto' | 'bypass'> = { auto: 'auto', agent: 'auto', bypassPermissions: 'bypass', 'agent-full-access': 'bypass' };
 const KIND_ICON: Record<'auto' | 'bypass', IconComponent> = { auto: ShieldCheck, bypass: ShieldAlert };
 const GENERIC_ID: Record<string, string> = { auto: 'auto', bypass: 'bypassPermissions' };
 /** before the agent has said which modes it has */
-const KIND_FALLBACK: Record<'auto' | 'bypass', string> = { auto: 'Auto', bypass: 'Bypass' };
+const KIND_FALLBACK: Record<'auto' | 'bypass', string> = { auto: 'agents.mode.auto', bypass: 'agents.mode.bypass' };
 
 const iconOf = (id: string): IconComponent => KIND_ICON[MODE_KIND[id] ?? 'auto'];
 
@@ -34,7 +36,7 @@ export function shownMode(modes: readonly SessionMode[], value: string): string 
   return (kind && modes.find((m) => MODE_KIND[m.id] === kind)?.id) || value;
 }
 
-export function PermissionPicker({ providerId, value, onChange, modes: own, generic, variant = 'field', side = 'bottom', align = 'start', label = 'Permissions', className }: {
+export function PermissionPicker({ providerId, value, onChange, modes: own, generic, variant = 'field', side = 'bottom', align = 'start', label = t('bots.panel.permissions'), className }: {
   providerId: string;
   value: string;
   onChange: (modeId: string) => void;
@@ -48,8 +50,9 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
   label?: string;
   className?: string;
 }) {
+  const tr = useT();
   const read = useChoices(providerId, !own);
-  const modes = own ?? read.modes;
+  const modes = (own ?? read.modes).map(modeText);
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -57,7 +60,7 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
   const shown = shownMode(modes, value);
   const current = modes.find((m) => m.id === shown);
   const kind = MODE_KIND[shown];
-  const name = current?.name ?? (read.loading && !own ? 'Loading…' : kind ? KIND_FALLBACK[kind] : value || "Agent's default");
+  const name = current?.name ?? (read.loading && !own ? tr('groups.loading') : kind ? tr(KIND_FALLBACK[kind]) : value || tr('agents.mode.default'));
   const pickable = modes.length > 1 || (modes.length === 1 && !current);
 
   const content = (
@@ -109,7 +112,7 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
                 autoFocus={on || (!current && i === 0)}
                 onClick={() => { setOpen(false); if (!on) onChange(generic ? GENERIC_ID[MODE_KIND[m.id] ?? ''] ?? m.id : m.id); }}
                 className={cn(
-                  'squircle flex w-full items-start gap-2.5 rounded-control px-2.5 py-2.5 text-left outline-none',
+                  'squircle flex w-full items-start gap-2.5 rounded-control px-2.5 py-2.5 text-start outline-none',
                   on ? 'bg-accent-soft' : cn(ROW_HOVER, ROW_PRESS, 'focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]'),
                 )}
               >

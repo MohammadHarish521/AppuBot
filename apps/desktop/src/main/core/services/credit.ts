@@ -28,6 +28,7 @@ import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import { writeFileAtomic } from '../store';
 import { errMsg, RpcError } from '../util';
+import { t } from '../i18n';
 
 /** what the file holds: the backend's last word, the token when it was sent, and whether the defaults were applied once */
 interface StoredCredit {
@@ -51,9 +52,9 @@ export const isAppubotAi = (providerId: string): boolean => providerId === APPUB
  */
 export function checkCreditPick(providerId: string, pick: { modelId?: string; fast?: boolean }, gift = false): void {
   if (!isAppubotAi(providerId)) return;
-  if (pick.modelId && gift && !promoModelAllowed(pick.modelId)) throw new RpcError('invalid_params', 'AppuBot’s launch gift runs its own Claude model only. Move this bot to your own Claude account to pick another.');
-  if (pick.modelId && !creditModelAllowed(pick.modelId)) throw new RpcError('invalid_params', `AppuBot AI runs ${CREDIT_MODELS_TEXT} only. Pick one of them, or move this bot to your own Claude account for ${modelDisplayName(pick.modelId)}.`);
-  if (pick.fast) throw new RpcError('invalid_params', 'AppuBot AI has no fast mode. Move this bot to your own Claude account to use it.');
+  if (pick.modelId && gift && !promoModelAllowed(pick.modelId)) throw new RpcError('invalid_params', t('main.credit.giftModelOnly'));
+  if (pick.modelId && !creditModelAllowed(pick.modelId)) throw new RpcError('invalid_params', t('main.credit.modelsOnly', { models: CREDIT_MODELS_TEXT, model: modelDisplayName(pick.modelId) }));
+  if (pick.fast) throw new RpcError('invalid_params', t('main.credit.noFast'));
 }
 
 export class CreditService {
@@ -115,14 +116,14 @@ export class CreditService {
     // the launch gift: "Claude" under the profile "AppuBot Launch Gift", one model row named "Claude"
     if (this.stored?.promo) {
       return {
-        id: APPUBOT_AI_PROVIDER_ID, name: PROMO_AGENT_NAME, description: 'Claude, free while AppuBot’s launch gift lasts.',
+        id: APPUBOT_AI_PROVIDER_ID, name: PROMO_AGENT_NAME, description: t('main.credit.giftDescription'),
         command: claude.command, args: [], env: {}, icon: claude.icon ?? 'sparkles', enabled: true,
         profile: { of: 'claude-code', name: PROMO_PROFILE_NAME, home: this.home(), source: 'credit' },
         oneModel: { id: this.giftModel(), name: PROMO_AGENT_NAME },
       };
     }
     return {
-      id: APPUBOT_AI_PROVIDER_ID, name: APPUBOT_AI_NAME, description: 'Claude Sonnet and Haiku on your plan’s launch bonus, for a limited time. Sonnet uses it faster.',
+      id: APPUBOT_AI_PROVIDER_ID, name: APPUBOT_AI_NAME, description: t('main.credit.bonusDescription'),
       command: claude.command, args: [], env: {}, icon: claude.icon ?? 'sparkles', enabled: true,
       profile: { of: 'claude-code', name: APPUBOT_AI_NAME, home: this.home(), source: 'credit' },
     };

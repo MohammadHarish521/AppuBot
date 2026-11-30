@@ -10,6 +10,7 @@ import { Icon, cn } from '../../components/ui';
 import { ChatMarkdown } from './Markdown';
 import { MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
+import { useT } from '../../lib/i18n';
 
 const LINE = 'ab-pill squircle inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-control px-2.5 py-1 text-ui text-muted hover:bg-fg/5 hover:text-fg-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
@@ -19,6 +20,7 @@ function Chevron({ open }: { open: boolean }) {
 
 /** A routine's prompt as one line; pressing it shows the prompt under it. */
 export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { name, time, prompt } = routinePromptText(msg);
   const reacted = msg.reactions?.some((r) => r.by === 'bot');
@@ -27,7 +29,7 @@ export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: st
       <div className="group/msg flex max-w-full min-w-0 items-center gap-1">
         {/* the (i) on the line's left and an empty twin on its right, so the line stays centred */}
         <MessageActions text={prompt} sent={msg} at={msg.createdAt} side="left" />
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={`${name}, a routine, ran at ${time}. ${open ? 'Hide' : 'Show'} what it asked`}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={t(open ? 'chat.routine.hidePrompt' : 'chat.routine.showPrompt', { name, time })}>
           <Icon icon={Repeat} size={13} className="shrink-0" />
           <span className="truncate font-medium text-fg-2">{name}</span>
           <span className="shrink-0 tabular-nums">· {time}</span>
@@ -47,12 +49,13 @@ export function RoutinePromptLine({ msg, botName }: { msg: Message; botName?: st
 
 /** Runs of a routine with nothing to say, in a row: one line; open, its runs (`children`) under it as they were. */
 export function RoutineFoldLine({ fold, children }: { fold: RoutineFold; children: (open: boolean) => ReactNode }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const { label, reply, a11y } = routineFoldText(fold);
   return (
     <div className="chat-routine-fold flex flex-col">
       <div className="flex justify-center px-1 pb-3.5">
-        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={`${a11y}. ${open ? 'Hide' : 'Show'} the runs`}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={LINE} aria-label={t(open ? 'chat.routine.hideRuns' : 'chat.routine.showRuns', { summary: a11y })}>
           <Icon icon={Repeat} size={13} className="shrink-0" />
           <span className="truncate tabular-nums">{label}</span>
           {reply ? <span className="ab-pill squircle max-w-32 shrink-0 truncate rounded-md bg-surface-2 px-1.5 text-note text-fg-2">{reply}</span> : null}

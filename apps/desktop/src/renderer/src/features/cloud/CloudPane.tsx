@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { REPAIR_OPTIONS, UNREACHABLE_FIX_HINT, fixOffer, unreachableFixes } from '@appubot/chat-core';
+import { fixOffer, fixText, repairOptions, unreachableFixes } from '@appubot/chat-core';
 import { Cloud, Laptop, RefreshCw, RotateCw, Settings, Wrench } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { cloudPhase, phaseWords, teamAsView } from './cloudView';
 import { RepairDialog, RepairProgress } from './FixComputer';
-import { YOUR_COMPUTER } from './names';
 import { useHeldFor } from '../../lib/connectionQuiet';
 
 /**
@@ -18,6 +17,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
  * be reached, with Try again, the fixes and a way back to this Mac.
  */
 export function CloudPane() {
+  const t = useT();
   const link = useCloudLink();
   const account = useCloud((s) => s.view);
   // a team's computer reads as its own view (its plan and state), the person's own as the account's
@@ -43,25 +43,25 @@ export function CloudPane() {
         </span>
         <div className="flex max-w-[420px] flex-col gap-1.5">
           <h2 className="text-[18px] leading-tight font-semibold tracking-[-0.01em] text-fg">
-            {failed ? `Can’t reach ${YOUR_COMPUTER}` : 'Your bots will be here in a moment'}
+            {failed ? t('cloud.pane.unreachable') : t('cloud.pane.moment')}
           </h2>
           <p className="text-copy leading-relaxed text-muted">
             {failed
-              ? link.error ?? words.line ?? 'It hasn’t answered yet. AppuBot keeps trying.'
-              : 'Your bots there pick up where they left off.'}
+              ? link.error ?? words.line ?? t('cloud.pane.noAnswer')
+              : t('cloud.pane.pickUp')}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>Back to This {MACHINE}</Button>
-          {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>Try again</Button> : null}
-          {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>Account settings</Button> : null}
+          <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>
+          {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('cloud.tryAgain')}</Button> : null}
+          {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('cloud.pane.accountSettings')}</Button> : null}
         </div>
-        {running ? <div className="w-full max-w-[460px] rounded-card border border-[var(--ab-hairline)] text-left"><RepairProgress repair={running} /></div> : null}
+        {running ? <div className="w-full max-w-[460px] rounded-card border border-[var(--ab-hairline)] text-start"><RepairProgress repair={running} /></div> : null}
         {fixes.length ? (
           <div className="flex max-w-[420px] flex-col items-center gap-2.5 pt-2">
-            <p className="text-copy leading-relaxed text-muted">{UNREACHABLE_FIX_HINT}</p>
+            <p className="text-copy leading-relaxed text-muted">{fixText('unreachableHint')}</p>
             <div className="flex items-center gap-2">
-              {fixes.map((k) => <Button key={k} variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{REPAIR_OPTIONS[k].title}…</Button>)}
+              {fixes.map((k) => <Button key={k} variant="outline" icon={k === 'update' ? RefreshCw : Wrench} onClick={() => setFixing(k)}>{repairOptions()[k].title}…</Button>)}
             </div>
           </div>
         ) : null}

@@ -14,6 +14,7 @@ import { GatewayClient, cloudDirectUrl, directSession } from '@appubot/client';
 import { fromBase64Url, type CloudConnection, type FileAttachment } from '@appubot/protocol';
 import { cloudGateway, errorMessage, fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { t } from '../../lib/i18n';
 import { pushToast } from '../../lib/store';
 import { cloudClientReady, cloudFileBlob, useCloudLink } from './cloudClient';
 import { cloudConnection, useCloud } from './cloudAccount';
@@ -84,19 +85,19 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
   fetchBytes: async (ref, onProgress) => {
     const client = cloudGateway();
     if (mock() || (client && !(client instanceof GatewayClient))) {
-      if (!client) throw new Error('Your AppuBot computer isn’t connected');
+      if (!client) throw new Error(t('cloud.files.notConnected'));
       return new Uint8Array(await (await cloudFileBlob(client, ref)).arrayBuffer());
     }
     const info = await connectionOf(teamOf(ref));
     const macKey = info ? fromBase64Url(info.key) : null;
-    if (!info || !macKey || macKey.length !== 32) throw new Error('Your AppuBot computer isn’t ready to connect yet.');
+    if (!info || !macKey || macKey.length !== 32) throw new Error(t('cloud.view.notReady'));
     const session = directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
     const res = await session.request(
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },
       undefined, { onProgress },
     );
-    if (res.status === 404) throw new Error('That file isn’t on the computer any more.');
-    if (res.status !== 200) throw new Error(`The download failed (${res.status}).`);
+    if (res.status === 404) throw new Error(t('cloud.files.gone'));
+    if (res.status !== 200) throw new Error(t('cloud.files.downloadFailed', { status: res.status }));
     return res.body;
   },
   onProgress: (key, p) => useRemoteFiles.setState((s) => {
@@ -245,7 +246,7 @@ export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | '
     if (got.path && typeof rf === 'function') await rf({ op: 'open', ref });
     else if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
   } catch (e) {
-    pushToast({ level: 'error', title: `Could not open ${file.name}`, body: errorMessage(e) });
+    pushToast({ level: 'error', title: t('cloud.files.openFailed', { name: file.name }), body: errorMessage(e) });
   }
 }
 
@@ -259,7 +260,7 @@ export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id'
     if (got.path && typeof rf === 'function') await rf({ op: 'download', ref });
     else if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
   } catch (e) {
-    pushToast({ level: 'error', title: `Could not download ${file.name}`, body: errorMessage(e) });
+    pushToast({ level: 'error', title: t('cloud.files.downloadFailedName', { name: file.name }), body: errorMessage(e) });
   }
 }
 

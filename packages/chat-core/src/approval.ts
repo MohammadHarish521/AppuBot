@@ -1,6 +1,7 @@
 /** What an approval request says, on any client: "<bot> wants to run a command" and the tool's arguments. */
 import type { PermissionRequest } from '@appubot/protocol';
 import { basename } from './format';
+import { t } from './i18n';
 import { rawPath } from './toolText';
 
 const lowerFirst = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
@@ -9,15 +10,17 @@ const lowerFirst = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : 
 export function wantsTo(req: Pick<PermissionRequest, 'kind' | 'title' | 'content' | 'rawInput'>): string {
   const diff = req.content.find((c) => c.type === 'diff');
   const path = rawPath(req.rawInput) ?? (diff?.type === 'diff' ? diff.path : undefined);
+  // "create invoice.ts" (`key`), or "create a file" (`key` + "File") when it names none
+  const onFile = (key: string) => (path ? t(key, { name: basename(path) }) : t(`${key}File`));
   switch (req.kind) {
-    case 'execute': return 'run a command';
-    case 'edit': return diff?.type === 'diff' && diff.oldText === null ? `create ${path ? basename(path) : 'a file'}` : `edit ${path ? basename(path) : 'a file'}`;
-    case 'delete': return `delete ${path ? basename(path) : 'a file'}`;
-    case 'move': return `move ${path ? basename(path) : 'a file'}`;
-    case 'read': return `read ${path ? basename(path) : 'a file'}`;
-    case 'fetch': return 'fetch from the web';
-    case 'computer': return `use your computer (${lowerFirst(req.title)})`;
-    default: return req.title === 'Ask you' ? 'ask you a question' : lowerFirst(req.title) || 'do something';
+    case 'execute': return t('shared.approval.run');
+    case 'edit': return onFile(diff?.type === 'diff' && diff.oldText === null ? 'shared.approval.create' : 'shared.approval.edit');
+    case 'delete': return onFile('shared.approval.delete');
+    case 'move': return onFile('shared.approval.move');
+    case 'read': return onFile('shared.approval.read');
+    case 'fetch': return t('shared.approval.fetch');
+    case 'computer': return t('shared.approval.computer', { action: lowerFirst(req.title) });
+    default: return req.title === 'Ask you' ? t('shared.approval.ask') : lowerFirst(req.title) || t('shared.approval.something');
   }
 }
 

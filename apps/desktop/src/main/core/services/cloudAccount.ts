@@ -31,6 +31,7 @@ import { CloudFakeBackend } from './cloudFake';
 import { CloudCache } from './cloudCache';
 import { CloudPages, type KeptPage } from './cloudPages';
 import { errMsg, RpcError } from '../util';
+import { t } from '../i18n';
 
 /** where the backend lives unless `CoreDeps.cloudBackendUrl` says otherwise */
 export const CLOUD_BACKEND_URL = 'https://account.appubot.com';
@@ -310,14 +311,14 @@ export class CloudAccountService {
   promo(): Promise<CloudPromo> { return this.api.promo(); }
   /** this account's place in it: the pass-through's address and the day's token */
   startPromo(): Promise<CloudCreditSettings> {
-    if (!this.account) throw new RpcError('sign_in_required', 'Sign in to AppuBot first.');
+    if (!this.account) throw new RpcError('sign_in_required', t('main.cloudAccount.signInFirst'));
     return this.api.startPromo();
   }
 
   /* --------------------------------------------------------------- view */
 
   private notCloud(): void {
-    if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Manage your AppuBot account from AppuBot on your phone or computer.');
+    if (this.ctx.deps.cloud) throw new RpcError('unsupported', t('main.cloudAccount.manageElsewhere'));
   }
 
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
@@ -504,9 +505,9 @@ export class CloudAccountService {
   async finishSignIn(p: { code?: string; state?: string; error?: string }): Promise<CloudAccountView> {
     this.notCloud();
     const s = this.signIn;
-    if (p.error) { this.signIn = null; this.publish({}); throw new RpcError('sign_in_failed', `Signing in to AppuBot didn’t finish: ${p.error}`); }
-    if (!s || Date.now() - s.at > SIGN_IN_TTL_MS) throw new RpcError('sign_in_expired', 'The sign-in took too long. Start it again from Settings › Account.');
-    if (!p.code || p.state !== s.state) throw new RpcError('sign_in_failed', 'That sign-in isn’t the one this computer started.');
+    if (p.error) { this.signIn = null; this.publish({}); throw new RpcError('sign_in_failed', t('main.cloudAccount.signInFailed', { error: p.error })); }
+    if (!s || Date.now() - s.at > SIGN_IN_TTL_MS) throw new RpcError('sign_in_expired', t('main.cloudAccount.tooLong'));
+    if (!p.code || p.state !== s.state) throw new RpcError('sign_in_failed', t('main.cloudAccount.notOurs'));
     let r;
     try { r = await this.api.redeemGrant(p.code, s.verifier, this.device()); } catch (e) { throw this.wrap(e); }
     this.signIn = null;
@@ -531,7 +532,7 @@ export class CloudAccountService {
   private sessionRefused(): void {
     if (!this.account) return;
     this.ctx.log.info('cloud: the session was refused; signed out');
-    this.forget('Your AppuBot session ended. Sign in again from Settings › Account.');
+    this.forget(t('main.cloudAccount.sessionEnded'));
   }
 
   private forget(error?: string): void {
@@ -557,7 +558,7 @@ export class CloudAccountService {
 
   private signedIn(): void {
     this.notCloud();
-    if (!this.account || !this.api.signedIn) throw new RpcError('signed_out', 'Sign in to AppuBot first (Settings › Account).');
+    if (!this.account || !this.api.signedIn) throw new RpcError('signed_out', t('main.cloudAccount.signInFirstSettings'));
   }
 
   private async call<T>(fn: () => Promise<T>): Promise<T> {
@@ -704,7 +705,7 @@ export class CloudAccountService {
     // (the id it pairs as goes along: a cloud computer that is full makes room for a new device, never for one coming back)
     const p = await this.call(() => this.api.pair(this.device(), team ? undefined : 'owner', team, deviceId));
     const key = fromBase64Url(p.key);
-    if (!key) throw new RpcError('cloud_error', 'AppuBot answered with a key this app can’t read.');
+    if (!key) throw new RpcError('cloud_error', t('main.cloudAccount.badKey'));
     const known = team ? this.view.teams?.find((t) => t.team.id === team)?.computer : this.view.computer;
     const publicUrl = known?.computer?.publicUrl ?? `https://${p.hosts[0] ?? ''}`;
     const session = directSession({ url: cloudDirectUrl(publicUrl), macKey: key, WebSocketImpl: ws, idleMs: 1000, requestTimeoutMs: PAIR_TIMEOUT_MS, log: (...a) => this.ctx.log.debug('cloud pair', a.map(String).join(' ')) });
@@ -717,11 +718,11 @@ export class CloudAccountService {
       const body = (await res_json(r)) as PairResponse | { error?: string };
       // 409: it already keeps the most devices it allows. The window then offers to remove one through the account
       // (`devices`, `removeDevice`), since this computer can't reach the cloud computer's own Settings › Devices
-      if (!r.ok || !('token' in body)) throw new RpcError(r.status === 409 ? 'device_limit' : 'pair_failed', ('error' in body && body.error) || `${team ? 'The team’s' : 'Your'} AppuBot computer answered ${r.status}.`);
+      if (!r.ok || !('token' in body)) throw new RpcError(r.status === 409 ? 'device_limit' : 'pair_failed', ('error' in body && body.error) || (team ? t('main.cloudAccount.teamAnswered', { status: r.status }) : t('main.cloudAccount.yoursAnswered', { status: r.status })));
       res = body;
     } catch (e) {
       if (e instanceof RpcError) throw e;
-      throw new RpcError('cloud_unreachable', `Couldn’t reach ${team ? 'the team’s' : 'your'} AppuBot computer: ${errMsg(e)}`);
+      throw new RpcError('cloud_unreachable', (team ? t('main.cloudAccount.teamUnreachable', { error: errMsg(e) }) : t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) })));
     } finally {
       session.close();
     }
@@ -757,7 +758,7 @@ export class CloudAccountService {
   /** Keep the window's copy of a cloud computer's chats (`''` drops it); refused while signed out. */
   cacheSet(team: string | undefined, data: string): { ok: true } {
     this.notCloud();
-    if (!this.account && data) throw new RpcError('not_signed_in', 'Sign in to your AppuBot account first.');
+    if (!this.account && data) throw new RpcError('not_signed_in', t('main.cloudAccount.signInAccountFirst'));
     this.cache.set(team, data);
     return { ok: true };
   }
@@ -771,7 +772,7 @@ export class CloudAccountService {
   /** Keep a cloud computer's page as the window brought it; refused while signed out. */
   pageSet(team: string | undefined, id: string, html: string): KeptPage & { changed: boolean } {
     this.notCloud();
-    if (!this.account) throw new RpcError('not_signed_in', 'Sign in to your AppuBot account first.');
+    if (!this.account) throw new RpcError('not_signed_in', t('main.cloudAccount.signInAccountFirst'));
     return this.pages.set(team, id, html);
   }
 

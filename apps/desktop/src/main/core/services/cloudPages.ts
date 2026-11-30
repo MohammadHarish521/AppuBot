@@ -21,6 +21,7 @@ import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
 import { sameOwner, type CacheOwner } from './cloudCache';
 import { CLOUD_FILES_DIR, copyBytes, sweepCloudFiles } from './cloudFiles';
+import { t } from '../i18n';
 
 const VERSION = 1;
 const PAGE_FILE = '.page.json';
@@ -91,8 +92,8 @@ export class CloudPages {
   /** Keeps a page's HTML (checked again: the same HTML only notes when). Nothing is kept while signed out. */
   set(team: string | undefined, id: string, html: string): KeptPage & { changed: boolean } {
     const owner = this.deps.owner();
-    if (!owner) throw new Error('Sign in to your AppuBot account first.');
-    if (!html || html.length > CLOUD_PAGE_MAX_CHARS) throw new Error('That page is too big to keep.');
+    if (!owner) throw new Error(t('main.cloudAccount.signInAccountFirst'));
+    if (!html || html.length > CLOUD_PAGE_MAX_CHARS) throw new Error(t('main.cloudPages.tooBig'));
     const computer = cloudFilesDir(team);
     const file = this.fileOf(computer, id);
     const hash = pageHash(html);

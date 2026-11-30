@@ -10,16 +10,17 @@ import { Button, Dialog, Icon, Spinner, cn } from '../../components/ui';
 import { SettingsCard, SETTINGS_ROW } from '../../components/ui/SettingsCard';
 import { Laptop, Smartphone } from '../../components/ui/icons';
 import { errorMessage } from '../../lib/gateway';
-import { THIS_MACHINE } from '../../lib/platform';
+import { machineParams, useT } from '../../lib/i18n';
 import { pushToast, ui, type Modal } from '../../lib/store';
 import { cloudCall } from './cloudAccount';
 import { switchComputer } from './cloudClient';
 import { deviceRows, devicesFullLine } from './devicesFull';
-import { YOUR_COMPUTER_CAP, teamComputerLong } from './names';
+import { teamComputerLong, yourComputerCap } from './names';
 
 type DevicesModal = Extract<Modal, { kind: 'cloud-devices' }>;
 
 export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
+  const t = useT();
   // keeps its content while it animates out
   const last = useRef(modal);
   if (modal) last.current = modal;
@@ -48,7 +49,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
       await cloudCall('cloudAccount.removeDevice', { id, ...(team ? { team } : {}) }, { timeoutMs: 250_000 });
     } catch (e) {
       setRemoving(null);
-      pushToast({ title: 'Couldn’t remove it', body: errorMessage(e), level: 'error' });
+      pushToast({ title: t('cloud.devices.removeFailed'), body: errorMessage(e), level: 'error' });
       return;
     }
     ui.closeModal();
@@ -56,29 +57,30 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
     void switchComputer('cloud', team);
   };
 
-  const computer = team ? teamComputerLong(m?.teamName) : YOUR_COMPUTER_CAP;
+  const computer = team ? teamComputerLong(m?.teamName) : yourComputerCap();
+  const { thisMachine } = machineParams();
   const rows = list ? deviceRows(list.devices, Date.now()) : [];
   return (
     <Dialog
       open={!!modal}
       onClose={ui.closeModal}
       size="md"
-      title={`Remove a device to connect ${THIS_MACHINE}`}
-      description={list ? devicesFullLine(list.devices.length, list.max, computer, THIS_MACHINE) : undefined}
-      footer={<Button variant="ghost" onClick={ui.closeModal}>Not now</Button>}
+      title={t('cloud.devices.title', { thisMachine })}
+      description={list ? devicesFullLine(list.devices.length, list.max, computer, thisMachine) : undefined}
+      footer={<Button variant="ghost" onClick={ui.closeModal}>{t('cloud.devices.notNow')}</Button>}
     >
       {failed ? (
         <div className="space-y-3">
           <p className="text-copy leading-relaxed text-fg-2">{m?.message}</p>
-          <p className="text-ui leading-relaxed text-muted">Its devices couldn’t be read from here: {failed}</p>
-          <Button variant="secondary" size="sm" onClick={() => setRound((n) => n + 1)}>Try again</Button>
+          <p className="text-ui leading-relaxed text-muted">{t('cloud.devices.readFailed', { error: failed })}</p>
+          <Button variant="secondary" size="sm" onClick={() => setRound((n) => n + 1)}>{t('cloud.tryAgain')}</Button>
         </div>
       ) : !list ? (
-        <div className="flex items-center gap-2.5 py-6 text-copy text-muted"><Spinner size={14} /> Reading its devices…</div>
+        <div className="flex items-center gap-2.5 py-6 text-copy text-muted"><Spinner size={14} /> {t('cloud.devices.reading')}</div>
       ) : rows.length === 0 ? (
         <div className="space-y-3">
-          <p className="text-copy leading-relaxed text-fg-2">Nothing is paired with it any more.</p>
-          <Button variant="primary" size="sm" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>Connect {THIS_MACHINE}</Button>
+          <p className="text-copy leading-relaxed text-fg-2">{t('cloud.devices.none')}</p>
+          <Button variant="primary" size="sm" onClick={() => { ui.closeModal(); void switchComputer('cloud', team); }}>{t('cloud.devices.connect', { thisMachine })}</Button>
         </div>
       ) : (
         <SettingsCard>
@@ -91,7 +93,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
                 <div className="truncate text-copy font-semibold tracking-ui text-fg">{d.name}</div>
                 <div className={cn('text-ui', d.stale ? 'text-warning' : 'text-muted')}>{d.seen}</div>
               </div>
-              <Button variant="secondary" size="sm" loading={removing === d.id} disabled={!!removing && removing !== d.id} onClick={() => void remove(d.id)}>Remove</Button>
+              <Button variant="secondary" size="sm" loading={removing === d.id} disabled={!!removing && removing !== d.id} onClick={() => void remove(d.id)}>{t('cloud.devices.remove')}</Button>
             </div>
           ))}
         </SettingsCard>

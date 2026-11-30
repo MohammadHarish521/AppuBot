@@ -24,6 +24,7 @@ import { getPathString, resolveExecutable } from '@appubot/agent-runtime';
 import type { GitLocal, GitSetup, MethodParams } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg, RpcError } from '../util';
+import { t } from '../i18n';
 
 export interface GitRunResult { code: number; stdout: string; stderr: string }
 
@@ -170,7 +171,7 @@ export class GitHubService {
   async localToken(scope = ''): Promise<{ token: string }> {
     const env = await this.env(scope);
     const found = await this.findToken(await this.git(), env);
-    if (!found) throw new RpcError('not_found', 'No GitHub sign-in was found on this computer. Sign in with the GitHub CLI (gh auth login), then try again.');
+    if (!found) throw new RpcError('not_found', t('main.github.noSignIn'));
     return { token: found.token };
   }
 
@@ -198,16 +199,16 @@ export class GitHubService {
     const env = await this.env(scope);
     const home = this.home(scope);
     const git = await this.git();
-    if (!git) throw new RpcError('unavailable', 'git isn’t installed on this computer, so there is nothing to set up.');
+    if (!git) throw new RpcError('unavailable', t('main.github.noGit'));
     const set = async (args: string[], what: string) => {
       const r = await this.io.run(git, ['config', '--global', ...args], { env, timeoutMs: 8000 });
-      if (r.code !== 0) throw new RpcError('internal', `Couldn’t set ${what}: ${r.stderr.trim() || `git answered ${r.code}`}`);
+      if (r.code !== 0) throw new RpcError('internal', t('main.github.setFailed', { what, error: r.stderr.trim() || `git answered ${r.code}` }));
     };
     if (p.name) await set(['user.name', p.name], 'the name for commits');
     if (p.email) await set(['user.email', p.email], 'the email for commits');
 
     if (p.token) {
-      if (!looksLikeToken(p.token)) throw new RpcError('invalid_params', 'That isn’t a GitHub sign-in AppuBot can read.');
+      if (!looksLikeToken(p.token)) throw new RpcError('invalid_params', t('main.github.unreadable'));
       const login = await this.githubLogin(p.token);
       const file = join(home, '.git-credentials');
       let cur = '';
@@ -216,13 +217,13 @@ export class GitHubService {
         writeFileSync(file, withGithubCredential(cur, login, p.token), { mode: 0o600 });
         chmodSync(file, 0o600);
       } catch (e) {
-        throw new RpcError('internal', `Couldn’t save the GitHub sign-in: ${errMsg(e)}`);
+        throw new RpcError('internal', t('main.github.saveFailed', { error: errMsg(e) }));
       }
-      await set(['--replace-all', `credential.https://${GITHUB_HOST}.helper`, 'store'], 'git’s sign-in for GitHub');
+      await set(['--replace-all', `credential.https://${GITHUB_HOST}.helper`, 'store'], t('main.github.gitSignIn'));
       // git@github.com:… remotes go over https, so they use the sign-in too (no SSH key needed for GitHub)
       const key = `url.https://${GITHUB_HOST}/.insteadOf`;
       const have = (await this.io.run(git, ['config', '--global', '--get-all', key], { env, timeoutMs: 5000 })).stdout.split('\n').map((l) => l.trim());
-      for (const prefix of SSH_PREFIXES) if (!have.includes(prefix)) await set(['--add', key, prefix], 'GitHub’s addresses');
+      for (const prefix of SSH_PREFIXES) if (!have.includes(prefix)) await set(['--add', key, prefix], t('main.github.addresses'));
       this.writeGhHosts(home, env, login, p.token);
       this.ctx.log.info(`github: git signs in to GitHub as ${login} here now`);
       // the bots' instructions name the account (cloud computers): written again, so each agent hears at its next turn
@@ -243,12 +244,12 @@ export class GitHubService {
         signal: AbortSignal.timeout(15_000),
       });
     } catch (e) {
-      throw new RpcError('unavailable', `Couldn’t reach GitHub to check the sign-in: ${errMsg(e)}`);
+      throw new RpcError('unavailable', t('main.github.unreachable', { error: errMsg(e) }));
     }
-    if (res.status === 401 || res.status === 403) throw new RpcError('invalid_params', 'GitHub didn’t accept that sign-in (it may have expired). Sign in to GitHub again on the computer it comes from, then bring it over once more.');
-    if (!res.ok) throw new RpcError('unavailable', `GitHub answered ${res.status} when asked about the sign-in. Try again in a moment.`);
+    if (res.status === 401 || res.status === 403) throw new RpcError('invalid_params', t('main.github.refused'));
+    if (!res.ok) throw new RpcError('unavailable', t('main.github.status', { status: res.status }));
     const login = ((await res.json().catch(() => ({}))) as { login?: unknown }).login;
-    if (typeof login !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)) throw new RpcError('unavailable', 'GitHub’s answer didn’t name the account.');
+    if (typeof login !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)) throw new RpcError('unavailable', t('main.github.noAccount'));
     return login;
   }
 
@@ -272,10 +273,10 @@ export class GitHubService {
     const file = join(dir, 'id_ed25519');
     if (existsSync(file)) return;
     const keygen = await this.io.which('ssh-keygen');
-    if (!keygen) throw new RpcError('unavailable', 'ssh-keygen isn’t installed on this computer, so it can’t make an SSH key.');
-    try { mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700); } catch (e) { throw new RpcError('internal', `Couldn’t make ~/.ssh: ${errMsg(e)}`); }
+    if (!keygen) throw new RpcError('unavailable', t('main.github.noKeygen'));
+    try { mkdirSync(dir, { recursive: true, mode: 0o700 }); chmodSync(dir, 0o700); } catch (e) { throw new RpcError('internal', t('main.github.sshDir', { error: errMsg(e) })); }
     const comment = `${(email || 'appubot').replace(/[^\w.@+-]/g, '')} (${this.ctx.deps.hostName.replace(/[^\w .’'-]/g, '').slice(0, 60)})`;
     const r = await this.io.run(keygen, ['-q', '-t', 'ed25519', '-N', '', '-C', comment, '-f', file], { env, timeoutMs: 20_000 });
-    if (r.code !== 0 || !existsSync(`${file}.pub`)) throw new RpcError('internal', `Couldn’t make an SSH key: ${r.stderr.trim() || `ssh-keygen answered ${r.code}`}`);
+    if (r.code !== 0 || !existsSync(`${file}.pub`)) throw new RpcError('internal', t('main.github.keyFailed', { error: r.stderr.trim() || `ssh-keygen answered ${r.code}` }));
   }
 }

@@ -16,6 +16,7 @@
  */
 import { GatewayClient, GatewayError, uploadFile } from '@appubot/client';
 import { cloudGateway, localGateway } from '../../lib/gateway';
+import { t } from '../../lib/i18n';
 import { cloudFileBlob } from './cloudClient';
 
 /** a kept page is fetched again (while connected, at most once a run) when its last check is older than this */
@@ -35,7 +36,7 @@ const isUnknown = (e: unknown) => e instanceof GatewayError && e.code === 'unkno
 
 async function bringHtml(file: { id: string; name: string }): Promise<string> {
   const client = cloudGateway();
-  if (!client) throw new Error('Your AppuBot computer isn’t connected');
+  if (!client) throw new Error(t('cloud.files.notConnected'));
   return (await cloudFileBlob(client, file)).text();
 }
 
@@ -134,7 +135,7 @@ const copyName = (name: string): string => (/\.html?$/i.test(name) ? name : `${n
 
 async function legacyBring(key: string, file: { id: string; name: string }): Promise<string> {
   const local = localGateway();
-  if (!(local instanceof GatewayClient)) throw new Error('No gateway on this computer');
+  if (!(local instanceof GatewayClient)) throw new Error(t('cloud.files.noGateway'));
   const html = await bringHtml(file);
   const copy = await uploadFile(local.baseUrl, local.token, new Blob([html], { type: 'text/html' }), copyName(file.name));
   remember(key, copy.id);
@@ -157,6 +158,6 @@ async function legacyPagePath(computer: string, file: { id: string; name: string
   }
   const id = await flight;
   const path = await pathOfCopy(id);
-  if (!path) throw new Error('The page couldn’t be kept on this computer');
+  if (!path) throw new Error(t('cloud.files.pageNotKept'));
   return { path, id };
 }

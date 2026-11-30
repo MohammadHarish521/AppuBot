@@ -26,7 +26,9 @@ import type { BotExportPart, ExportableBot } from '@appubot/protocol';
 import { BotAvatar, Button, Icon, Logo, Spinner, cn, useModalPresence } from '../../components/ui';
 import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, Cloud, Laptop, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
 import { localGateway } from '../../lib/gateway';
-import { IS_MAC, MACHINE } from '../../lib/platform';
+import { getLocale } from '@appubot/chat-core';
+import { machineParams, tn, useT } from '../../lib/i18n';
+import { IS_MAC } from '../../lib/platform';
 import { ui, useStore, type Modal } from '../../lib/store';
 import { WelcomeShell } from './WelcomeShell';
 import { PhoneAppCodes } from '../settings/PhoneApps';
@@ -65,11 +67,11 @@ const SLIDE = {
   exit: (dir: number) => ({ opacity: 0, x: dir * -28, transition: { duration: 0.18, ease: 'easeIn' as const } }),
 };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const size = (n: number) => bytes(n) || '0 B';
 const figureOf = (item: ExportableBot) => (item.character ? { body: item.character.body, face: item.character.face } : item.bot.shape);
 
 export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-welcome' }> | null }) {
+  const t = useT();
   const open = !!modal;
   useModalPresence(open);
   // the team it was opened for stays while the screen fades out
@@ -80,7 +82,7 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
     <AnimatePresence>
       {open ? (
         <motion.div
-          key="cloud-welcome" role="dialog" aria-modal="true" aria-label="Your cloud computer"
+          key="cloud-welcome" role="dialog" aria-modal="true" aria-label={t('cloud.welcome.aria')}
           className="fixed inset-0 z-[71] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
@@ -93,6 +95,7 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
 }
 
 function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void }) {
+  const t = useT();
   const view = useCloud((s) => s.view);
   const name = teamName ? computerDisplayName({ team: teamName }) : ownComputerName(view);
   const transfer = useTransfer({ only: worthBringing });
@@ -131,7 +134,7 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
         <div className={cn('absolute top-5', IS_MAC ? 'left-[97px]' : 'left-5')}><Logo size={24} /></div>
         <Progress at={at + 1} of={steps.length} />
         <div className="absolute top-3.5 right-[calc(14px+var(--wco-right))]">
-          <Button variant="ghost" size="icon" className="no-drag" aria-label="Close" disabled={busy} onClick={onClose}><X size={16} /></Button>
+          <Button variant="ghost" size="icon" className="no-drag" aria-label={t('common.close')} disabled={busy} onClick={onClose}><X size={16} /></Button>
         </div>
       </div>
       <AnimatePresence mode="wait" custom={dir} initial={false}>
@@ -147,8 +150,9 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
 
 /** The screens as segments, filled up to this one. */
 function Progress({ at, of }: { at: number; of: number }) {
+  const t = useT();
   return (
-    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={of} aria-valuenow={at} aria-label={`Step ${at} of ${of}`}>
+    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={of} aria-valuenow={at} aria-label={t('cloud.welcome.step', { at, of })}>
       {Array.from({ length: of }, (_, k) => (
         <span key={k} className="h-[3px] w-7 overflow-hidden rounded-full bg-surface-3">
           <span className={cn('block h-full origin-left rounded-full bg-fg transition-transform duration-500 ease-reveal', k < at ? 'scale-x-100' : 'scale-x-0')} />
@@ -168,10 +172,12 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
   choose: boolean;
   mode: Mode; onMode: (m: Mode) => void; onNext: () => void;
 }) {
-  const title = teamName ? `${name} is ready` : 'Your cloud computer is ready';
+  const t = useT();
+  const { machine } = machineParams();
+  const title = teamName ? t('cloud.welcome.readyTeam', { name }) : t('cloud.welcome.ready');
   const action = (
     <Button size="xl" variant="primary" iconRight={looking ? undefined : ArrowRight} disabled={looking} onClick={onNext} className="min-w-[150px]" autoFocus>
-      {looking ? <><Spinner size={14} />One moment…</> : 'Continue'}
+      {looking ? <><Spinner size={14} />{t('cloud.welcome.moment')}</> : t('cloud.welcome.continue')}
     </Button>
   );
   if (!choose) {
@@ -179,25 +185,25 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
       <WelcomeShell
         width="sm" title={title} actions={action}
         hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? null} /></div>}
-        body={looking ? undefined : teamName ? 'Your team’s bots work here day and night.' : `Your bots work here day and night, even with your ${MACHINE} shut.`}
+        body={looking ? undefined : teamName ? t('cloud.welcome.teamBots') : t('cloud.welcome.ownBots', { machine })}
       />
     );
   }
   return (
-    <WelcomeShell width="md" title={title} body="Where should your bots work?" actions={action}>
-      <div role="radiogroup" aria-label="Where your bots work" className="mx-auto grid w-full max-w-[640px] grid-cols-2 gap-3">
+    <WelcomeShell width="md" title={title} body={t('cloud.welcome.where')} actions={action}>
+      <div role="radiogroup" aria-label={t('cloud.welcome.whereAria')} className="mx-auto grid w-full max-w-[640px] grid-cols-2 gap-3">
         <Choice
-          on={mode === 'cloud'} onPick={() => onMode('cloud')} tag="Most people pick this"
+          on={mode === 'cloud'} onPick={() => onMode('cloud')} tag={t('cloud.welcome.mostPick')}
           icons={<Icon icon={Cloud} size={22} />}
-          title="Only in the cloud" line={`Move your bots there. Shut your ${MACHINE} and they keep working.`}
+          title={t('cloud.account.cloudOnly')} line={t('cloud.welcome.cloudLine', { machine })}
         />
         <Choice
           on={mode === 'both'} onPick={() => onMode('both')}
           icons={<><Icon icon={Cloud} size={22} /><Icon icon={Laptop} size={21} /></>}
-          title={`Cloud and this ${MACHINE}`} line="Keep your bots in both places."
+          title={t('cloud.account.both', { machine })} line={t('cloud.welcome.bothLine')}
         />
       </div>
-      <p className="mt-5 text-center text-ui text-muted">Nothing is deleted from your {MACHINE}.</p>
+      <p className="mt-5 text-center text-ui text-muted">{t('cloud.welcome.nothingDeleted', { machine })}</p>
     </WelcomeShell>
   );
 }
@@ -207,11 +213,11 @@ function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: 
     <button
       type="button" role="radio" aria-checked={on} onClick={onPick}
       className={cn(
-        'no-drag relative flex flex-col gap-3 rounded-[20px] border-[1.5px] p-5 text-left focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+        'no-drag relative flex flex-col gap-3 rounded-[20px] border-[1.5px] p-5 text-start focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
         on ? 'border-accent bg-accent-soft' : 'border-[var(--ab-hairline)] bg-surface-2 hover:bg-surface-3',
       )}
     >
-      {tag ? <span className="ab-pill squircle absolute -top-2.5 right-4 rounded-[7px] bg-accent px-2.5 py-0.5 text-note font-medium text-white">{tag}</span> : null}
+      {tag ? <span className="ab-pill squircle absolute -top-2.5 end-4 rounded-[7px] bg-accent px-2.5 py-0.5 text-note font-medium text-white">{tag}</span> : null}
       <div className="flex items-center gap-2">
         <span className={cn('flex h-11 items-center gap-1.5 ab-pill squircle rounded-[12px] px-3', on ? 'bg-accent text-white' : 'bg-surface-3 text-fg-2')}>{icons}</span>
         <span className="flex-1" />
@@ -227,21 +233,15 @@ function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: 
 
 /* ------------------------------------------------------------------ 2: move or copy the bots */
 
-const PARTS: { part: BotExportPart; label: string }[] = [
-  { part: 'memory', label: 'Memory' },
-  { part: 'skills', label: 'Skills' },
-  { part: 'files', label: 'Files' },
-  { part: 'routines', label: 'Routines' },
-  { part: 'chats', label: 'Chats' },
-];
+const PARTS: BotExportPart[] = ['memory', 'skills', 'files', 'routines', 'chats'];
 
 /** what a bot holds, in a line: "2 skills · 4 files · 1 routine · 3 chats" */
 function holds(item: ExportableBot): string {
   return [
-    item.skills.names.length ? plural(item.skills.names.length, 'skill') : '',
-    item.files.count ? plural(item.files.count, 'file') : '',
-    item.routines.count ? plural(item.routines.count, 'routine') : '',
-    item.chats.threads ? plural(item.chats.threads, 'chat') : '',
+    item.skills.names.length ? tn('cloud.welcome.skills', item.skills.names.length) : '',
+    item.files.count ? tn('cloud.welcome.files', item.files.count) : '',
+    item.routines.count ? tn('cloud.welcome.routines', item.routines.count) : '',
+    item.chats.threads ? tn('cloud.welcome.chats', item.chats.threads) : '',
   ].filter(Boolean).join(' · ');
 }
 
@@ -259,41 +259,43 @@ async function pauseMacRoutines(items: PlanItem[], states: Record<string, ItemSt
   } catch { /* this Mac's routines stay as they are */ }
 }
 
-function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; onNext: () => void; onBack?: () => void }) {
+function TransferStep({ t: tr, mode, onNext, onBack }: { t: Transfer; mode: Mode; onNext: () => void; onBack?: () => void }) {
+  const t = useT();
+  const { machine } = machineParams();
   const move = mode === 'cloud';
-  const bots = t.mac?.bots ?? [];
-  const locked = t.running || !!t.ran;
-  const picked = bots.filter((b) => t.pickOf(b.bot.id).selected);
+  const bots = tr.mac?.bots ?? [];
+  const locked = tr.running || !!tr.ran;
+  const picked = bots.filter((b) => tr.pickOf(b.bot.id).selected);
   // a part is on when every bot that comes brings it
-  const partOn = (part: BotExportPart) => (picked.length ? picked : bots).every((b) => t.pickOf(b.bot.id).include[part]);
-  const setPart = (part: BotExportPart, on: boolean) => { for (const b of bots) t.setPick(b.bot.id, { include: { ...t.pickOf(b.bot.id).include, [part]: on } }); };
-  const skills = t.mac?.sharedSkills ?? [];
-  const skillsOn = skills.length > 0 && t.shared.names.length === skills.length;
-  const count = t.plan?.items.filter((i) => i.kind === 'bot').length ?? 0;
-  const groupCount = t.plan?.items.filter((i) => i.kind === 'group').length ?? 0;
-  const groupsOn = t.groups.length > 0 && t.groups.every((g) => t.groupPickOf(g.id).selected);
-  const allBots = t.all.map((b) => b.bot);
-  const came = t.ran?.filter((i) => i.kind === 'bot' && t.states[i.key]?.status === 'done').length ?? 0;
-  const done = t.finished && !t.failed.length;
+  const partOn = (part: BotExportPart) => (picked.length ? picked : bots).every((b) => tr.pickOf(b.bot.id).include[part]);
+  const setPart = (part: BotExportPart, on: boolean) => { for (const b of bots) tr.setPick(b.bot.id, { include: { ...tr.pickOf(b.bot.id).include, [part]: on } }); };
+  const skills = tr.mac?.sharedSkills ?? [];
+  const skillsOn = skills.length > 0 && tr.shared.names.length === skills.length;
+  const count = tr.plan?.items.filter((i) => i.kind === 'bot').length ?? 0;
+  const groupCount = tr.plan?.items.filter((i) => i.kind === 'group').length ?? 0;
+  const groupsOn = tr.groups.length > 0 && tr.groups.every((g) => tr.groupPickOf(g.id).selected);
+  const allBots = tr.all.map((b) => b.bot);
+  const came = tr.ran?.filter((i) => i.kind === 'bot' && tr.states[i.key]?.status === 'done').length ?? 0;
+  const done = tr.finished && !tr.failed.length;
   const run = async (items: PlanItem[]) => {
-    const ended = await t.run(items, { routinesOn: move });
+    const ended = await tr.run(items, { routinesOn: move });
     if (move) await pauseMacRoutines(items, ended);
   };
   return (
     <WelcomeShell
       width="md" onBack={locked ? undefined : onBack}
-      title={move ? 'Move your bots' : 'Copy your bots'}
-      body="They come with everything they know."
-      actions={t.finished ? (
+      title={move ? t('cloud.welcome.moveTitle') : t('cloud.welcome.copyTitle')}
+      body={t('cloud.welcome.everything')}
+      actions={tr.finished ? (
         <>
-          {t.failed.length ? <Button size="xl" variant="ghost" icon={RotateCw} onClick={() => void run(t.ran!)}>Try again</Button> : null}
-          <Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onNext} className="min-w-[140px]" autoFocus>Continue</Button>
+          {tr.failed.length ? <Button size="xl" variant="ghost" icon={RotateCw} onClick={() => void run(tr.ran!)}>{t('cloud.tryAgain')}</Button> : null}
+          <Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onNext} className="min-w-[140px]" autoFocus>{t('cloud.welcome.continue')}</Button>
         </>
       ) : (
         <>
-          {t.running ? null : <Button size="xl" variant="ghost" onClick={onNext}>Not now</Button>}
-          <Button size="xl" variant="primary" disabled={t.running || !t.plan?.ready} onClick={() => void run(t.plan!.items)} className="min-w-[170px]" autoFocus>
-            {t.running ? <><Spinner size={14} />{move ? 'Moving…' : 'Copying…'}</> : count || groupCount ? `${move ? 'Move' : 'Copy'} ${[count ? plural(count, 'bot') : '', groupCount ? plural(groupCount, 'group') : ''].filter(Boolean).join(' and ')}` : 'Pick a bot'}
+          {tr.running ? null : <Button size="xl" variant="ghost" onClick={onNext}>{t('cloud.welcome.notNow')}</Button>}
+          <Button size="xl" variant="primary" disabled={tr.running || !tr.plan?.ready} onClick={() => void run(tr.plan!.items)} className="min-w-[170px]" autoFocus>
+            {tr.running ? <><Spinner size={14} />{move ? t('cloud.welcome.moving') : t('cloud.welcome.copying')}</> : count || groupCount ? t(move ? 'cloud.welcome.move' : 'cloud.welcome.copy', { items: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format([count ? tn('cloud.welcome.bots', count) : '', groupCount ? tn('cloud.welcome.groups', groupCount) : ''].filter(Boolean)) }) : t('cloud.welcome.pickBot')}
           </Button>
         </>
       )}
@@ -301,77 +303,77 @@ function TransferStep({ t, mode, onNext, onBack }: { t: Transfer; mode: Mode; on
       <div className="mx-auto flex w-full max-w-[680px] flex-col gap-4">
         <div className="max-h-[296px] overflow-y-auto rounded-[18px] border border-[var(--ab-hairline)] bg-surface-2 [@media(max-height:760px)]:max-h-[200px]">
           {bots.map((item, i) => {
-            const pick = t.pickOf(item.bot.id);
+            const pick = tr.pickOf(item.bot.id);
             const key = `bot:${item.bot.id}`;
-            const ranItem = t.ran?.find((x) => x.key === key);
-            const state = ranItem ? t.states[key] : undefined;
-            const clash = t.ran ? undefined : findClash(item.bot.name, t.refs);
-            const trimmed = t.ran || !pick.selected ? null : trimmedText(item, pick, t.limit, { target: 'your cloud computer', machine: MACHINE });
+            const ranItem = tr.ran?.find((x) => x.key === key);
+            const state = ranItem ? tr.states[key] : undefined;
+            const clash = tr.ran ? undefined : findClash(item.bot.name, tr.refs);
+            const trimmed = tr.ran || !pick.selected ? null : trimmedText(item, pick, tr.limit, { target: t('cloud.welcome.target'), machine });
             return (
               <label key={item.bot.id} className={cn('flex items-center gap-3 px-4 py-3', i > 0 && 'border-t border-[var(--ab-hairline)]', locked ? 'cursor-default' : 'cursor-pointer')}>
-                <Tick on={pick.selected} disabled={locked} onChange={(v) => t.setPick(item.bot.id, { selected: v })} label={`Bring ${item.bot.name}`} />
+                <Tick on={pick.selected} disabled={locked} onChange={(v) => tr.setPick(item.bot.id, { selected: v })} label={t('cloud.welcome.bring', { name: item.bot.name })} />
                 <BotAvatar figure={figureOf(item)} color={item.bot.color} size={34} still />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-copy font-medium text-fg">{item.bot.name}</div>
                   {state?.status === 'failed' && state.error
                     ? <div className="text-ui leading-snug text-danger">{state.error}</div>
                     : trimmed ? <div className="text-ui leading-snug text-attention">{trimmed}</div>
-                    : <div className="truncate text-ui text-muted">{clash ? (pick.selected ? 'Already there. Comes as a copy.' : 'Already there') : holds(item) || item.bot.job || 'A new bot'}</div>}
+                    : <div className="truncate text-ui text-muted">{clash ? (pick.selected ? t('cloud.welcome.thereCopy') : t('cloud.welcome.there')) : holds(item) || item.bot.job || t('cloud.welcome.newBot')}</div>}
                 </div>
-                <div className="shrink-0 text-right text-ui tabular-nums">
+                <div className="shrink-0 text-end text-ui tabular-nums">
                   {ranItem ? <RowStatus state={state} /> : pick.selected ? <span className="text-muted">{size(estimateBytes(item, pick.include))}</span> : null}
                 </div>
               </label>
             );
           })}
-          {t.groups.map((g) => {
+          {tr.groups.map((g) => {
             const key = `group:${g.id}`;
-            const on = t.groupPickOf(g.id).selected;
-            const ranItem = t.ran?.find((x) => x.key === key);
-            const state = ranItem ? t.states[key] : undefined;
+            const on = tr.groupPickOf(g.id).selected;
+            const ranItem = tr.ran?.find((x) => x.key === key);
+            const state = ranItem ? tr.states[key] : undefined;
             const members = g.botIds.map((id) => allBots.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b);
-            const held = t.ran ? undefined : t.plan?.held[g.id];
-            const line = state?.status === 'failed' && state.error ? state.error : held ?? (!t.ran && findClash(g.name, t.groupRefs) ? (on ? 'Already there. Comes as a copy.' : 'Already there') : `Group · ${listNames(members.map((b) => b.name))}`);
+            const held = tr.ran ? undefined : tr.plan?.held[g.id];
+            const line = state?.status === 'failed' && state.error ? state.error : held ?? (!tr.ran && findClash(g.name, tr.groupRefs) ? (on ? t('cloud.welcome.thereCopy') : t('cloud.welcome.there')) : t('cloud.welcome.group', { names: listNames(members.map((b) => b.name)) }));
             return (
               <label key={g.id} className={cn('flex items-center gap-3 border-t border-[var(--ab-hairline)] px-4 py-3', locked ? 'cursor-default' : 'cursor-pointer')}>
-                <Tick on={on} disabled={locked} onChange={(v) => t.setGroupPick(g.id, v)} label={`Bring ${g.name}`} />
+                <Tick on={on} disabled={locked} onChange={(v) => tr.setGroupPick(g.id, v)} label={t('cloud.welcome.bring', { name: g.name })} />
                 <GroupMembers members={members} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-copy font-medium text-fg">{g.name}</div>
                   <div className={cn('text-ui leading-snug', (state?.status === 'failed' && state.error) ? 'text-danger' : held && on ? 'text-attention' : 'truncate text-muted')}>{line}</div>
                 </div>
-                <div className="shrink-0 text-right text-ui tabular-nums">{ranItem ? <RowStatus state={state} /> : null}</div>
+                <div className="shrink-0 text-end text-ui tabular-nums">{ranItem ? <RowStatus state={state} /> : null}</div>
               </label>
             );
           })}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-ui text-fg-2">With their</span>
-          {PARTS.map((p) => <Chip key={p.part} on={partOn(p.part)} disabled={locked} onChange={(v) => setPart(p.part, v)}>{p.label}</Chip>)}
+          <span className="me-1 text-ui text-fg-2">{t('cloud.welcome.withTheir')}</span>
+          {PARTS.map((p) => <Chip key={p} on={partOn(p)} disabled={locked} onChange={(v) => setPart(p, v)}>{t(`cloud.welcome.part.${p}`)}</Chip>)}
           {skills.length ? (
-            <Chip on={skillsOn} disabled={locked} onChange={(v) => t.setShared((s) => ({ ...s, names: v ? skills.map((k) => k.name) : [] }))}>
-              {plural(skills.length, 'shared skill')}
+            <Chip on={skillsOn} disabled={locked} onChange={(v) => tr.setShared((s) => ({ ...s, names: v ? skills.map((k) => k.name) : [] }))}>
+              {tn('cloud.welcome.sharedSkills', skills.length)}
             </Chip>
           ) : null}
-          {t.groups.length ? (
-            <Chip on={groupsOn} disabled={locked} onChange={(v) => { for (const g of t.groups) t.setGroupPick(g.id, v); }}>
-              {plural(t.groups.length, 'group')}
+          {tr.groups.length ? (
+            <Chip on={groupsOn} disabled={locked} onChange={(v) => { for (const g of tr.groups) tr.setGroupPick(g.id, v); }}>
+              {tn('cloud.welcome.groups', tr.groups.length)}
             </Chip>
           ) : null}
         </div>
 
-        {!t.ran && t.plan?.problems.length ? (
-          <ul className="flex flex-col gap-1.5">{t.plan.problems.map((p) => <li key={p} className="flex gap-2 text-copy text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{p}</span></li>)}</ul>
+        {!tr.ran && tr.plan?.problems.length ? (
+          <ul className="flex flex-col gap-1.5">{tr.plan.problems.map((p) => <li key={p} className="flex gap-2 text-copy text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{p}</span></li>)}</ul>
         ) : null}
-        {t.finished ? (
+        {tr.finished ? (
           <div className="flex items-center gap-2 text-copy text-fg">
             <Icon icon={done ? CircleCheck : AlertTriangle} size={16} className={done ? 'text-success' : 'text-attention'} />
-            <span>{done ? `${plural(came, 'bot')} ${came === 1 ? 'is' : 'are'} in the cloud now.${move ? ' Routines run there from now on.' : ''}` : `${summaryText(t.ran!, t.states)}.`}</span>
+            <span>{done ? (move ? `${tn('cloud.welcome.inCloud', came)} ${t('cloud.welcome.routinesThere')}` : tn('cloud.welcome.inCloud', came)) : `${summaryText(tr.ran!, tr.states)}.`}</span>
           </div>
         ) : (
           <p className="text-ui leading-normal text-muted">
-            {move ? 'Routines run in the cloud from now on.' : 'Routines stay off in the cloud, so nothing runs twice.'} Passwords and sign-ins stay on your {MACHINE}.
+            {move ? t('cloud.welcome.routinesCloud') : t('cloud.welcome.routinesOff')} {t('cloud.welcome.passwords', { machine })}
           </p>
         )}
       </div>
@@ -397,7 +399,7 @@ function Chip({ on, disabled, onChange, children }: { on: boolean; disabled?: bo
     <button
       type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
       className={cn(
-        'ab-pill squircle flex h-[30px] items-center gap-1.5 rounded-control-sm border pr-2.5 pl-1.5 text-ui focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:cursor-default',
+        'ab-pill squircle flex h-[30px] items-center gap-1.5 rounded-control-sm border pe-2.5 ps-1.5 text-ui focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:cursor-default',
         on ? 'border-[color-mix(in_srgb,var(--ab-accent)_45%,transparent)] bg-accent-soft text-fg' : 'border-[var(--ab-hairline)] text-muted hover:text-fg',
       )}
     >
@@ -408,16 +410,18 @@ function Chip({ on, disabled, onChange, children }: { on: boolean; disabled?: bo
 }
 
 function RowStatus({ state }: { state?: ItemState }) {
-  if (!state || state.status === 'waiting') return <span className="text-muted">Waiting…</span>;
-  if (state.status === 'running') return <span className="flex items-center gap-2 text-muted"><Spinner size={13} />{state.step ? STEP_WORDS[state.step] : 'Starting…'}</span>;
-  if (state.status === 'done') return <span className="flex items-center gap-1.5 text-fg"><Icon icon={CircleCheck} size={15} className="text-success" />Done</span>;
-  if (state.status === 'skipped') return <span className="text-muted">Skipped</span>;
-  return <span className="flex items-center gap-1.5 text-danger"><Icon icon={AlertTriangle} size={14} />Failed</span>;
+  const t = useT();
+  if (!state || state.status === 'waiting') return <span className="text-muted">{t('cloud.welcome.waiting')}</span>;
+  if (state.status === 'running') return <span className="flex items-center gap-2 text-muted"><Spinner size={13} />{state.step ? STEP_WORDS[state.step] : t('cloud.welcome.starting')}</span>;
+  if (state.status === 'done') return <span className="flex items-center gap-1.5 text-fg"><Icon icon={CircleCheck} size={15} className="text-success" />{t('cloud.welcome.done')}</span>;
+  if (state.status === 'skipped') return <span className="text-muted">{t('cloud.welcome.skipped')}</span>;
+  return <span className="flex items-center gap-1.5 text-danger"><Icon icon={AlertTriangle} size={14} />{t('cloud.welcome.failed')}</span>;
 }
 
 /* ------------------------------------------------------------------ 3: a few things left */
 
 function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => void }) {
+  const t = useT();
   const bots = useStore((s) => s.bots);
   const [codes, setCodes] = useState(false);
   // the bots cheer once the screen has landed
@@ -434,29 +438,29 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
           {bots.slice(0, 5).map((b, i) => <BotAvatar key={b.id} bot={b} size={i === 0 ? 64 : 44} cheerKey={cheer} />)}
         </div>
       ) : undefined}
-      title="You’re all set"
-      body="A few things left, whenever you like."
-      actions={<Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onClose} className="min-w-[170px]" autoFocus>Start chatting</Button>}
+      title={t('cloud.welcome.allSet')}
+      body={t('cloud.welcome.fewLeft')}
+      actions={<Button size="xl" variant="primary" iconRight={ArrowRight} onClick={onClose} className="min-w-[170px]" autoFocus>{t('cloud.welcome.startChatting')}</Button>}
     >
-      <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-[18px] border border-[var(--ab-hairline)] bg-surface-2 text-left">
-        <NextRow icon={Smartphone} title="Get the phone app" line="Sign in with the same account. Your bots are there.">
-          <Button size="sm" variant="secondary" onClick={() => setCodes((v) => !v)}>{codes ? 'Hide' : 'Get it'}</Button>
+      <div className="mx-auto w-full max-w-[560px] overflow-hidden rounded-[18px] border border-[var(--ab-hairline)] bg-surface-2 text-start">
+        <NextRow icon={Smartphone} title={t('cloud.welcome.phone')} line={t('cloud.welcome.phone.line')}>
+          <Button size="sm" variant="secondary" onClick={() => setCodes((v) => !v)}>{codes ? t('cloud.welcome.hide') : t('cloud.welcome.getIt')}</Button>
         </NextRow>
         {codes ? <div className="border-t border-[var(--ab-hairline)] px-4 py-3"><PhoneAppCodes size={84} /></div> : null}
         {/* signed in right here, the AI installed first where missing: never through the computer's screen */}
-        <NextRow icon={Blocks} title="Sign in to Claude or ChatGPT" line="So your bots use your own plan here.">
+        <NextRow icon={Blocks} title={t('cloud.welcome.ai')} line={t('cloud.welcome.ai.line')}>
           {listsAi ? (
             <div className="flex items-center gap-2">
               <CloudConnectButton providerId="claude-code" label="Claude" />
               <CloudConnectButton providerId="codex" label="ChatGPT" />
             </div>
-          ) : <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('providers'))}>Sign in</Button>}
+          ) : <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('providers'))}>{t('cloud.signIn.button')}</Button>}
         </NextRow>
-        <NextRow icon={AppsAdd} title="Connect your apps" line="Gmail, Calendar, Notion and more.">
-          <Button size="sm" variant="secondary" onClick={go(() => ui.openApps())}>Connect</Button>
+        <NextRow icon={AppsAdd} title={t('cloud.welcome.apps')} line={t('cloud.welcome.apps.line')}>
+          <Button size="sm" variant="secondary" onClick={go(() => ui.openApps())}>{t('cloud.welcome.connect')}</Button>
         </NextRow>
-        <NextRow icon={Send} title="Set up Telegram" line="Message your bots from anywhere.">
-          <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('channels'))}>Set up</Button>
+        <NextRow icon={Send} title={t('cloud.welcome.telegram')} line={t('cloud.welcome.telegram.line')}>
+          <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('channels'))}>{t('cloud.welcome.setUp')}</Button>
         </NextRow>
       </div>
     </WelcomeShell>

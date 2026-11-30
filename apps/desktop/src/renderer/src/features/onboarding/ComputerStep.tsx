@@ -1,9 +1,9 @@
 import { motion } from 'motion/react';
 import { ChevronRight, Cloud, Laptop, type IconComponent } from '../../components/ui/icons';
 import { Icon } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, t, useT } from '../../lib/i18n';
 import { BotCrew } from './art';
-import { FREE_TAG } from './offer';
+import { freeTag } from './offer';
 import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
 import { rise } from './ui';
@@ -15,7 +15,7 @@ function Choice({ icon, title, tag, price, line, onClick, delay }: {
     <motion.button
       {...rise(delay, 10)}
       type="button" onClick={onClick}
-      className="ab-press squircle group flex w-full items-center gap-4 rounded-[20px] bg-surface p-5 text-left shadow-[0_0_0_1px_var(--ab-border-subtle)] hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
+      className="ab-press squircle group flex w-full items-center gap-4 rounded-[20px] bg-surface p-5 text-start shadow-[0_0_0_1px_var(--ab-border-subtle)] hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
     >
       <span className="squircle flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-surface-2 text-fg group-hover:bg-surface-3"><Icon icon={icon} size={23} /></span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -34,10 +34,10 @@ function Choice({ icon, title, tag, price, line, onClick, delay }: {
 /** what the cloud computer's card says, from where the person stands with one */
 function cloudCard(stage: CloudStage, price: string): { title: string; price?: string; line: string } {
   switch (stage.kind) {
-    case 'ready': return { title: `Open ${stage.name}`, line: 'It is ready, and your bots are there.' };
-    case 'making': return { title: 'Your cloud computer', line: 'It is being set up. See how it is going.' };
-    case 'held': return { title: 'Your cloud computer', line: stage.label };
-    default: return { title: 'Get a cloud computer', price, line: `Always on, nothing to set up. Bots keep working with this ${MACHINE} off.` };
+    case 'ready': return { title: t('onboarding.computer.open', { name: stage.name }), line: t('onboarding.computer.ready') };
+    case 'making': return { title: t('onboarding.computer.yours'), line: t('onboarding.computer.making') };
+    case 'held': return { title: t('onboarding.computer.yours'), line: stage.label };
+    default: return { title: t('onboarding.computer.get'), price, line: t('onboarding.computer.getLine', machineParams()) };
   }
 }
 
@@ -58,20 +58,21 @@ export function ComputerStep({ stage, price, offered, onCloud, onOwn, onHave, on
   onHave?: () => void;
   onBack: () => void;
 }) {
+  const t = useT();
   const cloud = cloudCard(stage, price);
-  const own = { title: `Use this ${MACHINE}`, line: `Bots work here with an AI app you already use, while this ${MACHINE} is on.` };
+  const own = { title: t('onboarding.computer.useThis', machineParams()), line: t('onboarding.computer.useThisLine', machineParams()) };
   return (
     <StepShell
       hero={<BotCrew scale={1.1} />}
-      title="Give your bots a computer"
-      body="They do their work on a computer. Pick one now; you can add the other any time."
+      title={t('onboarding.computer.title')}
+      body={t('onboarding.computer.body')}
       width="lg"
       onBack={onBack}
-      secondary={onHave ? { title: 'I have an account · Sign in', onClick: onHave } : undefined}
+      secondary={onHave ? { title: t('onboarding.computer.haveAccount'), onClick: onHave } : undefined}
     >
       <div className={offered ? 'mx-auto grid max-w-[820px] grid-cols-1 gap-3 min-[900px]:grid-cols-2' : 'mx-auto max-w-[420px]'}>
         {offered ? <Choice icon={Cloud} title={cloud.title} price={cloud.price} line={cloud.line} onClick={onCloud} delay={0.14} /> : null}
-        <Choice icon={Laptop} title={own.title} tag={FREE_TAG} line={own.line} onClick={onOwn} delay={offered ? 0.2 : 0.14} />
+        <Choice icon={Laptop} title={own.title} tag={freeTag()} line={own.line} onClick={onOwn} delay={offered ? 0.2 : 0.14} />
       </div>
     </StepShell>
   );

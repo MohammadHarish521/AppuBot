@@ -6,6 +6,7 @@
  * CONTROL_IDLE_MS without input (the last CONTROL_WARN_MS count down, with Keep control).
  */
 import { CONTROL_WARN_MS, type ComputerStatus, type ScreenControl, type ScreenWait } from '@appubot/protocol';
+import { t } from './i18n';
 
 /**
  * The screen a thread's bot uses the computer on: its own (your AppuBot computer, `ComputerStatus.screens`) while it
@@ -53,18 +54,18 @@ export function controlPill(o: { control: ScreenControl | null | undefined; mine
     const left = o.deadline !== undefined ? Math.max(0, o.deadline - o.now) : o.control.left;
     if (left <= CONTROL_WARN_MS) {
       const s = Math.max(0, Math.ceil(left / 1000));
-      return { mode: 'mine', label: `Giving back in ${s} s`, action: { kind: 'keep', label: 'Keep control' }, countdown: s };
+      return { mode: 'mine', label: t('shared.screen.givingBackIn', { count: s }), action: { kind: 'keep', label: t('shared.screen.keepControl') }, countdown: s };
     }
-    return { mode: 'mine', label: 'You’re in control', action: { kind: 'give', label: 'Give back' } };
+    return { mode: 'mine', label: t('shared.screen.youControl'), action: { kind: 'give', label: t('shared.screen.giveBack') } };
   }
-  if (o.control) return { mode: 'other', label: `${o.control.name} has control`, action: o.canControl ? { kind: 'take', label: 'Take control', disabled: true } : null };
-  return { mode: 'watching', label: 'Watching', action: o.canControl ? { kind: 'take', label: 'Take control' } : null };
+  if (o.control) return { mode: 'other', label: t('shared.screen.hasControl', { name: o.control.name }), action: o.canControl ? { kind: 'take', label: t('shared.screen.takeControl'), disabled: true } : null };
+  return { mode: 'watching', label: t('shared.screen.watching'), action: o.canControl ? { kind: 'take', label: t('shared.screen.takeControl') } : null };
 }
 
 /** A line under the pill saying what control means for the bots (null: nothing to add). */
 export function controlNote(pill: ControlPill): string | null {
-  if (pill.mode === 'mine') return pill.countdown !== undefined ? 'No input for a while: control goes back to your bots.' : 'Your bots wait until you give control back.';
-  if (pill.mode === 'other') return 'Their bots wait until they give it back.';
+  if (pill.mode === 'mine') return pill.countdown !== undefined ? t('shared.screen.noteIdle') : t('shared.screen.noteMine');
+  if (pill.mode === 'other') return t('shared.screen.noteOther');
   return null;
 }
 
@@ -73,6 +74,6 @@ export function controlNote(pill: ControlPill): string | null {
  * on the view that has it), or for its turn on the screen ("Waiting for the screen: Ada is using it").
  */
 export function screenWaitText(o: { wait: Pick<ScreenWait, 'for'>; control?: Pick<ScreenControl, 'name'> | null; mine: boolean; holderBot?: string }): string {
-  if (o.wait.for === 'control') return o.mine ? 'Paused while you’re in control' : o.control ? `Paused while ${o.control.name} has control` : 'Paused while someone has control';
-  return o.holderBot ? `Waiting for the screen: ${o.holderBot} is using it` : 'Waiting for the screen';
+  if (o.wait.for === 'control') return o.mine ? t('shared.screen.pausedMine') : o.control ? t('shared.screen.pausedOther', { name: o.control.name }) : t('shared.screen.pausedSomeone');
+  return o.holderBot ? t('shared.screen.waitingFor', { bot: o.holderBot }) : t('shared.screen.waiting');
 }

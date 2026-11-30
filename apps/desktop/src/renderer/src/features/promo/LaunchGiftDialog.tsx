@@ -13,13 +13,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { LAUNCH_GIFT, LAUNCH_URL, GIFT_STEPS, giftCardOpensNow, giftEndsText, giftProgressText, launchPostText, launchPostUrl, nextGiftStep, randomLaunchPost, type GiftStep } from '@appubot/chat-core';
+import { LAUNCH_URL, launchGift, GIFT_STEPS, giftCardOpensNow, giftEndsText, giftProgressText, launchPostText, launchPostUrl, nextGiftStep, randomLaunchPost, type GiftStep } from '@appubot/chat-core';
 import { APPUBOT_AI_PROVIDER_ID, type Bot, type BotShape, type PromoStatus } from '@appubot/protocol';
 import { BotAvatar, Button, Dialog, Logo, Switch, cn, useDialogOpen, useModalPresence } from '../../components/ui';
 import { ArrowRight, Check, ExternalLink, LogIn, Sparkles, X } from '../../components/ui/icons';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { useT } from '../../lib/i18n';
 import { IS_MAC } from '../../lib/platform';
 import { macSystemOf, ui, useStore } from '../../lib/store';
 import { DitherBackground } from '../chat/DitherBackground';
@@ -101,13 +102,13 @@ export function LaunchGiftDialog() {
       <GiftScreen open={open && !!promo && !over} promo={promo && !over ? promo : null} onClose={close} onStarted={() => setStarted(true)} />
       <Dialog
         open={open && over} onClose={done} size="sm"
-        title={promo?.why === 'used-up' ? LAUNCH_GIFT.over.usedUpTitle : LAUNCH_GIFT.over.title}
+        title={promo?.why === 'used-up' ? launchGift().over.usedUpTitle : launchGift().over.title}
         footer={<>
-          <Button variant="ghost" onClick={() => { done(); ui.openSettings('providers'); }}>{LAUNCH_GIFT.over.agents}</Button>
-          <Button variant="primary" data-autofocus onClick={done}>{LAUNCH_GIFT.over.close}</Button>
+          <Button variant="ghost" onClick={() => { done(); ui.openSettings('providers'); }}>{launchGift().over.agents}</Button>
+          <Button variant="primary" data-autofocus onClick={done}>{launchGift().over.close}</Button>
         </>}
       >
-        <p className="text-copy leading-relaxed text-fg-2">{LAUNCH_GIFT.over.body}</p>
+        <p className="text-copy leading-relaxed text-fg-2">{launchGift().over.body}</p>
       </Dialog>
     </>
   );
@@ -133,7 +134,7 @@ function GiftScreen({ open, promo, onClose, onStarted }: { open: boolean; promo:
     <AnimatePresence>
       {open && shown ? (
         <motion.div
-          key="launch-gift" role="dialog" aria-modal="true" aria-label={LAUNCH_GIFT.eyebrow}
+          key="launch-gift" role="dialog" aria-modal="true" aria-label={launchGift().eyebrow}
           className="drag fixed inset-0 z-[72] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
@@ -177,10 +178,10 @@ function TopBar({ promo, onClose }: { promo: PromoStatus; onClose?: () => void }
     // beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right)
     <div className={cn('relative flex h-16 shrink-0 items-center gap-2.5 pr-[calc(14px+var(--wco-right))]', IS_MAC ? 'pl-[97px]' : 'pl-5')}>
       <Logo size={22} className="rounded-[6px]" />
-      <span className="text-copy font-medium text-fg">{LAUNCH_GIFT.eyebrow}</span>
+      <span className="text-copy font-medium text-fg">{launchGift().eyebrow}</span>
       {ends ? <span className="ab-pill squircle rounded-[6px] bg-accent-soft px-2 py-0.5 text-note font-medium text-accent">{ends}</span> : null}
       <div className="flex-1" />
-      {onClose ? <Button variant="ghost" size="icon" className="no-drag" aria-label={LAUNCH_GIFT.later} title={LAUNCH_GIFT.later} onClick={onClose}><X size={16} /></Button> : null}
+      {onClose ? <Button variant="ghost" size="icon" className="no-drag" aria-label={launchGift().later} title={launchGift().later} onClick={onClose}><X size={16} /></Button> : null}
     </div>
   );
 }
@@ -206,9 +207,10 @@ const QUIET = 'ab-pill squircle no-drag rounded-control-sm px-2 py-1 text-ui tex
 
 /** the three steps: done ones checked (and a way back), this one in the accent */
 function Tracker({ step, onPick, locked }: { step: GiftStep; onPick: (s: GiftStep) => void; locked?: boolean }) {
+  const t = useT();
   const at = GIFT_STEPS.indexOf(step);
   return (
-    <ol className="flex items-center gap-1.5" aria-label="Steps">
+    <ol className="flex items-center gap-1.5" aria-label={t('promo.steps')}>
       {GIFT_STEPS.map((s, i) => {
         const doneStep = i < at, current = i === at;
         return (
@@ -216,7 +218,7 @@ function Tracker({ step, onPick, locked }: { step: GiftStep; onPick: (s: GiftSte
             <button
               type="button" disabled={!doneStep || locked} onClick={() => onPick(s)} aria-current={current ? 'step' : undefined}
               className={cn(
-                'ab-pill squircle flex h-7 items-center gap-1.5 rounded-control-sm border pr-3 pl-1.5 text-ui font-medium transition-colors',
+                'ab-pill squircle flex h-7 items-center gap-1.5 rounded-control-sm border pe-3 ps-1.5 text-ui font-medium transition-colors',
                 current ? 'border-[color-mix(in_srgb,var(--ab-accent)_45%,transparent)] bg-accent-soft text-fg'
                   : doneStep ? 'border-[var(--ab-hairline)] text-fg-2 hover:text-fg' : 'border-transparent text-muted',
               )}
@@ -224,7 +226,7 @@ function Tracker({ step, onPick, locked }: { step: GiftStep; onPick: (s: GiftSte
               <span className={cn('flex size-4 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums', current ? 'bg-accent text-white' : doneStep ? 'bg-accent-soft text-accent' : 'bg-surface-3 text-muted')}>
                 {doneStep ? <Check size={10} /> : i + 1}
               </span>
-              {LAUNCH_GIFT.steps[s]}
+              {launchGift().steps[s]}
             </button>
             {i < GIFT_STEPS.length - 1 ? <span aria-hidden className={cn('h-px w-5', doneStep ? 'bg-accent' : 'bg-[var(--ab-hairline)]')} /> : null}
           </li>
@@ -280,21 +282,22 @@ function Crew({ cheer }: { cheer: number }) {
 
 /** the gift as the model picker shows it: Claude's mark, "Claude", the profile, and how a bot gets it */
 function GiftTicket({ promo }: { promo: PromoStatus }) {
+  const t = useT();
   const ends = useEnds(promo);
   return (
-    <div className="w-full max-w-[480px] overflow-hidden rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] text-left shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
+    <div className="w-full max-w-[480px] overflow-hidden rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] text-start shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
       <div className="flex items-center gap-3.5 px-4 py-4">
         <span className="ab-pill flex size-12 shrink-0 items-center justify-center rounded-control-lg bg-accent-soft"><ProviderLogo id="claude-code" size={26} /></span>
         <div className="min-w-0 flex-1">
           <div className="text-[17px] leading-tight font-semibold text-fg">Claude</div>
-          <div className="mt-0.5 truncate text-ui text-muted">{LAUNCH_GIFT.eyebrow}</div>
+          <div className="mt-0.5 truncate text-ui text-muted">{launchGift().eyebrow}</div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {['Unlimited', 'Free'].map((chip) => <span key={chip} className="ab-pill squircle rounded-[7px] bg-accent-soft px-2.5 py-1 text-note font-medium text-accent">{chip}</span>)}
+          {[t('promo.unlimited'), t('promo.free')].map((chip) => <span key={chip} className="ab-pill squircle rounded-[7px] bg-accent-soft px-2.5 py-1 text-note font-medium text-accent">{chip}</span>)}
         </div>
       </div>
       <div className="flex items-center gap-3 border-t border-[var(--ab-hairline)] px-4 py-3">
-        <span className="min-w-0 flex-1 truncate text-ui text-fg-2">You pick the bots that use it</span>
+        <span className="min-w-0 flex-1 truncate text-ui text-fg-2">{t('promo.youPick')}</span>
         {ends ? <span className="shrink-0 text-note text-muted">{ends}</span> : null}
       </div>
     </div>
@@ -303,6 +306,7 @@ function GiftTicket({ promo }: { promo: PromoStatus }) {
 
 /** the last page's list: every bot with a switch; on puts it on the gift, off back on what it used */
 function BotPicks() {
+  const t = useT();
   const bots = useStore((s) => s.bots);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | undefined>();
@@ -313,7 +317,7 @@ function BotPicks() {
     finally { setBusy(null); }
   };
   return (
-    <div className="w-full max-w-[480px] text-left">
+    <div className="w-full max-w-[480px] text-start">
       <div className="max-h-[236px] overflow-y-auto rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md [@media(max-height:760px)]:max-h-[168px]">
         {bots.map((b, i) => {
           const on = b.providerId === APPUBOT_AI_PROVIDER_ID;
@@ -322,9 +326,9 @@ function BotPicks() {
               <BotAvatar bot={b} size={30} still />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-copy font-medium text-fg">{b.name}</div>
-                <div className="truncate text-note text-muted">{on ? 'On Claude until the gift ends' : 'Keeps what it uses now'}</div>
+                <div className="truncate text-note text-muted">{on ? t('promo.botOn') : t('promo.botOff')}</div>
               </div>
-              <Switch checked={on} disabled={busy === b.id} label={`${LAUNCH_GIFT.on.choose}: ${b.name}`} onChange={(v) => void use(b, v)} />
+              <Switch checked={on} disabled={busy === b.id} label={t('promo.botSwitch', { label: launchGift().on.choose, name: b.name })} onChange={(v) => void use(b, v)} />
             </div>
           );
         })}
@@ -336,23 +340,24 @@ function BotPicks() {
 
 /** the post as X will show it, written and ready */
 function PostPreview({ promo, text }: { promo: PromoStatus; text: string }) {
+  const t = useT();
   const url = promo.launchUrl ?? LAUNCH_URL;
   let host = 'producthunt.com';
   try { host = new URL(url).host.replace(/^www\./, ''); } catch { /* the app's own */ }
   return (
-    <div className="w-full max-w-[480px] rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] px-4 py-3.5 text-left shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
+    <div className="w-full max-w-[480px] rounded-card border border-[var(--ab-hairline)] bg-[color-mix(in_srgb,var(--ab-content)_82%,transparent)] px-4 py-3.5 text-start shadow-[0_18px_40px_-18px_rgba(0,0,0,.35)] backdrop-blur-md">
       <div className="flex items-center gap-2.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-copy font-semibold text-fg-2">You</span>
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-3 text-copy font-semibold text-fg-2">{t('promo.you')}</span>
         <div className="min-w-0 leading-tight">
-          <div className="text-copy font-semibold text-fg">Your post</div>
-          <div className="text-note text-muted">on X · ready to send</div>
+          <div className="text-copy font-semibold text-fg">{t('promo.yourPost')}</div>
+          <div className="text-note text-muted">{t('promo.onX')}</div>
         </div>
       </div>
       <p className="selectable mt-3 text-copy leading-relaxed whitespace-pre-line text-fg">{text}</p>
       <div className="mt-3 flex items-center gap-2.5 rounded-card border border-[var(--ab-hairline)] px-3 py-2.5">
         <Logo size={30} className="rounded-[8px]" />
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-copy font-medium text-fg">AppuBot on Product Hunt</div>
+          <div className="truncate text-copy font-medium text-fg">{t('promo.onProductHunt')}</div>
           <div className="truncate text-note text-muted">{host}</div>
         </div>
       </div>
@@ -369,6 +374,7 @@ const SLIDE = {
 };
 
 function GiftSteps({ promo, onStarted }: { promo: PromoStatus; onStarted: () => void }) {
+  const t = useT();
   const [stepState, setStepState] = useState<GiftStep>(() => savedStep(promo.id));
   const [dir, setDir] = useState(1);
   /** this step's page was opened: its "next" is offered */
@@ -407,25 +413,25 @@ function GiftSteps({ promo, onStarted }: { promo: PromoStatus; onStarted: () => 
   if (step === 'gift') {
     page = (
       <Page
-        tracker={tracker} title={LAUNCH_GIFT.gift.title} body={LAUNCH_GIFT.gift.body}
+        tracker={tracker} title={launchGift().gift.title} body={launchGift().gift.body}
         actions={<>
           {signedIn || starting
-            ? <Button size="xl" variant="primary" icon={Sparkles} loading={starting} className="min-w-[200px]" autoFocus onClick={() => void start()}>{LAUNCH_GIFT.gift.start}</Button>
-            : <Button size="xl" variant="primary" icon={LogIn} loading={signInBusy} className="min-w-[200px]" autoFocus onClick={async () => { const r = await signInToCloud(); if (r) setWaiting(true); }}>{waiting ? 'Open the sign-in again' : LAUNCH_GIFT.gift.signIn}</Button>}
-          {starting ? null : <button type="button" className={QUIET} onClick={back}>{LAUNCH_GIFT.back}</button>}
+            ? <Button size="xl" variant="primary" icon={Sparkles} loading={starting} className="min-w-[200px]" autoFocus onClick={() => void start()}>{launchGift().gift.start}</Button>
+            : <Button size="xl" variant="primary" icon={LogIn} loading={signInBusy} className="min-w-[200px]" autoFocus onClick={async () => { const r = await signInToCloud(); if (r) setWaiting(true); }}>{waiting ? t('promo.signInAgain') : launchGift().gift.signIn}</Button>}
+          {starting ? null : <button type="button" className={QUIET} onClick={back}>{launchGift().back}</button>}
         </>}
         note={
           starting ? <span role="status">{giftProgressText(promo.step)}</span>
             : shownError ? <span className="selectable text-danger" role="alert">{shownError}</span>
-              : !signedIn ? (waiting ? LAUNCH_GIFT.gift.waiting : LAUNCH_GIFT.gift.signInLine)
-                : LAUNCH_GIFT.gift.note
+              : !signedIn ? (waiting ? launchGift().gift.waiting : launchGift().gift.signInLine)
+                : launchGift().gift.note
         }
       >
         <GiftTicket promo={promo} />
       </Page>
     );
   } else {
-    const words = LAUNCH_GIFT[step];
+    const words = launchGift()[step];
     page = (
       <Page
         hero={step === 'launch' ? <Crew cheer={1} /> : undefined}
@@ -438,7 +444,7 @@ function GiftSteps({ promo, onStarted }: { promo: PromoStatus; onStarted: () => 
             <div className="flex items-center gap-1">
               {opened ? <button type="button" className={QUIET} onClick={openPage}>{words.again}</button> : null}
               {opened && step !== 'launch' ? <span aria-hidden className="text-note text-muted">·</span> : null}
-              {step !== 'launch' ? <button type="button" className={QUIET} onClick={back}>{LAUNCH_GIFT.back}</button> : null}
+              {step !== 'launch' ? <button type="button" className={QUIET} onClick={back}>{launchGift().back}</button> : null}
             </div>
           ) : null}
         </>}
@@ -463,8 +469,8 @@ function GiftOn({ promo, onClose }: { promo: PromoStatus; onClose: () => void })
   useEffect(() => { const t = window.setTimeout(() => setCheer(2), 500); return () => window.clearTimeout(t); }, []);
   return (
     <Page
-      hero={<Crew cheer={cheer} />} title={LAUNCH_GIFT.on.title} body={LAUNCH_GIFT.on.body}
-      actions={<Button size="xl" variant="primary" iconRight={ArrowRight} className="min-w-[200px]" autoFocus onClick={onClose}>{LAUNCH_GIFT.on.close}</Button>}
+      hero={<Crew cheer={cheer} />} title={launchGift().on.title} body={launchGift().on.body}
+      actions={<Button size="xl" variant="primary" iconRight={ArrowRight} className="min-w-[200px]" autoFocus onClick={onClose}>{launchGift().on.close}</Button>}
     >
       <BotPicks />
     </Page>

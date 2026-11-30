@@ -4,8 +4,9 @@
  * excerpt. Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
  */
 import type { Part } from '@appubot/protocol';
-import { basename, formatClockDuration, truncate } from './format';
+import { basename, formatClockDuration, joinList, truncate } from './format';
 import { actionSentence } from './computerSummary';
+import { t as tr } from './i18n';
 import { diffLines, diffStats } from './diff';
 
 export type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
@@ -176,7 +177,7 @@ const titleObject = (title: string) => { const m = /^\S+\s+(\/\S+|[a-z]:[\\/]\S+
 const BOT_FIELDS: [string, string][] = [['name', 'name'], ['emoji', 'look'], ['color', 'look'], ['shape', 'look'], ['job', 'job'], ['instructions', 'instructions'], ['model_id', 'model']];
 const botFields = (r: Record<string, unknown>) => {
   const f = [...new Set(BOT_FIELDS.filter(([k]) => r[k] !== undefined).map(([, w]) => w))];
-  return f.length > 1 ? `${f.slice(0, -1).join(', ')} and ${f[f.length - 1]}` : f[0] ?? 'profile';
+  return f.length ? joinList(f.map((w) => tr(`shared.tool.botField.${w}`))) : tr('shared.tool.botField.profile');
 };
 
 /** A short path: a read names its file by the last two path segments ("chat/MessagesTimeline.tsx"). */
@@ -190,53 +191,56 @@ export function toolSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'execute': {
       const cmd = rawCommand(t.rawInput) ?? t.title;
       const reads = commandReadTargets(cmd);
-      if (reads) return { verb: v('Read', 'Reading'), object: reads.join(', ') };
-      return { verb: v('Ran', 'Running'), object: deriveLiteralCommand(cmd) || oneLine(cmd), chip: true };
+      if (reads) return { verb: v(tr('shared.tool.read'), tr('shared.tool.reading')), object: reads.join(', ') };
+      return { verb: v(tr('shared.tool.ran'), tr('shared.tool.running')), object: deriveLiteralCommand(cmd) || oneLine(cmd), chip: true };
     }
     case 'read':
-      return { verb: v('Read', 'Reading'), object: toolPaths(t).map(compactPath).join(', ') || titleObject(t.title) || t.title.replace(/^Read\s+/i, '') };
+      return { verb: v(tr('shared.tool.read'), tr('shared.tool.reading')), object: toolPaths(t).map(compactPath).join(', ') || titleObject(t.title) || t.title.replace(/^Read\s+/i, '') };
     // edit rows always say "Edited", live or settled, new file or not
-    case 'edit': return { verb: 'Edited', object: files.join(', ') || titleObject(t.title) };
-    case 'delete': return { verb: v('Deleted', 'Deleting'), object: files.join(', ') || titleObject(t.title) };
-    case 'move': return { verb: v('Moved', 'Moving'), object: files.join(' → ') || titleObject(t.title) };
+    case 'edit': return { verb: tr('shared.tool.edited'), object: files.join(', ') || titleObject(t.title) };
+    case 'delete': return { verb: v(tr('shared.tool.deleted'), tr('shared.tool.deleting')), object: files.join(', ') || titleObject(t.title) };
+    case 'move': return { verb: v(tr('shared.tool.moved'), tr('shared.tool.moving')), object: files.join(' → ') || titleObject(t.title) };
     case 'search': {
       const pattern = str(r.pattern) ?? str(r.glob);
-      if (pattern) return { verb: v('Searched for', 'Searching for'), object: oneLine(pattern), chip: true };
+      if (pattern) return { verb: v(tr('shared.tool.searchedFor'), tr('shared.tool.searchingFor')), object: oneLine(pattern), chip: true };
       const q = str(r.query);
-      return q ? { verb: v('Searched for', 'Searching for'), object: `“${truncate(q, 80)}”` } : { verb: withTense(t.title, running) };
+      return q ? { verb: v(tr('shared.tool.searchedFor'), tr('shared.tool.searchingFor')), object: tr('shared.tool.quoted', { text: truncate(q, 80) }) } : { verb: withTense(t.title, running) };
     }
     case 'fetch': {
       const url = str(r.url);
-      if (url) return { verb: v('Fetched', 'Fetching'), object: hostOf(url) };
+      if (url) return { verb: v(tr('shared.tool.fetched'), tr('shared.tool.fetching')), object: hostOf(url) };
       const q = str(r.query);
-      return q ? { verb: v('Searched the web for', 'Searching the web for'), object: `“${truncate(q, 80)}”` } : { verb: withTense(t.title, running) };
+      return q ? { verb: v(tr('shared.tool.searchedWeb'), tr('shared.tool.searchingWeb')), object: tr('shared.tool.quoted', { text: truncate(q, 80) }) } : { verb: withTense(t.title, running) };
     }
     case 'computer':
       return { verb: t.computer?.action ? actionSentence(t.computer.action, running) : withTense(t.title, running) };
-    case 'switch_mode': return { verb: v('Switched mode', 'Switching mode') };
-    case 'think': return { verb: t.title || v('Thought', 'Thinking') };
+    case 'switch_mode': return { verb: v(tr('shared.tool.switchedMode'), tr('shared.tool.switchingMode')) };
+    case 'think': return { verb: t.title || v(tr('shared.tool.thought'), tr('shared.tool.thinking')) };
     default: break;
   }
   if (isSendFileTitle(t.title)) {
     const p = rawPath(t.rawInput);
-    return { verb: v('Sent you', 'Sending you'), object: p ? basename(p) : 'a file' };
+    return { verb: v(tr('shared.tool.sentYou'), tr('shared.tool.sendingYou')), object: p ? basename(p) : tr('shared.tool.aFile') };
   }
   switch (t.title) {
-    case 'Ask you': return { verb: v('Asked you a question', 'Asking you a question') };
-    case 'Notify you': return { verb: v('Notified you', 'Notifying you'), object: str(r.title) ? `“${truncate(str(r.title)!, 60)}”` : undefined };
-    case 'Remember': return { verb: v('Saved to memory', 'Saving to memory') };
-    case 'Update memory': return { verb: str(r.text) ? v('Updated its memory', 'Updating its memory') : v('Removed from its memory', 'Removing from its memory') };
-    case 'Forget': return { verb: v('Removed from its memory', 'Removing from its memory') };
-    case 'Read memory': return { verb: v('Read its memory', 'Reading its memory') };
-    case 'Save skill': return { verb: v('Saved skill', 'Saving skill'), object: str(r.name) };
+    case 'Ask you': return { verb: v(tr('shared.tool.askedQuestion'), tr('shared.tool.askingQuestion')) };
+    case 'Notify you': return { verb: v(tr('shared.tool.notified'), tr('shared.tool.notifying')), object: str(r.title) ? tr('shared.tool.quoted', { text: truncate(str(r.title)!, 60) }) : undefined };
+    case 'Remember': return { verb: v(tr('shared.tool.savedMemory'), tr('shared.tool.savingMemory')) };
+    case 'Update memory': return { verb: str(r.text) ? v(tr('shared.tool.updatedMemory'), tr('shared.tool.updatingMemory')) : v(tr('shared.tool.removedMemory'), tr('shared.tool.removingMemory')) };
+    case 'Forget': return { verb: v(tr('shared.tool.removedMemory'), tr('shared.tool.removingMemory')) };
+    case 'Read memory': return { verb: v(tr('shared.tool.readMemory'), tr('shared.tool.readingMemory')) };
+    case 'Save skill': return { verb: v(tr('shared.tool.savedSkill'), tr('shared.tool.savingSkill')), object: str(r.name) };
     // the bot tools: no bot_id is the bot itself
-    case 'List bots': return { verb: v('Listed the bots', 'Listing the bots') };
-    case 'Look at a bot': return { verb: str(r.bot_id) ? v('Looked at a bot', 'Looking at a bot') : v('Looked at its profile', 'Looking at its profile') };
-    case 'Update a bot': return { verb: str(r.bot_id) ? v('Updated a bot’s', 'Updating a bot’s') : v('Updated its', 'Updating its'), object: botFields(r) };
-    case 'Read a bot’s chat': return { verb: str(r.bot_id) ? v('Read a bot’s chat', 'Reading a bot’s chat') : v('Read its own chat', 'Reading its own chat') };
-    case 'ToolSearch': return { verb: v('Loaded tools', 'Loading tools') };
-    case 'TodoWrite': return { verb: v('Updated the plan', 'Updating the plan') };
-    default: return { verb: withTense(t.title || 'Tool call', running) };
+    case 'List bots': return { verb: v(tr('shared.tool.listedBots'), tr('shared.tool.listingBots')) };
+    case 'Look at a bot': return { verb: str(r.bot_id) ? v(tr('shared.tool.lookedAtBot'), tr('shared.tool.lookingAtBot')) : v(tr('shared.tool.lookedAtProfile'), tr('shared.tool.lookingAtProfile')) };
+    case 'Update a bot': {
+      const fields = botFields(r);
+      return { verb: str(r.bot_id) ? v(tr('shared.tool.updatedBot', { fields }), tr('shared.tool.updatingBot', { fields })) : v(tr('shared.tool.updatedOwn', { fields }), tr('shared.tool.updatingOwn', { fields })) };
+    }
+    case 'Read a bot’s chat': return { verb: str(r.bot_id) ? v(tr('shared.tool.readBotChat'), tr('shared.tool.readingBotChat')) : v(tr('shared.tool.readOwnChat'), tr('shared.tool.readingOwnChat')) };
+    case 'ToolSearch': return { verb: v(tr('shared.tool.loadedTools'), tr('shared.tool.loadingTools')) };
+    case 'TodoWrite': return { verb: v(tr('shared.tool.updatedPlan'), tr('shared.tool.updatingPlan')) };
+    default: return t.title ? { verb: withTense(t.title, running) } : { verb: tr('shared.tool.toolCall') };
   }
 }
 
@@ -295,7 +299,7 @@ export type ToolMeta = { tone: 'running'; since: number } | { tone: 'failed' | '
 export function toolMeta(t: ToolCallPart, opts: { settled: boolean; interrupted?: boolean; endedAt?: number }): ToolMeta | null {
   if (t.status === 'failed') {
     const code = failureInfo(t).exitCode;
-    return { tone: 'failed', text: code !== undefined ? `Failed · exit ${code}` : 'Failed' };
+    return { tone: 'failed', text: code !== undefined ? tr('shared.tool.failedExit', { code }) : tr('shared.tool.failed') };
   }
   const open = t.status === 'pending' || t.status === 'in_progress';
   if (!open) return null;
@@ -303,7 +307,7 @@ export function toolMeta(t: ToolCallPart, opts: { settled: boolean; interrupted?
   if (!opts.interrupted) return null;
   const end = t.endedAt ?? opts.endedAt;
   const elapsed = t.startedAt && end !== undefined && end >= t.startedAt ? formatClockDuration(end - t.startedAt) : null;
-  return { tone: 'cancelled', text: elapsed ? `Cancelled · ${elapsed} elapsed` : 'Cancelled' };
+  return { tone: 'cancelled', text: elapsed ? tr('shared.tool.cancelledElapsed', { elapsed }) : tr('shared.tool.cancelled') };
 }
 
 /**

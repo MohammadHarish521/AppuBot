@@ -6,6 +6,7 @@
  * Prices and plan names come from the backend's catalog (the backend's config is the one place they live).
  */
 import { APPUBOT_AI_PROVIDER_ID, CLOUD_TEAM_MEMBERS, cloudPaidSeats, type CloudCredit, type CloudCreditStatus, type CloudInterval, type CloudPlanId, type CloudPrice, type CloudShape, type CloudState, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudWorkCatalogPlan, type CloudWorkPlanId, type PushKind } from '@appubot/protocol';
+import { intlLocale, t, tn } from './i18n';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Plans
@@ -49,28 +50,28 @@ export function personInitials(email: string, name?: string | null): string {
 
 /** "4 vCPU · 8 GB RAM · 20 GB disk" (a plan's size, or what the computer actually has). */
 export function shapeText(s: CloudShape): string {
-  return `${s.memory} GB RAM · ${s.cpu} vCPU · ${s.disk} GB disk`;
+  return t('shared.cloud.shape', { memory: s.memory, cpu: s.cpu, disk: s.disk });
 }
 
 /** "4 vCPU / 8 GB" for a short label (the plan card's second line, the switcher). */
 export function shapeShort(s: Pick<CloudShape, 'cpu' | 'memory'>): string {
-  return `${s.memory} GB / ${s.cpu} vCPU`;
+  return t('shared.cloud.shapeShort', { memory: s.memory, cpu: s.cpu });
 }
 
 /** "a month", "a year" ('' for a one-off). */
 export function intervalText(p: Pick<CloudPrice, 'interval'>): string {
-  return p.interval === 'month' ? 'a month' : p.interval === 'year' ? 'a year' : '';
+  return p.interval === 'month' ? t('shared.cloud.aMonth') : p.interval === 'year' ? t('shared.cloud.aYear') : '';
 }
 
 /** "$49 a month", "$490 a year" (the backend's own display string; tax as it says). */
 export function priceText(p: CloudPrice): string {
   const per = intervalText(p);
-  return per ? `${p.display} ${per}` : p.display;
+  return per ? t('shared.cloud.price', { price: p.display, per }) : p.display;
 }
 
 /** "Monthly" / "Yearly" (the interval as the plan card and the picker's switch say it). */
 export function intervalLabel(i: CloudInterval): string {
-  return i === 'yearly' ? 'Yearly' : 'Monthly';
+  return i === 'yearly' ? t('shared.paywall.interval.yearly') : t('shared.paywall.interval.monthly');
 }
 
 /** "Pro · Monthly" (the plan card's title). */
@@ -83,6 +84,18 @@ export const YEARLY_SAVING = '2 months free';
 
 /** Said next to Open desktop: watching keeps the computer awake (no hours are spent: plans have no limit). */
 export const WATCHING_KEEPS_AWAKE = 'Watching keeps it awake';
+
+/**
+ * The English constants of this file (the backend and the cloud computer's own replies use them) in the interface's
+ * language, for the apps.
+ */
+export type CloudTextKey = 'yearlySaving' | 'watchingKeepsAwake' | 'onHold' | 'exportOnly' | 'membersLabel' | 'fitsYourTeam'
+  | 'teamLoginsTermsNote' | 'teamLoginsMemberNote' | 'addComputer' | 'dropSeatQuestion' | 'creditName' | 'creditNote' | 'creditSharedNote' | 'creditEnded';
+export function cloudText(key: CloudTextKey): string {
+  if (key === 'onHold') return t('shared.cloud.onHold', { days: keepDaysText(CLOUD_KEEP_DAYS) });
+  if (key === 'exportOnly') return t('shared.cloud.exportOnly', { days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) });
+  return t(`shared.cloud.${key}`);
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Hours
@@ -99,7 +112,7 @@ export function shortDate(ts: number, now = Date.now(), locale?: string): string
   const d = new Date(ts);
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
   try {
-    return d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+    return d.toLocaleDateString(locale ?? intlLocale(), { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
   } catch {
     return d.toDateString();
   }
@@ -113,17 +126,18 @@ export const CLOUD_KEEP_DAYS = 1;
 /** how long a computer stopped by an ended plan is kept before it is deleted (the backend's `retention.endedKeepDays`) */
 export const CLOUD_ENDED_KEEP_DAYS = 1;
 /** "one day", "7 days" */
-export const keepDaysText = (days: number): string => (days === 1 ? 'one day' : `${days} days`);
-export const ON_HOLD_TEXT = `Your AppuBot computer is paused: the payment didn’t go through. Your bots and files are kept for ${keepDaysText(CLOUD_KEEP_DAYS)}, then deleted; update your card in Settings › Billing in AppuBot on your computer to carry on.`;
+export const keepDaysText = (days: number): string => tn('shared.cloud.keepDays', days);
+const englishDays = (days: number): string => (days === 1 ? 'one day' : `${days} days`);
+export const ON_HOLD_TEXT = `Your AppuBot computer is paused: the payment didn’t go through. Your bots and files are kept for ${englishDays(CLOUD_KEEP_DAYS)}, then deleted; update your card in Settings › Billing in AppuBot on your computer to carry on.`;
 /** said on every device (a stopped computer's reply, pushes, Telegram), so it names no price or purchase */
-export const EXPORT_ONLY_TEXT = `Your plan has ended, so your AppuBot computer is stopped. Its bots and files are kept for ${keepDaysText(CLOUD_ENDED_KEEP_DAYS)}, then deleted.`;
+export const EXPORT_ONLY_TEXT = `Your plan has ended, so your AppuBot computer is stopped. Its bots and files are kept for ${englishDays(CLOUD_ENDED_KEEP_DAYS)}, then deleted.`;
 
 /** One line for the computer's state, or '' while it works (`ok`). */
 export function cloudStateText(state: CloudState): string {
   switch (state) {
     case 'ok': return '';
-    case 'on-hold': return ON_HOLD_TEXT;
-    case 'export-only': return EXPORT_ONLY_TEXT;
+    case 'on-hold': return cloudText('onHold');
+    case 'export-only': return cloudText('exportOnly');
   }
 }
 
@@ -131,30 +145,32 @@ export function cloudStateText(state: CloudState): string {
 export function cloudStateTitle(state: CloudState): string {
   switch (state) {
     case 'ok': return '';
-    case 'on-hold': return 'Payment on hold';
-    case 'export-only': return 'Plan ended';
+    case 'on-hold': return t('shared.cloud.onHoldTitle');
+    case 'export-only': return t('shared.cloud.exportOnlyTitle');
   }
 }
 
 /** "Changes to Starter on 3 Dec" (a scheduled downgrade), for the plan card. */
 export function scheduledChangeText(planName: string, interval: CloudInterval, at: number, now = Date.now()): string {
-  return `Changes to ${planTitle(planName, interval)} on ${shortDate(at, now)}`;
+  return t('shared.cloud.changesTo', { plan: planTitle(planName, interval), date: shortDate(at, now) });
 }
 
 /** The notice listing the routines that didn't run while the computer was paused (payment on hold), once it is back. */
 export function skippedRoutinesText(names: readonly string[]): string {
   const list = [...new Set(names)];
   if (!list.length) return '';
-  const shown = list.slice(0, 6).map((n) => `“${n}”`).join(', ') + (list.length > 6 ? ` and ${list.length - 6} more` : '');
-  return `${list.length === 1 ? 'A routine' : `${list.length} routines`} didn’t run while your AppuBot computer was paused: ${shown}. ${list.length === 1 ? 'It runs' : 'They run'} again on schedule from now.`;
+  const quoted = list.slice(0, 6).map((n) => t('shared.tool.quoted', { text: n }));
+  const shown = quoted.join(t('shared.list.separator'));
+  const all = list.length > 6 ? tn('shared.cloud.andMore', list.length - 6, { names: shown }) : shown;
+  return tn('shared.cloud.skippedRoutines', list.length, { names: all });
 }
 
 /** A cloud bot's notice, with only its name and the kind: "Ada finished", "Ada needs you", "Ada couldn’t finish". */
 export function cloudNoticeTitle(kind: PushKind, botName: string): string {
   switch (kind) {
-    case 'done': return `${botName} finished`;
-    case 'needs-you': return `${botName} needs you`;
-    case 'failed': return `${botName} couldn’t finish`;
+    case 'done': return t('shared.cloud.notice.done', { bot: botName });
+    case 'needs-you': return t('shared.cloud.notice.needsYou', { bot: botName });
+    case 'failed': return t('shared.cloud.notice.failed', { bot: botName });
   }
 }
 
@@ -162,12 +178,8 @@ export function cloudNoticeTitle(kind: PushKind, botName: string): string {
 export type WakeReason = 'routine' | 'telegram' | 'client' | 'backend' | 'boot' | 'unknown';
 export function wakeReasonText(reason: WakeReason): string {
   switch (reason) {
-    case 'routine': return 'a routine';
-    case 'telegram': return 'a Telegram message';
-    case 'client': return 'you opened it';
     case 'backend': return 'AppuBot';
-    case 'boot': return 'it started';
-    case 'unknown': return 'unknown';
+    default: return t(`shared.cloud.wake.${reason}`);
   }
 }
 
@@ -181,7 +193,9 @@ export const PLAN_KIND_LABELS = { personal: 'Personal', work: 'Work' } as const;
 export const MEMBERS_LABEL = 'People at work';
 /** The smallest Work plan that takes the team, highlighted. */
 export const FITS_YOUR_TEAM = 'Fits your team';
-/** The rules every team runs by (the website says them too). */
+/** `PLAN_KIND_LABELS` in the interface's language */
+export const planKindLabel = (kind: keyof typeof PLAN_KIND_LABELS): string => t(`shared.paywall.kind.${kind}`);
+/** The rules every team runs by (the website says them too); `teamRules()` is them in the interface's language. */
 export const TEAM_RULES = [
   'The person who buys the plan is the first admin.',
   'Admins invite and remove people, choose the plan and manage billing.',
@@ -189,6 +203,8 @@ export const TEAM_RULES = [
   'Everyone signs in with their own email.',
   'Someone removed loses access at once; what they made stays with the team.',
 ] as const;
+
+export const teamRules = (): string[] => TEAM_RULES.map((_, i) => t(`shared.cloud.teamRule${i + 1}`));
 
 /** A member count within what any team may have (2–30), whole. */
 export function clampMembers(n: number): number {
@@ -236,37 +252,37 @@ export function workPrice(plan: Pick<CloudWorkCatalogPlan, 'base' | 'perMember'>
 
 /** "+ $20 per extra member" under a Work plan's price (the base includes the first). */
 export function perMemberText(per: CloudPrice | undefined): string {
-  return per ? `+ ${per.display} per extra member` : '';
+  return per ? t('shared.cloud.perMember', { price: per.display }) : '';
 }
 
 /** "Up to 5 members" (a Work plan's limit; the paywall greys a plan too small for the team and says it on its button). */
 export function upToMembersText(max: number): string {
-  return `Up to ${max} member${max === 1 ? '' : 's'}`;
+  return tn('shared.cloud.upToMembers', max);
 }
 
 /** "5 people" / "1 person" for the stepper and the plan cards. */
 export function peopleText(n: number): string {
-  return `${n} ${n === 1 ? 'person' : 'people'}`;
+  return tn('shared.paywall.people', n);
 }
 
 /** "3 of 5 seats used" for the team card. */
 export function seatsText(used: number, seats: number): string {
-  return `${used} of ${seats} seat${seats === 1 ? '' : 's'} used`;
+  return tn('shared.cloud.seatsUsed', seats, { used });
 }
 
 /** "Admin" / "Member". */
 export function teamRoleText(role: CloudTeamRole): string {
-  return role === 'admin' ? 'Admin' : 'Member';
+  return role === 'admin' ? t('shared.cloud.role.admin') : t('shared.cloud.role.member');
 }
 
 /** What a role may do, one line under it. */
 export function teamRoleNote(role: CloudTeamRole): string {
-  return role === 'admin' ? 'Invites and removes people, manages the plan and billing.' : 'Uses the team’s bots, routines and apps.';
+  return role === 'admin' ? t('shared.cloud.role.adminNote') : t('shared.cloud.role.memberNote');
 }
 
 /** "Seats go down to 3 on 3 Dec" (fewer seats wait for the renewal). */
 export function scheduledSeatsText(seats: number, at: number, now = Date.now()): string {
-  return `Seats go down to ${seats} on ${shortDate(at, now)}`;
+  return t('shared.cloud.seatsDown', { count: seats, date: shortDate(at, now) });
 }
 
 /**
@@ -277,11 +293,14 @@ export const TEAM_LOGINS_OPTIONS: readonly { id: CloudTeamLogins; title: string;
   { id: 'own', title: 'Each person uses their own', description: 'Everyone signs in to Claude Code, Codex and the rest as themselves. Their bots use their logins, keys, Vault and connected apps, and nobody sees anyone else’s.' },
   { id: 'shared', title: 'Shared for the whole team', description: 'An admin signs in once. Everyone’s bots use those logins; members can use them but never see or export the secrets.' },
 ] as const;
+/** `TEAM_LOGINS_OPTIONS` in the interface's language */
+export const teamLoginsOptions = (): { id: CloudTeamLogins; title: string; description: string }[] =>
+  TEAM_LOGINS_OPTIONS.map((o) => ({ id: o.id, title: t(`shared.cloud.logins.${o.id}.title`), description: t(`shared.cloud.logins.${o.id}.description`) }));
 /** the admins' note beside the setting */
 export const TEAM_LOGINS_TERMS_NOTE = 'Shared logins should follow each provider’s terms: some plans (Claude, ChatGPT and others) are for one person, so check before sharing one.';
 /** "Each person uses their own" / "Shared for the whole team" */
 export function teamLoginsText(logins: CloudTeamLogins): string {
-  return TEAM_LOGINS_OPTIONS.find((o) => o.id === logins)?.title ?? 'Each person uses their own';
+  return t(`shared.cloud.logins.${logins === 'shared' ? 'shared' : 'own'}.title`);
 }
 /** what a member (who can't change it) sees under the setting */
 export const TEAM_LOGINS_MEMBER_NOTE = 'An admin chooses this for the team.';
@@ -290,8 +309,8 @@ export const TEAM_LOGINS_MEMBER_NOTE = 'An admin chooses this for the team.';
  * "Uses the team’s logins", "Uses no one’s logins yet" (a bot nobody owns on "each person uses their own").
  */
 export function botLoginsText(logins: CloudTeamLogins, owner?: { email: string }): string {
-  if (logins === 'shared') return 'Uses the team’s logins';
-  return owner ? `Uses ${owner.email}’s logins` : 'Uses no one’s logins yet';
+  if (logins === 'shared') return t('shared.cloud.botLogins.team');
+  return owner ? t('shared.cloud.botLogins.owner', { email: owner.email }) : t('shared.cloud.botLogins.none');
 }
 
 /**
@@ -390,7 +409,7 @@ export const ADD_COMPUTER_LABEL = 'Add a cloud computer';
 
 /** "Invited · expires 18 Nov" for an open invite's row. */
 export function inviteStatusText(expiresAt: number, now = Date.now()): string {
-  return expiresAt < now ? 'Invite expired' : `Invited · expires ${shortDate(expiresAt, now)}`;
+  return expiresAt < now ? t('shared.cloud.inviteExpired') : t('shared.cloud.invited', { date: shortDate(expiresAt, now) });
 }
 
 /** The removal confirm's question (desktop, web, phone). */
@@ -428,19 +447,19 @@ export function seatDropOffer(
   const from = team.scheduledSeats ?? sub?.scheduledChange?.seats ?? team.seats ?? sub?.seats ?? 0;
   const to = from - 1;
   const no = (reason: string): SeatDropOffer => ({ offer: false, from, to, text: '', reason });
-  if (!sub) return no('The team has no plan right now.');
-  if (sub.status !== 'active') return no('Settle the last payment first; then the seats can go down.');
-  if (sub.cancelAtPeriodEnd) return no('The team’s plan is set to end, so there are no seats to lower.');
-  if (to < team.minMembers) return no(`A team keeps at least ${team.minMembers} seats.`);
+  if (!sub) return no(t('shared.cloud.seatDrop.noPlan'));
+  if (sub.status !== 'active') return no(t('shared.cloud.seatDrop.unpaid'));
+  if (sub.cancelAtPeriodEnd) return no(t('shared.cloud.seatDrop.ending'));
+  if (to < team.minMembers) return no(tn('shared.cloud.seatDrop.min', team.minMembers));
   const left = Math.max(0, team.used - 1);
-  if (to < left) return no(`The other ${left} seats are in use (people and open invites).`);
+  if (to < left) return no(tn('shared.cloud.seatDrop.inUse', left));
   const at = sub.scheduledChange?.at ?? sub.periodEnd;
   const planId = sub.scheduledChange?.plan ?? sub.plan;
   const interval = sub.scheduledChange?.interval ?? sub.interval;
   const plan = work?.find((p) => p.id === planId);
   const price = plan ? workPrice(plan, to, interval) : undefined;
-  const when = `from ${shortDate(at, now)}`;
-  return { offer: true, from, to, at, ...(price ? { price } : {}), text: price ? `${from} → ${to} seats: ${priceText(price)} ${when}` : `${from} → ${to} seats ${when}` };
+  const date = shortDate(at, now);
+  return { offer: true, from, to, at, ...(price ? { price } : {}), text: price ? t('shared.cloud.seatDrop.textPrice', { from, to, price: priceText(price), date }) : t('shared.cloud.seatDrop.text', { from, to, date }) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -466,15 +485,15 @@ function creditMoney(c: Pick<CreditLike, 'budgetCents' | 'usedCents' | 'currency
 
 /** "$7 of $12 used" (Settings › Cloud beside the bar; "$12 used up" when it is, "Ended" once the bonus has) */
 export function creditAmount(c: CreditLike): string {
-  if (c.ended) return 'Ended';
+  if (c.ended) return t('shared.cloud.credit.ended');
   const m = creditMoney(c);
-  return c.exhausted ? `${m.budget} used up` : `${m.used} of ${m.budget} used`;
+  return c.exhausted ? t('shared.cloud.credit.usedUp', { budget: m.budget }) : t('shared.cloud.credit.used', { used: m.used, budget: m.budget });
 }
 
 /** "Claude launch bonus: $7 of $12 used, resets on Dec 5" (the phone's account screen, Settings › Cloud) */
 export function creditLine(c: CreditLike, now = Date.now(), locale?: string): string {
-  if (c.ended) return `${CREDIT_NAME}: ended`;
-  return `${CREDIT_NAME}: ${creditAmount(c)}, resets on ${shortDate(c.resetsAt, now, locale)}`;
+  if (c.ended) return t('shared.cloud.credit.lineEnded', { name: cloudText('creditName') });
+  return t('shared.cloud.credit.line', { name: cloudText('creditName'), amount: creditAmount(c), date: shortDate(c.resetsAt, now, locale) });
 }
 
 /** how far along the month's credit is, 0..1 (for a bar) */
@@ -492,8 +511,8 @@ export const CREDIT_ENDED_TEXT = 'The launch bonus has ended. Sign in with your 
 
 /** the chat's notice while the chat's agent is AppuBot AI and the credit can't be spent: the month's is used up, or the bonus has ended */
 export function creditNotice(c: CreditLike, now = Date.now(), locale?: string): { title: string; detail: string } {
-  if (c.ended) return { title: 'The launch bonus has ended', detail: 'Sign in with your own Claude, ChatGPT or other account to keep going.' };
-  return { title: 'This month’s launch bonus is used up', detail: `Sign in with your own account to keep going, or wait until ${shortDate(c.resetsAt, now, locale)}.` };
+  if (c.ended) return { title: t('shared.cloud.credit.endedTitle'), detail: t('shared.cloud.credit.endedDetail') };
+  return { title: t('shared.cloud.credit.usedUpTitle'), detail: t('shared.cloud.credit.usedUpDetail', { date: shortDate(c.resetsAt, now, locale) }) };
 }
 
 /** what `agentSetupNotice` needs of `CloudInfo.agentSetup` */
@@ -511,11 +530,11 @@ export function runsOnClaudeCode(providerId: string | undefined): boolean {
 export function agentSetupNotice(setup: AgentSetupLike | undefined, providerId: string | undefined, now = Date.now()): { title: string; detail: string; tone: 'info' | 'attention'; busy: boolean; retry: boolean } | null {
   if (!setup || !runsOnClaudeCode(providerId)) return null;
   if (setup.state === 'failed') {
-    return { title: 'Claude couldn’t be set up', detail: 'Its download didn’t finish. AppuBot tries again when you send a message, or try now.', tone: 'attention', busy: false, retry: true };
+    return { title: t('shared.cloud.setup.failedTitle'), detail: t('shared.cloud.setup.failedDetail'), tone: 'attention', busy: false, retry: true };
   }
   if (setup.state === 'retrying') {
     const secs = setup.retryAt ? Math.max(0, Math.ceil((setup.retryAt - now) / 1000)) : 0;
-    return { title: 'Setting up Claude…', detail: `The first try didn’t finish; trying again${secs > 0 ? ` in ${secs} s` : ' now'}. Messages you send wait for it.`, tone: 'info', busy: true, retry: false };
+    return { title: t('shared.cloud.setup.title'), detail: secs > 0 ? t('shared.cloud.setup.retryIn', { count: secs }) : t('shared.cloud.setup.retryNow'), tone: 'info', busy: true, retry: false };
   }
-  return { title: 'Setting up Claude…', detail: `Getting Claude ready on your AppuBot computer, about a minute. Messages you send now go out once it’s ready.`, tone: 'info', busy: true, retry: false };
+  return { title: t('shared.cloud.setup.title'), detail: t('shared.cloud.setup.installing'), tone: 'info', busy: true, retry: false };
 }

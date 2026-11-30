@@ -15,9 +15,11 @@ import { installFreeAgent } from './freeAgentInstall';
 import { installNativeAgent, installRoute, type InstallRoute } from './nativeInstall';
 import { defaultUpdateIo } from './providerUpdates';
 import { errMsg, notFound, RpcError, shq } from '../util';
+import { getLocale } from '@appubot/chat-core';
+import { t } from '../i18n';
 
 /** What `deps.openTerminal` opens, as the user knows it. */
-const terminalName = (): string => (process.platform === 'darwin' ? 'Terminal' : 'a terminal window');
+const terminalName = (): string => (process.platform === 'darwin' ? 'Terminal' : t('main.providers.terminalWindow'));
 
 const NO_CAPS = { loadSession: false, image: false, audio: false, embeddedContext: false };
 /** How often, and how long, a login started from AppuBot is watched for. */
@@ -199,11 +201,11 @@ export class ProvidersService {
     // AppuBot AI needs no login: the included credit is its sign-in; a plan on hold (or ended) pauses it
     if (id === APPUBOT_AI_PROVIDER_ID && this.ctx.s.credit?.offered()) {
       const on = this.ctx.s.credit.active();
-      const account = this.ctx.s.credit.promo() ? (on ? 'AppuBot Launch Gift' : 'Launch gift ended') : !on ? 'Launch bonus paused' : this.ctx.s.credit.ended() ? 'Launch bonus ended' : 'Claude launch bonus';
+      const account = t(this.ctx.s.credit.promo() ? (on ? 'main.providers.giftOn' : 'main.providers.giftEnded') : !on ? 'main.providers.bonusPaused' : this.ctx.s.credit.ended() ? 'main.providers.bonusEnded' : 'main.providers.bonusOn');
       return { authStatus: on ? 'authenticated' : 'needs_auth', auth: { state: on ? 'logged_in' : 'logged_out', account, checkedAt: st.auth?.checkedAt ?? Date.now() } };
     }
     const keys = this.readKeys(scope)[id] ?? {};
-    const by = keys.CLAUDE_CODE_OAUTH_TOKEN ? 'Claude Code token' : keys.ANTHROPIC_API_KEY ? 'API key' : null;
+    const by = keys.CLAUDE_CODE_OAUTH_TOKEN ? t('main.providers.byToken') : keys.ANTHROPIC_API_KEY ? t('main.providers.byApiKey') : null;
     if (!by || st.auth?.state === 'logged_in') return {};
     return { authStatus: 'authenticated', auth: { state: 'logged_in', account: by, checkedAt: st.auth?.checkedAt ?? Date.now() } };
   }
@@ -467,14 +469,14 @@ export class ProvidersService {
     if (!this.statuses.get(id)?.authMethods.length) await this.probe(id);
     // the built-in key logins count even for a runtime whose status doesn't list them (a device login keeping Claude's token)
     const method = withBuiltinLogins(id, this.statuses.get(id)?.authMethods ?? []).find((m) => m.id === methodId);
-    if (!method?.vars?.length) throw new RpcError('invalid_params', `${spec.name} has no login "${methodId}" that takes a key.`);
+    if (!method?.vars?.length) throw new RpcError('invalid_params', t('main.providers.noKeyLogin', { name: spec.name, method: methodId }));
     const keep: Record<string, string> = {};
     for (const v of method.vars) {
       const value = values[v.name]?.trim();
       if (value) keep[v.name] = value;
-      else if (!v.optional) throw new RpcError('invalid_params', `Enter ${v.label ?? v.name}.`);
+      else if (!v.optional) throw new RpcError('invalid_params', t('main.providers.enter', { what: v.label ?? v.name }));
     }
-    if (!Object.keys(keep).length) throw new RpcError('invalid_params', `Enter ${method.vars.map((v) => v.label ?? v.name).join(' or ')}.`);
+    if (!Object.keys(keep).length) throw new RpcError('invalid_params', t('main.providers.enter', { what: new Intl.ListFormat(getLocale(), { type: 'disjunction' }).format(method.vars.map((v) => v.label ?? v.name)) }));
     // this login's keys as given now (one left empty is dropped: an Agent Platform key gives way to a project), others kept
     const own = new Set(method.vars.map((v) => v.name));
     const others = Object.fromEntries(Object.entries(this.readKeys(scope)[id] ?? {}).filter(([k]) => !own.has(k)));
@@ -484,7 +486,7 @@ export class ProvidersService {
     if (method.kind === 'agent') return this.agentLogin(spec, method.id, scope);
     const ok = await this.checkSignIn(id, scope);
     await this.refreshScope(id, scope);
-    return ok ? { ok: true, message: `${spec.name} is signed in with your key.` } : { ok: false, message: `${spec.name} didn't start with that key. Check it and try again.` };
+    return ok ? { ok: true, message: t('main.providers.keySignedIn', { name: spec.name }) } : { ok: false, message: t('main.providers.keyFailed', { name: spec.name }) };
   }
 
   async clearKeys(id: string, scope = ''): Promise<{ ok: true }> {
@@ -511,7 +513,7 @@ export class ProvidersService {
   async upsert(p: MethodParams<'providers.upsert'>): Promise<Provider> {
     const isProfile = this.ctx.store.providers.get().some((x) => x.id === p.id && x.profile);
     if (!isProfile && !/^[a-z0-9][a-z0-9._-]{0,40}$/i.test(p.id)) throw new RpcError('invalid_params', 'Provider id must be alphanumeric (dashes allowed)');
-    if (!p.command?.trim()) throw new RpcError('invalid_params', 'Command is required');
+    if (!p.command?.trim()) throw new RpcError('invalid_params', t('main.providers.commandRequired'));
     const builtin = this.ctx.runtime.getProviders().find((s) => s.id === p.id && s.builtin);
     // an agent added from the ACP registry stays one (its switch is saved through here too)
     const fromRegistry = this.ctx.store.providers.get().find((x) => x.id === p.id && x.registry);
@@ -573,7 +575,7 @@ export class ProvidersService {
   async delete(id: string): Promise<{ ok: true }> {
     const custom = this.ctx.store.providers.get().find((x) => x.id === id);
     if (!custom) {
-      if (this.ctx.runtime.getProviders().some((s) => s.id === id)) throw new RpcError('forbidden', 'Built-in providers cannot be deleted');
+      if (this.ctx.runtime.getProviders().some((s) => s.id === id)) throw new RpcError('forbidden', t('main.providers.builtinDelete'));
       throw notFound('Provider', id);
     }
     this.ctx.store.providers.update((l) => l.filter((x) => x.id !== id));
@@ -624,7 +626,7 @@ export class ProvidersService {
   async addProfile(p: MethodParams<'providers.addProfile'>): Promise<Provider> {
     // a built-in, or an agent added from the ACP registry (Antigravity)
     const builtin = this.ctx.runtime.getProviders().find((x) => x.id === p.of && !x.profile);
-    if (!builtin || !PROFILE_HOME_ENV[p.of]) throw new RpcError('invalid_params', 'Only Claude Code, Codex and Google Antigravity can have profiles');
+    if (!builtin || !PROFILE_HOME_ENV[p.of]) throw new RpcError('invalid_params', t('main.providers.profilesOnly'));
     const saved = this.ctx.store.providers.get();
     const taken = new Set([...saved.map((x) => x.id), ...this.ctx.runtime.getProviders().map((x) => x.id)]);
     const slug0 = profileSlug(p.name);
@@ -636,9 +638,9 @@ export class ProvidersService {
     let source: 'appubot' | 'synara' | 'folder';
     if (p.home) {
       home = resolve(p.home.replace(process.platform === 'win32' ? /^~(?=$|[\\/])/ : /^~(?=$|\/)/, this.homeDir()));
-      if (!isAbsolute(home) || !isDirectory(home)) throw new RpcError('invalid_params', `No such folder: ${p.home}`);
+      if (!isAbsolute(home) || !isDirectory(home)) throw new RpcError('invalid_params', t('main.providers.noFolder', { path: p.home }));
       const dupe = saved.find((x) => x.profile && real(x.profile.home) === real(home));
-      if (dupe) throw new RpcError('invalid_params', `That folder is already the profile “${dupe.profile!.name}”`);
+      if (dupe) throw new RpcError('invalid_params', t('main.providers.folderTaken', { name: dupe.profile!.name }));
       source = findProfiles(this.homeDir()).find((f) => real(f.home) === real(home))?.source ?? 'folder';
     } else {
       home = join(this.ctx.paths.dataDir, 'profiles', p.of, slug);
@@ -699,18 +701,18 @@ export class ProvidersService {
       if (method?.kind === 'agent') return this.agentLogin(spec, method.id, scope);
     }
     const cmd = await this.ctx.runtime.authCommand(id, methodId, this.ctx.s.logins.loginEnv(scope));
-    if (!cmd) return { ok: false, message: 'This agent has no terminal login command. Log in with its own CLI, then press Refresh.' };
+    if (!cmd) return { ok: false, message: t('main.providers.noLoginCommand') };
     // the terminal runs the line in the platform's own shell: cmd.exe on Windows, sh syntax elsewhere
     const env = Object.entries(cmd.env).map(([k, v]) => `${k}=${shq(v)}`).join(' ');
     const line = process.platform === 'win32' ? cmdLine(cmd) : `${env ? `env ${env} ` : ''}${[cmd.command, ...cmd.args].map(shq).join(' ')}`;
     await this.ctx.deps.openTerminal(line);
-    if (scope) return { ok: true, message: `Opened ${terminalName()}. Finish logging in there as yourself, then press Check again.` };
+    if (scope) return { ok: true, message: t('main.providers.openedAsYourself', { terminal: terminalName() }) };
     // an agent with a login check of its own is watched until the login lands; another one is checked when asked
     if (!this.statuses.get(id)?.auth && !this.isBuiltinAgent(id)) {
-      return { ok: true, message: `Opened ${terminalName()}. Finish logging in there, then press Check again.` };
+      return { ok: true, message: t('main.providers.openedCheck', { terminal: terminalName() }) };
     }
     this.watchLogin(id);
-    return { ok: true, message: `Opened ${terminalName()}. Finish logging in there; AppuBot notices when you are done.` };
+    return { ok: true, message: t('main.providers.openedNotice', { terminal: terminalName() }) };
   }
 
   /** `id` runs one of AppuBot's built-in agents (a profile of one included): its logins are its CLI's, not its handshake's. */
@@ -735,18 +737,18 @@ export class ProvidersService {
         this.ctx.log.warn(`sign-in to ${spec.id} failed`, errMsg(e));
         await this.refreshScope(spec.id, scope).catch(() => undefined);
         const st = this.statuses.get(spec.id);
-        if (st) this.setStatus({ ...st, lastError: `Sign-in did not finish: ${errMsg(e)}` });
+        if (st) this.setStatus({ ...st, lastError: t('main.providers.signInFailed', { error: errMsg(e) }) });
         this.ctx.bus.emit('providers.updated', this.list());
       },
     );
-    return { ok: true, message: `${spec.name} is opening its sign-in. Finish it in your browser; AppuBot notices when you are done.` };
+    return { ok: true, message: t('main.providers.openingSignIn', { name: spec.name }) };
   }
 
   /** Sign the CLI out (the runtime runs its logout command), then re-check it. */
   async logout(id: string, scope = ''): Promise<{ ok: boolean; message?: string }> {
     const spec = this.ctx.runtime.getProviders().find((s) => s.id === id);
     if (!spec) throw notFound('Provider', id);
-    if (!this.statuses.get(id)?.canLogOut) return { ok: false, message: `${spec.name} can't be logged out from AppuBot. Use its own CLI.` };
+    if (!this.statuses.get(id)?.canLogOut) return { ok: false, message: t('main.providers.cantLogOut', { name: spec.name }) };
     if (!scope) this.stopWatch(id);
     const res = await this.ctx.runtime.logout(id, this.ctx.s.logins.loginEnv(scope));
     if (!res.ok) this.ctx.log.warn(`logout of ${id} failed`, res.message ?? '');
@@ -766,16 +768,16 @@ export class ProvidersService {
     if (!spec) throw notFound('Provider', id);
     const route = this.installRouteOf(spec);
     if (route.kind === 'download' || route.kind === 'installer') return this.installHere(spec, route);
-    if (this.ctx.deps.cloud) return { ok: false, output: `${spec.name} can't be installed on AppuBot Cloud from here yet.` };
-    if (opts.quiet) return { ok: false, output: `${spec.name} can't be installed from here. Install it from Settings › Agents.` };
+    if (this.ctx.deps.cloud) return { ok: false, output: t('main.providers.cloudInstall', { name: spec.name }) };
+    if (opts.quiet) return { ok: false, output: t('main.providers.installElsewhere', { name: spec.name }) };
     if (route.kind === 'needs-node') {
-      return { ok: false, output: `${spec.name} installs with npm, which comes with Node.js, and Node.js isn't on this computer. Install Node.js from nodejs.org, then press Install again.` };
+      return { ok: false, output: t('main.providers.needsNode', { name: spec.name }) };
     }
     if (route.kind === 'none') {
-      return { ok: false, output: process.platform === 'win32' ? `Install ${spec.name} from its website, then press Refresh.` : 'No install command is known for this agent.' };
+      return { ok: false, output: process.platform === 'win32' ? t('main.providers.installFromSite', { name: spec.name }) : t('main.providers.noInstallCommand') };
     }
     await this.ctx.deps.openTerminal(route.line);
-    return { ok: true, output: `Opened ${terminalName()} running: ${route.line}`, terminal: true };
+    return { ok: true, output: t('main.providers.openedRunning', { terminal: terminalName(), command: route.line }), terminal: true };
   }
 
   /**
@@ -802,8 +804,8 @@ export class ProvidersService {
       const installed = !!this.statuses.get(spec.id)?.installed;
       if (!installed) this.ctx.log.warn(`providers: installing ${spec.id} failed`, r.output.slice(-500));
       return installed
-        ? { ok: true, output: free ? `${spec.name} is installed and ready: its free models need no account.` : `${spec.name} is installed. Sign in to start using it.` }
-        : { ok: false, output: r.output.trim() || `${spec.name} didn't install.` };
+        ? { ok: true, output: free ? t('main.providers.installedFree', { name: spec.name }) : t('main.providers.installed', { name: spec.name }) }
+        : { ok: false, output: r.output.trim() || t('main.providers.notInstalled', { name: spec.name }) };
     })().finally(() => { this.installs.delete(spec.id); emit(); });
     this.installs.set(spec.id, job);
     emit();

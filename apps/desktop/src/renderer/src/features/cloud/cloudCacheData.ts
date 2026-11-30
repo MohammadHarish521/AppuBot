@@ -20,6 +20,7 @@
 import type { ComputerStatus, Message, Part, ToolContent, Thread } from '@appubot/protocol';
 import type { ToolCallPart } from '@appubot/chat-core';
 import type { AppState, Conversation } from '../../lib/store';
+import { t } from '../../lib/i18n';
 import { LOCAL_PREFIX, isLocalId, type QueuedSend } from '../../lib/outbox';
 
 const VERSION = 1;
@@ -204,7 +205,7 @@ export function restoreComputer(json: string, now = Date.now()): RestoredCompute
   const outbox = (Array.isArray(d.outbox) ? d.outbox : [])
     .filter((q) => q && typeof q.localId === 'string' && q.localId.startsWith(LOCAL_PREFIX) && typeof q.threadId === 'string')
     // one older than QUEUED_MAX_AGE_MS waits for the person's Try again; the rest go out once the computer answers
-    .map((q): QueuedSend => (q.state === 'failed' || now - q.sentAt > QUEUED_MAX_AGE_MS ? { ...q, state: 'failed', error: q.error ?? 'Not sent' } : { ...q, state: 'queued', error: undefined }));
+    .map((q): QueuedSend => (q.state === 'failed' || now - q.sentAt > QUEUED_MAX_AGE_MS ? { ...q, state: 'failed', error: q.error ?? t('cloud.notSent') } : { ...q, state: 'queued', error: undefined }));
   return { state: { ...stateOf(d), hydrated: true }, outbox, savedAt: d.savedAt };
 }
 
@@ -245,5 +246,5 @@ export function keepInMemory(s: AppState): Partial<AppState> {
 export function syncStripView(l: { computer: 'local' | 'cloud'; cached: boolean; ready: boolean; conn: string; error?: string; late?: boolean }): { text: string } | null {
   if (l.computer !== 'cloud' || !l.cached || l.ready) return null;
   if (!l.late && l.conn !== 'unauthorized' && l.conn !== 'incompatible') return null;
-  return { text: l.error ? `Can’t reach your AppuBot computer: ${l.error}` : 'Can’t reach your AppuBot computer yet. Still trying; this is what it showed last.' };
+  return { text: l.error ? t('cloud.strip.error', { error: l.error }) : t('cloud.strip.late') };
 }

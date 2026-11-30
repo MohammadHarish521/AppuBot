@@ -12,8 +12,10 @@ import { percent, readiness } from '../models';
 import { endVoice, startVoice, useVoiceState } from '../useVoiceConversation';
 import { CallBar } from './CallBar';
 import s from './CallBar.module.css';
+import { t, useT } from '../../../lib/i18n';
 
 export function VoiceBarApp({ botId }: { botId: string }) {
+  useT();
   const { error: bootError } = useGatewayBoot();
   useThemeSync();
   const hydrated = useStore((st) => st.hydrated);
@@ -32,7 +34,7 @@ export function VoiceBarApp({ botId }: { botId: string }) {
 
   useEffect(() => {
     document.documentElement.dataset.view = 'voicebar';
-    document.title = 'AppuBot call';
+    document.title = t('voice.call.windowTitle');
   }, []);
 
   // the call starts once the snapshot is in, on the bot's current thread (none yet: its first message makes it)
@@ -79,15 +81,15 @@ export function VoiceBarApp({ botId }: { botId: string }) {
   const onEnd = useCallback(() => native().voiceBarClose(), []);
 
   const line = needsYou
-    ? { text: `${bot?.name ?? 'Your bot'} needs your OK - open AppuBot`, open: true }
+    ? { text: bot ? t('voice.call.needsOk', { name: bot.name }) : t('voice.call.yourBotNeedsOk'), open: true }
     : bootError
-      ? { text: 'Can’t reach AppuBot', open: true }
+      ? { text: t('voice.call.unreachable'), open: true }
       : voiceError
         ? { text: voiceError, open: status === 'error' }
         : download !== null
-          ? { text: `Getting voice ready… ${percent(download)}`, open: false }
+          ? { text: t('voice.call.gettingReady', { percent: percent(download) }), open: false }
           : status === 'offline'
-            ? { text: 'Reconnecting…', open: false }
+            ? { text: t('common.reconnecting'), open: false }
             : null;
 
   return (

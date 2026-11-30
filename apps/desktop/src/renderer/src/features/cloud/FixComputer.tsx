@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { CloudBackup, CloudComputer, CloudRepair, CloudRepairKind } from '@appubot/protocol';
 import {
-  FIX_DESCRIPTION, FIX_TITLE, REPAIR_KINDS, REPAIR_OPTIONS, RESET_CONFIRM_WORD, backupLabel, defaultResetBackup, resetWarning, upToDateText,
+  REPAIR_KINDS, RESET_CONFIRM_WORD, fixText, repairOptions, backupLabel, defaultResetBackup, resetWarning, upToDateText,
   fixOffer, repairCard, updateLine,
 } from '@appubot/chat-core';
 import { AlertTriangle, Check, CheckCircle2, RefreshCw, RotateCcw, Wrench, XCircle, type IconComponent } from '../../components/ui/icons';
 import { Button, Dialog, Field, Icon, Input, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, Spinner, cn } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
+import { useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 import { SettingRow, SettingsGroup } from '../settings/sections/shared';
 import { busyKey, fixStart, loadBackups, repairComputer, useCloud } from './cloudAccount';
 
@@ -20,7 +22,7 @@ import { busyKey, fixStart, loadBackups, repairComputer, useCloud } from './clou
 const KIND_ICON: Record<CloudRepairKind, IconComponent> = { update: RefreshCw, recover: Wrench, reset: RotateCcw };
 
 /** The section: a running or recent repair's card, then the three actions (for whoever may fix it). */
-export function FixComputerGroup({ computer, team, admin = true, title = FIX_TITLE, inline }: {
+export function FixComputerGroup({ computer, team, admin = true, title = fixText('title'), inline }: {
   computer: CloudComputer | undefined; team?: string; admin?: boolean; title?: string;
   /** just the rows, for a card of the caller's (Settings › Account's Manage) */
   inline?: boolean;
@@ -33,7 +35,7 @@ export function FixComputerGroup({ computer, team, admin = true, title = FIX_TIT
     <>
       {offer.repair ? <RepairProgress repair={offer.repair} /> : null}
       {offer.canFix ? REPAIR_KINDS.map((kind) => {
-        const opt = REPAIR_OPTIONS[kind];
+        const opt = repairOptions()[kind];
         return (
           <SettingRow key={kind} title={opt.title} description={kind === 'update' ? updateLine(offer, version) : `${opt.summary} ${opt.when}`}>
             {kind === 'update' && offer.upToDate
@@ -46,7 +48,7 @@ export function FixComputerGroup({ computer, team, admin = true, title = FIX_TIT
       <RepairDialog kind={open} team={team} version={version} onClose={() => setOpen(null)} />
     </>
   );
-  return inline ? rows : <SettingsGroup title={title} description={FIX_DESCRIPTION}>{rows}</SettingsGroup>;
+  return inline ? rows : <SettingsGroup title={title} description={fixText('description')}>{rows}</SettingsGroup>;
 }
 
 /** A repair as it runs (the step and a bar) or as it ended (the result, what's left to do). */
@@ -80,13 +82,14 @@ export function RepairProgress({ repair }: { repair: CloudRepair }) {
 
 /** What it keeps (✓), then its one note. */
 function Keeps({ kind }: { kind: CloudRepairKind }) {
-  const opt = REPAIR_OPTIONS[kind];
+  const t = useT();
+  const opt = repairOptions()[kind];
   return (
     <div className="space-y-1.5">
-      <h3 className="text-note font-medium text-muted">Kept</h3>
+      <h3 className="text-note font-medium text-muted">{t('cloud.fix.kept')}</h3>
       <ul className="space-y-1">
-        {opt.keeps.map((t) => (
-          <li key={t} className="flex items-start gap-2 text-copy leading-5 text-fg-2"><Icon icon={Check} size={14} className="mt-[3px] shrink-0 text-success" />{t}</li>
+        {opt.keeps.map((k) => (
+          <li key={k} className="flex items-start gap-2 text-copy leading-5 text-fg-2"><Icon icon={Check} size={14} className="mt-[3px] shrink-0 text-success" />{k}</li>
         ))}
       </ul>
       <p className={cn(SETTINGS_ROW_DESCRIPTION, 'pt-1')}>{opt.note}</p>
@@ -99,6 +102,7 @@ function Keeps({ kind }: { kind: CloudRepairKind }) {
  * first) and asks for "reset" typed. One request id per opening, so pressing again after a timeout is the same repair.
  */
 export function RepairDialog({ kind, team, version, onClose }: { kind: CloudRepairKind | null; team?: string; version?: number; onClose: () => void }) {
+  const t = useT();
   const now = useNow();
   const busy = useCloud((s) => !!s.busy[busyKey('repair', team)]);
   const loadingCopies = useCloud((s) => !!s.busy[busyKey('backups', team)]);
@@ -116,7 +120,7 @@ export function RepairDialog({ kind, team, version, onClose }: { kind: CloudRepa
     });
   }, [kind, team]);
   if (!kind) return <Dialog open={false} onClose={onClose} />;
-  const opt = REPAIR_OPTIONS[kind];
+  const opt = repairOptions()[kind];
   const chosen = backups?.find((b) => b.id === picked) ?? null;
   const resetOk = kind !== 'reset' || (!!chosen && typed.trim().toLowerCase() === RESET_CONFIRM_WORD);
   const go = async () => {
@@ -124,17 +128,17 @@ export function RepairDialog({ kind, team, version, onClose }: { kind: CloudRepa
     const r = await repairComputer({ kind, requestId, ...(kind === 'reset' && chosen ? { backupId: chosen.id, confirm: 'reset' as const } : {}) }, team);
     if (r) onClose();
   };
-  const title = kind === 'update' ? 'Update your AppuBot computer?' : kind === 'recover' ? 'Recover your AppuBot computer?' : 'Reset your AppuBot computer?';
+  const title = kind === 'update' ? t('cloud.fix.updateAsk') : kind === 'recover' ? t('cloud.fix.recoverAsk') : t('cloud.fix.resetAsk');
   return (
     <Dialog
       open
       onClose={onClose}
       size="lg"
       title={title}
-      description={`${opt.summary}${kind === 'update' && version !== undefined ? ` It’s on version ${version} now.` : ''} It takes a few minutes; your bots are paused meanwhile and you can keep using this app.`}
+      description={[opt.summary, kind === 'update' && version !== undefined ? t('cloud.fix.version', { version }) : '', t('cloud.fix.takes')].filter(Boolean).join(' ')}
       footer={(
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant={opt.danger ? 'danger' : 'primary'} icon={KIND_ICON[kind]} disabled={!resetOk} loading={busy} onClick={() => void go()}>{opt.confirm}</Button>
         </>
       )}
@@ -143,16 +147,16 @@ export function RepairDialog({ kind, team, version, onClose }: { kind: CloudRepa
         <Keeps kind={kind} />
         {kind === 'reset' ? (
           <div className="space-y-2">
-            <h3 className="text-copy font-medium text-fg">Go back to</h3>
+            <h3 className="text-copy font-medium text-fg">{t('cloud.fix.goBackTo')}</h3>
             {!backups ? (
-              <div className="flex items-center gap-2 text-copy text-muted">{loadingCopies ? <Spinner size={14} /> : null}Reading your saved copies…</div>
+              <div className="flex items-center gap-2 text-copy text-muted">{loadingCopies ? <Spinner size={14} /> : null}{t('cloud.fix.reading')}</div>
             ) : backups.length ? (
-              <div role="radiogroup" aria-label="Saved copies" className="max-h-60 divide-y divide-[var(--ab-hairline)] overflow-y-auto rounded-card border border-[var(--ab-hairline)]">
+              <div role="radiogroup" aria-label={t('cloud.fix.copies')} className="max-h-60 divide-y divide-[var(--ab-hairline)] overflow-y-auto rounded-card border border-[var(--ab-hairline)]">
                 {backups.map((b) => {
                   const l = backupLabel(b, now);
                   const on = b.id === picked;
                   return (
-                    <button key={b.id} type="button" role="radio" aria-checked={on} onClick={() => setPicked(b.id)} className={cn('flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-surface-2', on && 'bg-surface-2')}>
+                    <button key={b.id} type="button" role="radio" aria-checked={on} onClick={() => setPicked(b.id)} className={cn('flex w-full items-center gap-3 px-3.5 py-2.5 text-start hover:bg-surface-2', on && 'bg-surface-2')}>
                       <span className={cn('flex size-4 shrink-0 items-center justify-center rounded-full border', on ? 'border-accent bg-accent text-white' : 'border-fg/30')}>{on ? <Icon icon={Check} size={10} /> : null}</span>
                       <span className="min-w-0 flex-1 text-copy text-fg tabular-nums">{l.title}</span>
                       <span className="shrink-0 text-note text-muted">{l.detail}</span>
@@ -161,14 +165,14 @@ export function RepairDialog({ kind, team, version, onClose }: { kind: CloudRepa
                 })}
               </div>
             ) : (
-              <p className={SETTINGS_ROW_DESCRIPTION}>There’s no saved copy yet: the first one is made tonight.</p>
+              <p className={SETTINGS_ROW_DESCRIPTION}>{t('cloud.fix.none')}</p>
             )}
             {chosen ? (
               <p className="flex items-start gap-2 text-copy leading-5 text-warning"><Icon icon={AlertTriangle} size={14} className="mt-[3px] shrink-0" />{resetWarning(chosen, now)}</p>
             ) : null}
             {chosen ? (
-              <Field label={<>Type <span className="font-mono">{RESET_CONFIRM_WORD}</span> to confirm</>}>
-                <Input value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" placeholder={RESET_CONFIRM_WORD} aria-label="Type reset to confirm" />
+              <Field label={<Trans k="cloud.fix.typeToConfirm" params={{ word: <span className="font-mono">{RESET_CONFIRM_WORD}</span> }} />}>
+                <Input value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" placeholder={RESET_CONFIRM_WORD} aria-label={t('cloud.fix.typeToConfirm', { word: RESET_CONFIRM_WORD })} />
               </Field>
             ) : null}
           </div>

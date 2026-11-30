@@ -6,6 +6,7 @@
 import type { CloudBackup, CloudComputer, CloudRepair, CloudRepairKind, CloudRepairState } from '@appubot/protocol';
 import { clockTime } from './format';
 import { shortDate } from './cloud';
+import { t } from './i18n';
 
 /** how the repair copy names the computer */
 export const FIX_COMPUTER_NAME = 'your AppuBot computer';
@@ -16,6 +17,9 @@ export const RESET_CONFIRM_WORD = 'reset';
 export const FIX_SUPPORT_NOTE = 'If it still won’t work, write to sarthak@appubot.com.';
 /** the unreachable state's suggestion */
 export const UNREACHABLE_FIX_HINT = 'Still not answering? Update it, or Recover it if that doesn’t help.';
+/** the constants above (Reset's typed word stays as it is) in the interface's language */
+export type FixTextKey = 'computerName' | 'title' | 'description' | 'supportNote' | 'unreachableHint';
+export const fixText = (key: FixTextKey): string => t(`shared.repair.${key}`);
 
 export interface RepairOption {
   kind: CloudRepairKind;
@@ -59,18 +63,20 @@ export const REPAIR_OPTIONS: Readonly<Record<CloudRepairKind, RepairOption>> = {
   },
 };
 export const REPAIR_KINDS: readonly CloudRepairKind[] = ['update', 'recover', 'reset'];
+/** `REPAIR_OPTIONS` in the interface's language */
+export function repairOptions(): Record<CloudRepairKind, RepairOption> {
+  const one = (kind: CloudRepairKind): RepairOption => {
+    const o = REPAIR_OPTIONS[kind], k = `shared.repair.${kind}`;
+    return { ...o, title: t(`${k}.title`), confirm: t(`${k}.confirm`), summary: t(`${k}.summary`), when: t(`${k}.when`), note: t(`${k}.note`), keeps: o.keeps.map((_, i) => t(`${k}.keep${i + 1}`)) };
+  };
+  return { update: one('update'), recover: one('recover'), reset: one('reset') };
+}
 
-const STATE_WORDS: Record<CloudRepairState, string> = {
-  queued: 'Getting ready',
-  'backing-up': 'Pausing your bots and saving a copy',
-  rebuilding: 'Rebuilding on the newest version',
-  restoring: 'Putting your files back',
-  starting: 'Starting AppuBot',
-  done: 'Done',
-  failed: 'Didn’t finish',
+const STATE_KEYS: Record<CloudRepairState, string> = {
+  queued: 'queued', 'backing-up': 'backingUp', rebuilding: 'rebuilding', restoring: 'restoring', starting: 'starting', done: 'done', failed: 'failed',
 };
 /** the step's words ("Putting your files back") */
-export function repairStateText(state: CloudRepairState): string { return STATE_WORDS[state]; }
+export function repairStateText(state: CloudRepairState): string { return t(`shared.repair.state.${STATE_KEYS[state]}`); }
 
 /** the steps a kind goes through, in order */
 export function repairSteps(kind: CloudRepairKind): CloudRepairState[] {
@@ -86,7 +92,7 @@ export function repairActive(r: Pick<CloudRepair, 'state'> | null | undefined): 
 export function repairStepText(r: Pick<CloudRepair, 'kind' | 'state'>): string {
   const steps = repairSteps(r.kind);
   const i = steps.indexOf(r.state);
-  return i < 0 ? '' : `Step ${i + 1} of ${steps.length}`;
+  return i < 0 ? '' : t('shared.repair.step', { step: i + 1, count: steps.length });
 }
 
 /** how far it is, 0…1, for a progress bar */
@@ -99,28 +105,32 @@ export function repairFraction(r: Pick<CloudRepair, 'kind' | 'state'>): number {
 
 /** "Recovering your AppuBot computer" / "Updated" / "Reset didn’t finish": the title of the progress card */
 export function repairHeadline(r: Pick<CloudRepair, 'kind' | 'state'>): string {
-  const ing: Record<CloudRepairKind, string> = { update: 'Updating', recover: 'Recovering', reset: 'Resetting' };
-  const ed: Record<CloudRepairKind, string> = { update: 'Updated', recover: 'Recovered', reset: 'Reset' };
-  if (r.state === 'done') return `${ed[r.kind]} ${FIX_COMPUTER_NAME}`;
-  if (r.state === 'failed') return `${REPAIR_OPTIONS[r.kind].title} didn’t finish`;
-  return `${ing[r.kind]} ${FIX_COMPUTER_NAME}`;
+  if (r.state === 'done') return t(`shared.repair.${r.kind}.done`);
+  if (r.state === 'failed') return t(`shared.repair.${r.kind}.failed`);
+  return t(`shared.repair.${r.kind}.running`);
 }
 
 /** a saved copy's date and time ("4 Nov, 02:10"), with "Last night" / "Today" where it fits */
 export function backupWhen(createdAt: number, now = Date.now()): string {
+  return whenText(createdAt, now, false);
+}
+
+/** `backupWhen`, inside a sentence ("last night, 02:10") when `inSentence` */
+function whenText(createdAt: number, now: number, inSentence: boolean): string {
   const d = new Date(createdAt), n = new Date(now);
   const day = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
   const yesterday = new Date(now - 86_400_000);
   const time = clockTime(createdAt);
   // a nightly copy taken in the small hours is "last night" once the morning has come; yesterday evening's too
-  if (day(d) === day(n)) return `${d.getHours() < 5 && n.getHours() >= 5 ? 'Last night' : 'Today'}, ${time}`;
-  if (day(d) === day(yesterday)) return `${d.getHours() >= 18 ? 'Last night' : 'Yesterday'}, ${time}`;
-  return `${shortDate(createdAt, now)}, ${time}`;
+  const named = day(d) === day(n) ? (d.getHours() < 5 && n.getHours() >= 5 ? 'lastNight' : 'today')
+    : day(d) === day(yesterday) ? (d.getHours() >= 18 ? 'lastNight' : 'yesterday') : null;
+  if (named) return t(`shared.repair.when.${named}${inSentence ? 'Mid' : ''}`, { time });
+  return t('shared.repair.when.date', { date: shortDate(createdAt, now), time });
 }
 
 /** a saved copy in a list: "Last night, 02:10" and what kind it is */
 export function backupLabel(b: Pick<CloudBackup, 'kind' | 'createdAt'>, now = Date.now()): { title: string; detail: string } {
-  return { title: backupWhen(b.createdAt, now), detail: b.kind === 'nightly' ? 'Nightly copy' : 'Saved on demand' };
+  return { title: backupWhen(b.createdAt, now), detail: b.kind === 'nightly' ? t('shared.repair.nightly') : t('shared.repair.onDemand') };
 }
 
 /** the copy Reset starts on: the newest nightly, else the newest of any */
@@ -131,23 +141,24 @@ export function defaultResetBackup<B extends Pick<CloudBackup, 'kind' | 'created
 
 /** Reset's warning, naming the copy: everything after it is lost */
 export function resetWarning(b: Pick<CloudBackup, 'createdAt'>, now = Date.now()): string {
-  return `Anything after ${backupWhen(b.createdAt, now).replace(/^Today/, 'today').replace(/^Last night/, 'last night').replace(/^Yesterday/, 'yesterday')} is lost: new chats, files, bots, memory, and agents or sign-ins added since.`;
+  return t('shared.repair.resetWarning', { when: whenText(b.createdAt, now, true) });
 }
 
 /** the line under a finished or failed repair */
 export function repairResultText(r: Pick<CloudRepair, 'kind' | 'state' | 'message' | 'backup' | 'toVersion'>, now = Date.now()): string {
-  if (r.state === 'failed') return `${r.message ? `${r.message.replace(/\.$/, '')}. ` : ''}Your saved copies are all still there, so you can try again. ${FIX_SUPPORT_NOTE}`;
+  if (r.state === 'failed') return `${r.message ? `${r.message.replace(/\.$/, '')}. ` : ''}${t('shared.repair.failedResult', { support: fixText('supportNote') })}`;
   if (r.state !== 'done') return '';
   if (r.message) return r.message;
-  if (r.kind === 'update') return r.toVersion ? `It’s on version ${r.toVersion}, with everything as it was.` : 'It’s on the newest version, with everything as it was.';
+  if (r.kind === 'update') return r.toVersion ? t('shared.repair.result.updatedTo', { version: r.toVersion }) : t('shared.repair.result.updated');
   const when = r.backup ? backupWhen(r.backup.createdAt, now) : '';
-  return r.kind === 'reset' ? `It’s back to the copy from ${when}, on the newest version.` : `It’s rebuilt on the newest version${when ? `, with your files from ${when}` : ''}.`;
+  if (r.kind === 'reset') return t('shared.repair.result.reset', { when });
+  return when ? t('shared.repair.result.recoveredFrom', { when }) : t('shared.repair.result.recovered');
 }
 
 /** what is still to do after a repair: only a Reset leaves something (what came after its copy) */
 export function repairAfterNote(r: Pick<CloudRepair, 'kind' | 'state'>): string {
   if (r.state !== 'done' || r.kind !== 'reset') return '';
-  return 'Agents installed or signed in after that copy need installing or signing in again (Settings › Agents).';
+  return t('shared.repair.afterReset');
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -179,22 +190,22 @@ export function fixOffer(c: CloudComputer | undefined | null, admin: boolean): F
   if (!c?.fix || !c.computer || NOT_FIXABLE.has(c.state)) return { show: false, canFix: false, running: false, upToDate: false };
   const running = repairActive(c.repair);
   const out: FixOffer = { show: admin || running, canFix: admin, running, upToDate: c.fix.upToDate, ...(c.fix.latestVersion !== undefined ? { latestVersion: c.fix.latestVersion } : {}), ...(c.repair ? { repair: c.repair } : {}) };
-  if (running) out.note = 'One fix at a time: wait for this one to finish.';
-  else if (!admin) out.note = 'Only the team’s admins can fix its computer.';
+  if (running) out.note = t('shared.repair.oneAtATime');
+  else if (!admin) out.note = t('shared.repair.adminsOnly');
   return out;
 }
 
 /** what the Update row shows in its button's place when there's nothing to do: "Up to date · version 14" */
 export function upToDateText(version?: number): string {
-  return version !== undefined ? `Up to date · version ${version}` : 'Up to date';
+  return version !== undefined ? t('shared.repair.upToDateVersion', { version }) : t('shared.repair.upToDate');
 }
 
 /** the Update row's line: the version it moves to, or (up to date, `upToDateText` beside it) what Update does */
 export function updateLine(o: Pick<FixOffer, 'upToDate' | 'latestVersion'>, version?: number): string {
-  if (o.upToDate) return REPAIR_OPTIONS.update.summary;
+  if (o.upToDate) return t('shared.repair.update.summary');
   return o.latestVersion !== undefined && version !== undefined && version !== o.latestVersion
-    ? `Version ${version} → ${o.latestVersion}. ${REPAIR_OPTIONS.update.when}`
-    : `${REPAIR_OPTIONS.update.summary} ${REPAIR_OPTIONS.update.when}`;
+    ? t('shared.repair.versionLine', { from: version, to: o.latestVersion, when: t('shared.repair.update.when') })
+    : t('shared.repair.summaryLine', { summary: t('shared.repair.update.summary'), when: t('shared.repair.update.when') });
 }
 
 export interface RepairCard {
@@ -217,7 +228,7 @@ export function repairCard(r: CloudRepair, now = Date.now()): RepairCard {
   const step = tone === 'running' ? [repairStateText(r.state), repairStepText(r)].filter(Boolean).join(' · ') : '';
   return {
     headline: repairHeadline(r), step, fraction: repairFraction(r), tone,
-    backupLine: r.backup && r.kind !== 'update' ? `Files from the copy saved ${backupWhen(r.backup.createdAt, now).replace(/^(Today|Last night|Yesterday)/, (m) => m.toLowerCase())}` : '',
+    backupLine: r.backup && r.kind !== 'update' ? t('shared.repair.backupLine', { when: whenText(r.backup.createdAt, now, true) }) : '',
     notes: r.notes, result: repairResultText(r, now), after: repairAfterNote(r),
   };
 }

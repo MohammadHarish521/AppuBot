@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { newId, providerBase, slugify, type MethodParams, type MethodResult, type ModelEndpoint } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
+import { t } from '../i18n';
 
 interface StoredEndpoint extends Omit<ModelEndpoint, 'keySaved'> {
   apiKey?: string;
@@ -26,8 +27,8 @@ const OPENCODE_PROVIDERS = new Set([
 /** `http(s)://host[:port]/path` without a trailing slash, else an error worded for people. */
 export function cleanBaseUrl(raw: string): string {
   let url: URL;
-  try { url = new URL(raw.trim()); } catch { throw new RpcError('invalid_params', 'Enter the server’s address, like http://127.0.0.1:11434/v1.'); }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new RpcError('invalid_params', 'The address should start with http:// or https://.');
+  try { url = new URL(raw.trim()); } catch { throw new RpcError('invalid_params', t('main.modelEndpoints.enterAddress', { example: 'http://127.0.0.1:11434/v1' })); }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new RpcError('invalid_params', t('main.modelEndpoints.scheme'));
   url.hash = '';
   url.search = '';
   return url.toString().replace(/\/+$/, '');
@@ -107,13 +108,13 @@ export class ModelEndpointsService {
         headers: { accept: 'application/json', ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
       });
-      if (res.status === 401 || res.status === 403) return { ok: false, models: [], error: 'The server refused: check the API key.' };
-      if (!res.ok) return { ok: false, models: [], error: `The server answered ${res.status}. Check the address.` };
+      if (res.status === 401 || res.status === 403) return { ok: false, models: [], error: t('main.modelEndpoints.refused') };
+      if (!res.ok) return { ok: false, models: [], error: t('main.modelEndpoints.status', { status: res.status }) };
       const models = modelIds(await res.json());
-      return models.length ? { ok: true, models } : { ok: false, models: [], error: 'The server lists no chat models yet.' };
+      return models.length ? { ok: true, models } : { ok: false, models: [], error: t('main.modelEndpoints.noModels') };
     } catch (e) {
       const msg = errMsg(e);
-      return { ok: false, models: [], error: /abort|timeout/i.test(msg) ? 'The server didn’t answer. Is it running?' : /ECONNREFUSED|fetch failed/i.test(msg) ? 'Nothing answers at that address. Is the server running?' : msg };
+      return { ok: false, models: [], error: /abort|timeout/i.test(msg) ? t('main.modelEndpoints.timeout') : /ECONNREFUSED|fetch failed/i.test(msg) ? t('main.modelEndpoints.nothingThere') : msg };
     }
   }
 
@@ -172,7 +173,7 @@ export class ModelEndpointsService {
       writeFileSync(file, JSON.stringify(items, null, 2), { mode: 0o600 });
       chmodSync(file, 0o600);
     } catch (e) {
-      throw new RpcError('internal', `Could not save the endpoint: ${errMsg(e)}`);
+      throw new RpcError('internal', t('main.modelEndpoints.saveFailed', { error: errMsg(e) }));
     }
   }
 }

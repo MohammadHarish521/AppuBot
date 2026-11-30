@@ -7,6 +7,7 @@
  * Every address a server names must be https (a loopback http one only where `loopback` says so: tests).
  */
 import { accountOf, rpcAnswer } from './composioConnect';
+import { t } from '../i18n';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const CALL_TIMEOUT_MS = 30_000;
@@ -102,9 +103,9 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
   /** An address a server named: https, or loopback http where allowed. */
   const safe = (raw: unknown, what: string): string => {
     let u: URL;
-    try { u = new URL(String(raw)); } catch { throw new Error(`${what} isn't an address`); }
+    try { u = new URL(String(raw)); } catch { throw new Error(t('main.mcpRemote.notAddress', { what })); }
     const loop = opts.loopback && u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost');
-    if (u.protocol !== 'https:' && !loop) throw new Error(`${what} isn't an https address`);
+    if (u.protocol !== 'https:' && !loop) throw new Error(t('main.mcpRemote.notHttps', { what }));
     return u.toString();
   };
 
@@ -152,7 +153,7 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
     if (!s) {
       s = (async () => {
         const r = await initialize(url, token);
-        if (!r.ok) throw await failure(r, "The app's server didn't answer");
+        if (!r.ok) throw await failure(r, t('main.mcpRemote.serverNoAnswer'));
         const sid = r.headers.get('mcp-session-id') ?? undefined;
         const text = await r.text().catch(() => '');
         // the version the server settled on is the one every later request names
@@ -176,17 +177,17 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
       const id = nextId++;
       const r = await post(url, token, { jsonrpc: '2.0', id, method, params }, s, ms);
       if ((r.status === 404 || r.status === 400) && s.sid && attempt === 0) { await r.text().catch(() => ''); sessions.delete(key(url, token)); continue; }
-      if (!r.ok) throw await failure(r, "The app's server didn't answer");
+      if (!r.ok) throw await failure(r, t('main.mcpRemote.serverNoAnswer'));
       const body = await r.text();
       const msg = rpcAnswer(body.length > ANSWER_MAX_CHARS * 2 ? body.slice(0, ANSWER_MAX_CHARS * 2) : body, r.headers.get('content-type'), id);
-      if (!msg) throw new Error("The app's server sent no answer");
+      if (!msg) throw new Error(t('main.mcpRemote.sentNoAnswer'));
       if (msg.error) throw new Error(msg.error.message ?? 'the call failed');
       return msg.result ?? {};
     }
   };
 
   const tokensOf = (j: Record<string, unknown>): RemoteTokens => {
-    if (typeof j.access_token !== 'string' || !j.access_token) throw new Error('the app sent no access token');
+    if (typeof j.access_token !== 'string' || !j.access_token) throw new Error(t('main.mcpRemote.noAccessToken'));
     const expiresIn = typeof j.expires_in === 'number' ? j.expires_in : Number(j.expires_in);
     return {
       accessToken: j.access_token,
@@ -203,44 +204,44 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
     if (client.clientSecret && client.authMethod === 'client_secret_basic') {
       headers.authorization = `Basic ${Buffer.from(`${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.clientSecret)}`).toString('base64')}`;
     } else if (client.clientSecret) body.set('client_secret', client.clientSecret);
-    const r = await fetchImpl(safe(at.tokenUrl, 'The token address'), { method: 'POST', headers, body, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
+    const r = await fetchImpl(safe(at.tokenUrl, t('main.mcpRemote.tokenAddress')), { method: 'POST', headers, body, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
     if (!r.ok) throw await failure(r, what);
     return tokensOf(await r.json() as Record<string, unknown>);
   };
 
   return {
     async signIn(url) {
-      const r = await initialize(safe(url, "The app's address"), undefined);
+      const r = await initialize(safe(url, t('main.mcpRemote.appAddress')), undefined);
       await r.text().catch(() => '');
       if (r.ok) return null;
-      if (r.status !== 401 && r.status !== 403) throw new RemoteHttpError(r.status, `The app's server didn't answer (HTTP ${r.status})`);
+      if (r.status !== 401 && r.status !== 403) throw new RemoteHttpError(r.status, t('main.mcpRemote.serverNoAnswerStatus', { status: r.status }));
       const said = challengeParams(r.headers.get('www-authenticate'));
       let meta: Record<string, unknown> | undefined;
       for (const u of resourceMetadataUrls(url, said.resource_metadata)) {
-        try { meta = await getJson(safe(u, "The app's description")); } catch { meta = undefined; }
+        try { meta = await getJson(safe(u, t('main.mcpRemote.appDescription'))); } catch { meta = undefined; }
         if (meta) break;
       }
       const issuer = strings(meta?.authorization_servers)[0] ?? new URL(url).origin;
       let as: Record<string, unknown> | undefined;
-      for (const u of issuerMetadataUrls(safe(issuer, "The app's sign-in"))) {
+      for (const u of issuerMetadataUrls(safe(issuer, t('main.mcpRemote.appSignIn')))) {
         const j = await getJson(u);
         if (j && typeof j.authorization_endpoint === 'string' && typeof j.token_endpoint === 'string') { as = j; break; }
       }
-      if (!as) throw new Error("the app's server doesn't say where to sign in");
+      if (!as) throw new Error(t('main.mcpRemote.noSignInPlace'));
       // what to ask for: what the refusal named, else what the server lists for itself; a refresh token where one is offered
       const asked = said.scope ? said.scope.split(/\s+/).filter(Boolean) : strings(meta?.scopes_supported);
       const scopes = strings(as.scopes_supported).includes('offline_access') && !asked.includes('offline_access') ? [...asked, 'offline_access'] : asked;
       return {
         resource: typeof meta?.resource === 'string' && meta.resource ? meta.resource : url,
-        authorizeUrl: safe(as.authorization_endpoint, 'The sign-in page'),
-        tokenUrl: safe(as.token_endpoint, 'The token address'),
-        ...(typeof as.registration_endpoint === 'string' && as.registration_endpoint ? { registerUrl: safe(as.registration_endpoint, 'The registration address') } : {}),
+        authorizeUrl: safe(as.authorization_endpoint, t('main.mcpRemote.signInPage')),
+        tokenUrl: safe(as.token_endpoint, t('main.mcpRemote.tokenAddress')),
+        ...(typeof as.registration_endpoint === 'string' && as.registration_endpoint ? { registerUrl: safe(as.registration_endpoint, t('main.mcpRemote.registrationAddress')) } : {}),
         scopes,
       };
     },
 
     async register(at, redirectUri) {
-      if (!at.registerUrl) throw new Error("the app doesn't take apps that register themselves");
+      if (!at.registerUrl) throw new Error(t('main.mcpRemote.noSelfRegister'));
       const r = await fetchImpl(at.registerUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -250,9 +251,9 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
         }),
         signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
-      if (!r.ok) throw await failure(r, "The app didn't register AppuBot");
+      if (!r.ok) throw await failure(r, t('main.mcpRemote.noRegister'));
       const j = await r.json() as { client_id?: unknown; client_secret?: unknown; token_endpoint_auth_method?: unknown };
-      if (typeof j.client_id !== 'string' || !j.client_id) throw new Error('the app sent no client id');
+      if (typeof j.client_id !== 'string' || !j.client_id) throw new Error(t('main.mcpRemote.noClientId'));
       const clientSecret = typeof j.client_secret === 'string' && j.client_secret ? j.client_secret : undefined;
       const said = typeof j.token_endpoint_auth_method === 'string' ? j.token_endpoint_auth_method : '';
       return { clientId: j.client_id, ...(clientSecret ? { clientSecret } : {}), authMethod: !clientSecret ? 'none' : said === 'client_secret_basic' ? said : 'client_secret_post' };
@@ -270,11 +271,11 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
     },
 
     exchange({ at, client, redirectUri, code, verifier }) {
-      return tokenRequest(at, client, { grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier }, "The app didn't finish the sign-in");
+      return tokenRequest(at, client, { grant_type: 'authorization_code', code, redirect_uri: redirectUri, code_verifier: verifier }, t('main.mcpRemote.noFinish'));
     },
 
     refresh({ at, client, refreshToken }) {
-      return tokenRequest(at, client, { grant_type: 'refresh_token', refresh_token: refreshToken }, "The app didn't renew the sign-in");
+      return tokenRequest(at, client, { grant_type: 'refresh_token', refresh_token: refreshToken }, t('main.mcpRemote.noRenew'));
     },
 
     async listTools(url, token) {

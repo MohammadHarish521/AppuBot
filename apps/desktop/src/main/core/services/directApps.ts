@@ -17,6 +17,7 @@ import type { JsonFile, StoredApps, StoredDirectApp } from '../store';
 import { errMsg, RpcError } from '../util';
 import { pkce } from './composioConnect';
 import { RemoteHttpError, remoteMcp, type RemoteMcp, type RemoteSignIn, type RemoteTool } from './mcpRemote';
+import { t } from '../i18n';
 
 export interface DirectAppDef {
   slug: string;
@@ -162,7 +163,7 @@ export class DirectApps {
 
   private def(slug: string): DirectAppDef {
     const d = this.bySlug.get(slug);
-    if (!d) throw new RpcError('not_found', `No app called “${slug}”.`);
+    if (!d) throw new RpcError('not_found', t('main.directApps.noApp', { slug }));
     return d;
   }
 
@@ -183,15 +184,15 @@ export class DirectApps {
     let at: RemoteSignIn | null = null;
     if (d.auth !== 'none') {
       // the page returns to this computer's own address, which another device's browser can't reach
-      if (onCaller) throw new RpcError('unsupported', `Add ${d.name} in AppuBot on the computer itself: its sign-in page comes back to that computer.`);
+      if (onCaller) throw new RpcError('unsupported', t('main.directApps.addOnComputer', { name: d.name }));
       try { at = await this.api.signIn(d.url); }
-      catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`); }
+      catch (e) { throw new RpcError('apps_unavailable', t('main.directApps.unreachable', { name: d.name, error: errMsg(e) })); }
     }
     if (!at) {
       try { this.tools.set(slug, { at: Date.now(), list: await this.api.listTools(d.url) }); }
-      catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`); }
+      catch (e) { throw new RpcError('apps_unavailable', t('main.directApps.unreachable', { name: d.name, error: errMsg(e) })); }
       this.save(slug, { addedAt: Date.now(), open: true });
-      this.ctx.s.notifications.notify({ title: `${d.name} added`, body: 'Your bots can use it now.', level: 'success', native: false });
+      this.ctx.s.notifications.notify({ title: t('notify.directApps.addedTitle', { name: d.name }), body: t('notify.composio.connectedBody'), level: 'success', native: false });
       this.changed();
       return {};
     }
@@ -200,7 +201,7 @@ export class DirectApps {
     let client = before?.client?.redirectUri === redirectUri && before.at?.tokenUrl === at.tokenUrl ? before.client : undefined;
     if (!client) {
       try { client = { ...await this.api.register(at, redirectUri), redirectUri }; }
-      catch (e) { throw new RpcError('apps_unavailable', `${d.name} didn't let AppuBot sign in: ${errMsg(e)}`); }
+      catch (e) { throw new RpcError('apps_unavailable', t('main.connectors.signInRefused', { name: d.name, error: errMsg(e) })); }
       this.save(slug, { ...before, addedAt: before?.addedAt ?? Date.now(), client, at });
     }
     // a second click starts the sign-in over
@@ -209,7 +210,7 @@ export class DirectApps {
     const state = randomBytes(16).toString('hex');
     const timer = setTimeout(() => {
       if (!this.signIns.delete(state)) return;
-      this.ctx.s.notifications.notify({ title: `${d.name} wasn't connected`, body: 'The sign-in page was left unfinished. Add it again to try once more.', level: 'info', native: false });
+      this.ctx.s.notifications.notify({ title: t('notify.composio.wasntConnectedTitle', { name: d.name }), body: t('notify.composio.leftUnfinishedBody'), level: 'info', native: false });
       this.changed();
     }, SIGN_IN_TIMEOUT_MS);
     timer.unref?.();
@@ -232,14 +233,14 @@ export class DirectApps {
     try { tokens = await this.api.exchange({ at: s.at, client: s.client, redirectUri: s.client.redirectUri, code: q.code, verifier: s.verifier }); }
     catch (e) {
       this.ctx.log.warn(`apps: the ${d.name} sign-in did not finish`, errMsg(e));
-      this.ctx.s.notifications.notify({ title: `${d.name} isn't connected`, body: `The sign-in did not finish: ${errMsg(e)}`.slice(0, 240), level: 'warning' });
+      this.ctx.s.notifications.notify({ title: t('notify.composio.notConnectedTitle', { name: d.name }), body: t('notify.directApps.notFinishedWhy', { error: errMsg(e) }).slice(0, 240), level: 'warning' });
       this.changed();
       return false;
     }
     const { account, ...kept } = tokens;
     this.save(s.slug, { addedAt: this.stored(s.slug)?.addedAt ?? Date.now(), client: s.client, at: s.at, tokens: kept, ...(account ? { account } : {}) });
     this.tools.delete(s.slug);
-    this.ctx.s.notifications.notify({ title: `${d.name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
+    this.ctx.s.notifications.notify({ title: t('notify.composio.connectedTitle', { name: d.name }), body: t('notify.composio.connectedBody'), level: 'success', native: false });
     this.ctx.deps.showApp?.();
     this.changed();
     // its tools are read now, so the first search doesn't wait for them
@@ -264,7 +265,7 @@ export class DirectApps {
     if (s && !s.expired) {
       this.save(d.slug, { ...s, expired: true });
       this.ctx.log.warn(`apps: the ${d.name} sign-in ended`);
-      this.ctx.s.notifications.notify({ title: `${d.name} needs connecting again`, body: 'Its sign-in ended. Connect it again in Apps.', level: 'warning', native: false });
+      this.ctx.s.notifications.notify({ title: t('notify.directApps.reconnectTitle', { name: d.name }), body: t('notify.directApps.reconnectBody'), level: 'warning', native: false });
       this.changed();
     }
     return new RpcError('apps_unavailable', `${d.name}'s sign-in ended: ask the user to connect it again in AppuBot → Apps.`);

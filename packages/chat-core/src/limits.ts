@@ -21,7 +21,8 @@
  * (https://github.com/hardbeat920/monocode, MIT, Copyright (c) 2026 Nick), as is the "low" threshold.
  */
 import { LIMIT_LOW_LEFT, type CloudCredit, type LimitScope, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
-import { clockHours, clockTime } from './format';
+import { clockHours, clockTime, joinList } from './format';
+import { intlLocale, t as tr } from './i18n';
 
 export const SESSION_WINDOW_MINUTES = 300;
 export const DAILY_WINDOW_MINUTES = 1_440;
@@ -57,17 +58,19 @@ function epochMs(value: number): number | undefined {
 
 /** "47m", "3h 54m", "6d 7h" (floored), "now" once past. */
 export function formatResetDuration(ms: number): string {
-  if (ms <= 0) return 'now';
+  if (ms <= 0) return tr('shared.time.now');
   const mins = Math.floor(ms / 60_000);
-  if (mins < 60) return `${mins}m`;
+  const m = (n: number) => tr('shared.time.minutes', { count: n });
+  const hr = (n: number) => tr('shared.time.hours', { count: n });
+  if (mins < 60) return m(mins);
   const hours = Math.floor(mins / 60);
   const rem = mins % 60;
   if (hours >= 24) {
-    const days = Math.floor(hours / 24);
+    const days = tr('shared.time.days', { count: Math.floor(hours / 24) });
     const h = hours % 24;
-    return h > 0 ? `${days}d ${h}h` : `${days}d`;
+    return h > 0 ? `${days} ${hr(h)}` : days;
   }
-  return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`;
+  return rem > 0 ? `${hr(hours)} ${m(rem)}` : hr(hours);
 }
 
 export type WindowKind = 'session' | 'daily' | 'weekly' | 'monthly';
@@ -83,24 +86,24 @@ export function classifyWindowMinutes(minutes: number | undefined): WindowKind |
 /** "5-hour", "Day", "Week", "Month", else "<n>-hour" / "<n>-day" */
 export function windowLabel(minutes: number | undefined): string {
   switch (classifyWindowMinutes(minutes)) {
-    case 'session': return '5-hour';
-    case 'daily': return 'Day';
-    case 'weekly': return 'Week';
-    case 'monthly': return 'Month';
+    case 'session': return tr('shared.limit.fiveHour');
+    case 'daily': return tr('shared.limit.day');
+    case 'weekly': return tr('shared.limit.week');
+    case 'monthly': return tr('shared.limit.month');
   }
-  if (minutes === undefined) return 'Limit';
-  if (minutes % 1440 === 0) return `${minutes / 1440}-day`;
-  if (minutes % 60 === 0) return `${minutes / 60}-hour`;
-  return `${minutes}-min`;
+  if (minutes === undefined) return tr('shared.limit.limit');
+  if (minutes % 1440 === 0) return tr('shared.limit.nDay', { count: minutes / 1440 });
+  if (minutes % 60 === 0) return tr('shared.limit.nHour', { count: minutes / 60 });
+  return tr('shared.limit.nMin', { count: minutes });
 }
 
 /** the plan line's short word: "5h", "Week", "Month", "Day" */
 export function windowShortLabel(w: Pick<LimitWindow, 'minutes' | 'label'>): string {
   switch (classifyWindowMinutes(w.minutes)) {
-    case 'session': return '5h';
-    case 'daily': return 'Day';
-    case 'weekly': return 'Week';
-    case 'monthly': return 'Month';
+    case 'session': return tr('shared.limit.fiveHourShort');
+    case 'daily': return tr('shared.limit.day');
+    case 'weekly': return tr('shared.limit.week');
+    case 'monthly': return tr('shared.limit.month');
   }
   return w.label.split(' · ')[0] ?? w.label;
 }
@@ -153,18 +156,18 @@ export function limitsFromClaudeUsage(providerId: string, res: ClaudeUsageRespon
     const resetsAt = parseResetTimestamp(w.resets_at ?? undefined);
     windows.push({ id, label, minutes, usedPercent: clamp(used), ...(resetsAt ? { resetsAt } : {}), scope, ...(models ? { models } : {}) });
   };
-  add('five_hour', '5-hour', SESSION_WINDOW_MINUTES, { kind: 'all' }, rl.five_hour);
-  add('seven_day', 'Week', WEEKLY_WINDOW_MINUTES, { kind: 'all' }, rl.seven_day);
+  add('five_hour', tr('shared.limit.fiveHour'), SESSION_WINDOW_MINUTES, { kind: 'all' }, rl.five_hour);
+  add('seven_day', tr('shared.limit.week'), WEEKLY_WINDOW_MINUTES, { kind: 'all' }, rl.seven_day);
   const scoped = rl.model_scoped ?? [];
   if (scoped.length) {
     for (const m of scoped) {
       const family = str(m.display_name)?.toLowerCase();
       if (!family) continue;
-      add(`model:${family}`, `Week · ${titled(family)}`, WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, m);
+      add(`model:${family}`, tr('shared.limit.weekOf', { model: titled(family) }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, m);
     }
   } else {
-    add('seven_day_opus', 'Week · Opus', WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['opus'] }, rl.seven_day_opus);
-    add('seven_day_sonnet', 'Week · Sonnet', WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['sonnet'] }, rl.seven_day_sonnet);
+    add('seven_day_opus', tr('shared.limit.weekOf', { model: 'Opus' }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['opus'] }, rl.seven_day_opus);
+    add('seven_day_sonnet', tr('shared.limit.weekOf', { model: 'Sonnet' }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['sonnet'] }, rl.seven_day_sonnet);
   }
   const x = rl.extra_usage;
   const extra = x
@@ -211,23 +214,23 @@ export function applyClaudeRateLimit(prev: ProviderLimits | undefined, providerI
   };
   const perModel = (id: string, utilization: number | undefined, resetsAt: number | undefined, status: string | undefined) => {
     if (!family) return;
-    put(id, `Week · ${titled(family)}`, WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, utilization, resetsAt, status);
+    put(id, tr('shared.limit.weekOf', { model: titled(family) }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, utilization, resetsAt, status);
   };
   const unified = info.unifiedWindows;
   if (unified && typeof unified === 'object') {
     for (const [key, w] of Object.entries(unified)) {
       if (!w) continue;
-      if (key === 'five_hour') put('five_hour', '5-hour', SESSION_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
-      else if (key === 'seven_day') put('seven_day', 'Week', WEEKLY_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
+      if (key === 'five_hour') put('five_hour', tr('shared.limit.fiveHour'), SESSION_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
+      else if (key === 'seven_day') put('seven_day', tr('shared.limit.week'), WEEKLY_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
       else if (key === 'seven_day_overage_included') perModel(`model:${family}`, w.utilization, w.resetsAt, w.status);
     }
   } else if (info.rateLimitType) {
     const t = info.rateLimitType;
-    if (t === 'five_hour') put('five_hour', '5-hour', SESSION_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
-    else if (t === 'seven_day') put('seven_day', 'Week', WEEKLY_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
+    if (t === 'five_hour') put('five_hour', tr('shared.limit.fiveHour'), SESSION_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
+    else if (t === 'seven_day') put('seven_day', tr('shared.limit.week'), WEEKLY_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
     else if (t === 'seven_day_opus' || t === 'seven_day_sonnet') {
       const fam = t.slice('seven_day_'.length);
-      put(fam === 'opus' ? 'seven_day_opus' : 'seven_day_sonnet', `Week · ${titled(fam)}`, WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [fam] }, info.utilization, info.resetsAt, info.status);
+      put(fam === 'opus' ? 'seven_day_opus' : 'seven_day_sonnet', tr('shared.limit.weekOf', { model: titled(fam) }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [fam] }, info.utilization, info.resetsAt, info.status);
     } else if (t === 'seven_day_overage_included') perModel(`model:${family}`, info.utilization, info.resetsAt, info.status);
   }
   // the binding window is refused: whatever the number said, it is used up until its reset
@@ -384,7 +387,7 @@ export function limitsFromGrok(providerId: string, res: unknown, now = Date.now(
     const type = str(period.type ?? period.periodType)?.toLowerCase();
     const span = start && end && end > start ? Math.round((end - start) / 60_000) : undefined;
     const minutes = span ?? (type?.includes('week') ? WEEKLY_WINDOW_MINUTES : type?.includes('month') ? MONTHLY_WINDOW_MINUTES : undefined);
-    const label = type?.includes('week') ? 'Week' : type?.includes('month') ? 'Month' : windowLabel(minutes);
+    const label = type?.includes('week') ? tr('shared.limit.week') : type?.includes('month') ? tr('shared.limit.month') : windowLabel(minutes);
     windows.push({ id: 'grok:period', label, ...(minutes ? { minutes } : {}), usedPercent: clamp(used), ...(end ? { resetsAt: end } : {}), scope: { kind: 'all' } });
   }
   const plan = str(rec(res)?.subscription_tier ?? config?.planName ?? config?.plan ?? config?.tier);
@@ -419,12 +422,12 @@ export function limitsFromCursor(providerId: string, usage: unknown, planInfo: u
     const api = num(plan.apiPercentUsed);
     const total = num(plan.totalPercentUsed);
     const listed = Array.isArray(top.autoBucketModels) ? top.autoBucketModels.filter((m): m is string => typeof m === 'string' && !!m.trim()) : [];
-    const cycle = minutes ? windowLabel(minutes) : 'Billing cycle';
+    const cycle = minutes ? windowLabel(minutes) : tr('shared.limit.billingCycle');
     const base = { ...(minutes ? { minutes } : {}), ...(resetsAt ? { resetsAt } : {}) };
     const split = !merged && (auto !== undefined || api !== undefined);
     if (split) {
-      if (auto !== undefined) windows.push({ id: 'cursor:auto', label: `${cycle} · Included models`, ...base, usedPercent: clamp(auto), scope: { kind: 'models', slugs: listed.length ? listed : CURSOR_OWN_MODELS }, models: 'Auto, Composer and the other models the plan includes' });
-      if (api !== undefined) windows.push({ id: 'cursor:api', label: `${cycle} · Other models`, ...base, usedPercent: clamp(api), scope: { kind: 'rest' } });
+      if (auto !== undefined) windows.push({ id: 'cursor:auto', label: tr('shared.limit.includedModels', { cycle }), ...base, usedPercent: clamp(auto), scope: { kind: 'models', slugs: listed.length ? listed : CURSOR_OWN_MODELS }, models: tr('shared.limit.cursorIncluded') });
+      if (api !== undefined) windows.push({ id: 'cursor:api', label: tr('shared.limit.otherModels', { cycle }), ...base, usedPercent: clamp(api), scope: { kind: 'rest' } });
     } else if (total !== undefined) windows.push({ id: 'cursor:total', label: cycle, ...base, usedPercent: clamp(total), scope: { kind: 'all' } });
   }
   const planName = str(info?.planName ?? info?.membershipType ?? info?.plan);
@@ -477,7 +480,7 @@ export function limitsFromKimi(providerId: string, res: unknown, now = Date.now(
   const primary: { used: number; resetsAt?: number; minutes?: number } | undefined = rolling ?? ratio(usages?.limit_5h);
   const secondary = detail(top?.usage) ?? ratio(usages?.limit_7d);
   if (primary) windows.push({ id: 'kimi:rolling', label: windowLabel(primary.minutes ?? SESSION_WINDOW_MINUTES), minutes: primary.minutes ?? SESSION_WINDOW_MINUTES, usedPercent: clamp(primary.used), ...(primary.resetsAt ? { resetsAt: primary.resetsAt } : {}), scope: { kind: 'all' } });
-  if (secondary) windows.push({ id: 'kimi:weekly', label: 'Week', minutes: WEEKLY_WINDOW_MINUTES, usedPercent: clamp(secondary.used), ...(secondary.resetsAt ? { resetsAt: secondary.resetsAt } : {}), scope: { kind: 'all' } });
+  if (secondary) windows.push({ id: 'kimi:weekly', label: tr('shared.limit.week'), minutes: WEEKLY_WINDOW_MINUTES, usedPercent: clamp(secondary.used), ...(secondary.resetsAt ? { resetsAt: secondary.resetsAt } : {}), scope: { kind: 'all' } });
   return { providerId, plan: 'Kimi Code', status: 'ok', windows, updatedAt: now, source: 'kimi' };
 }
 
@@ -551,7 +554,7 @@ const slugOf = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-'
  */
 export function limitsFromAntigravity(providerId: string, answer: string, now = Date.now()): ProviderLimits {
   const groups = parseAntigravityUsage(answer);
-  if (groups === null) return { providerId, status: 'error', message: 'Antigravity answered without its quota section', windows: [], updatedAt: now, source: 'antigravity' };
+  if (groups === null) return { providerId, status: 'error', message: tr('shared.limit.agyNoQuota'), windows: [], updatedAt: now, source: 'antigravity' };
   const windows: LimitWindow[] = [];
   const listed = groups.some((g) => g.models.length > 0);
   for (const g of groups) {
@@ -559,12 +562,12 @@ export function limitsFromAntigravity(providerId: string, answer: string, now = 
     const scope: LimitScope = g.models.length ? { kind: 'names', names: g.models } : gemini && !listed ? { kind: 'all' } : { kind: 'names', names: [g.name] };
     const models = g.models.length ? g.models.join(', ') : undefined;
     const id = slugOf(g.name);
-    if (g.fiveHour) windows.push({ id: `agy:${id}:5h`, label: `5-hour · ${g.name}`, minutes: SESSION_WINDOW_MINUTES, usedPercent: g.fiveHour.usedPercent, ...(g.fiveHour.resetsAt ? { resetsAt: g.fiveHour.resetsAt } : {}), scope, ...(models ? { models } : {}) });
-    if (g.weekly) windows.push({ id: `agy:${id}:week`, label: `Week · ${g.name}`, minutes: WEEKLY_WINDOW_MINUTES, usedPercent: g.weekly.usedPercent, ...(g.weekly.resetsAt ? { resetsAt: g.weekly.resetsAt } : {}), scope, ...(models ? { models } : {}) });
+    if (g.fiveHour) windows.push({ id: `agy:${id}:5h`, label: tr('shared.limit.fiveHourOf', { model: g.name }), minutes: SESSION_WINDOW_MINUTES, usedPercent: g.fiveHour.usedPercent, ...(g.fiveHour.resetsAt ? { resetsAt: g.fiveHour.resetsAt } : {}), scope, ...(models ? { models } : {}) });
+    if (g.weekly) windows.push({ id: `agy:${id}:week`, label: tr('shared.limit.weekOf', { model: g.name }), minutes: WEEKLY_WINDOW_MINUTES, usedPercent: g.weekly.usedPercent, ...(g.weekly.resetsAt ? { resetsAt: g.weekly.resetsAt } : {}), scope, ...(models ? { models } : {}) });
   }
   if (!windows.length) {
     const notApplicable = /not applicable/i.test(answer);
-    return { providerId, status: 'unavailable', message: notApplicable ? 'An API key sign-in: no plan quota' : 'No plan quota for this sign-in', windows: [], updatedAt: now, source: 'antigravity' };
+    return { providerId, status: 'unavailable', message: notApplicable ? tr('shared.limit.apiKeyNoQuota') : tr('shared.limit.noQuota'), windows: [], updatedAt: now, source: 'antigravity' };
   }
   return { providerId, status: 'ok', windows, updatedAt: now, source: 'antigravity' };
 }
@@ -575,12 +578,12 @@ export function limitsFromAntigravity(providerId: string, answer: string, now = 
 export function limitsFromCredit(providerId: string, credit: CloudCredit, now = Date.now()): ProviderLimits {
   const used = credit.budgetCents > 0 ? (credit.usedCents / credit.budgetCents) * 100 : 100;
   const w: LimitWindow = {
-    id: 'credit:month', label: 'Month', minutes: MONTHLY_WINDOW_MINUTES, usedPercent: clamp(used), resetsAt: credit.resetsAt, scope: { kind: 'all' },
+    id: 'credit:month', label: tr('shared.limit.month'), minutes: MONTHLY_WINDOW_MINUTES, usedPercent: clamp(used), resetsAt: credit.resetsAt, scope: { kind: 'all' },
     ...(credit.exhausted ? { status: 'rejected' as const } : {}),
   };
   return {
-    providerId, plan: 'Launch bonus', status: 'ok', windows: [w], updatedAt: now, source: 'credit',
-    ...(credit.ended ? { message: 'The launch bonus has ended.' } : {}),
+    providerId, plan: tr('shared.limit.launchBonus'), status: 'ok', windows: [w], updatedAt: now, source: 'credit',
+    ...(credit.ended ? { message: tr('shared.limit.launchBonusEnded') } : {}),
   };
 }
 
@@ -685,46 +688,46 @@ export function agentLimits(limits: ProviderLimits | undefined, now = Date.now()
 
 /* ---------- words ---------- */
 
-export const limitLeftText = (left: number): string => `${Math.round(left)}% left`;
+export const limitLeftText = (left: number): string => tr('shared.limit.left', { percent: Math.round(left) });
 
 /** "Back in 47m", or "Used up" when the reset isn't known */
 export function backInText(backAt: number | undefined, now = Date.now()): string {
-  return backAt && backAt > now ? `Back in ${formatResetDuration(backAt - now)}` : 'Used up';
+  return backAt && backAt > now ? tr('shared.limit.backIn', { time: formatResetDuration(backAt - now) }) : tr('shared.limit.usedUp');
 }
 
 /** "3h 10m" within a day, else "Thu 09:00", "3 Dec" past a week */
 export function shortReset(resetsAt: number | undefined, now = Date.now()): string {
   if (!resetsAt) return '';
   const diff = resetsAt - now;
-  if (diff <= 0) return 'now';
+  if (diff <= 0) return tr('shared.time.now');
   if (diff < 24 * 3_600_000) return formatResetDuration(diff);
-  if (diff < 7 * 86_400_000) return new Date(resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
-  return new Date(resetsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (diff < 7 * 86_400_000) return new Date(resetsAt).toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
+  return new Date(resetsAt).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' });
 }
 
 /** "Resets in 3h 10m · 16:40" within a day, "Resets Thu 09:00" within a week, "Resets 3 Dec" after; '' unknown */
 export function resetText(resetsAt: number | undefined, now = Date.now()): string {
   if (!resetsAt) return '';
   const diff = resetsAt - now;
-  if (diff <= 0) return 'Resets soon';
-  if (diff < 24 * 3_600_000) return `Resets in ${formatResetDuration(diff)} · ${clockTime(resetsAt)}`;
-  return `Resets ${shortReset(resetsAt, now)}`;
+  if (diff <= 0) return tr('shared.limit.resetsSoon');
+  if (diff < 24 * 3_600_000) return tr('shared.limit.resetsIn', { time: formatResetDuration(diff), clock: clockTime(resetsAt) });
+  return tr('shared.limit.resetsAt', { when: shortReset(resetsAt, now) });
 }
 
 /** "updated just now" / "updated 2 min ago" / "updated 3 h ago" / "updated 2 d ago" */
 export function updatedAgoText(updatedAt: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - updatedAt) / 1000));
-  if (s < 60) return 'updated just now';
+  if (s < 60) return tr('shared.limit.updatedNow');
   const m = Math.round(s / 60);
-  if (m < 60) return `updated ${m} min ago`;
+  if (m < 60) return tr('shared.limit.updatedMin', { count: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `updated ${h} h ago`;
-  return `updated ${Math.round(h / 24)} d ago`;
+  if (h < 24) return tr('shared.limit.updatedHours', { count: h });
+  return tr('shared.limit.updatedDays', { count: Math.round(h / 24) });
 }
 
 /** The row's words for a model: "62%" (its meter beside), or "Back in 1h 20m" / "Used up" in red, "Extra usage" in amber. */
 export function modelLimitText(m: ModelLimits, now = Date.now()): string {
-  if (m.tone === 'extra') return 'Extra usage';
+  if (m.tone === 'extra') return tr('shared.limit.extraUsage');
   if (m.tone === 'out') return backInText(m.backAt, now);
   return `${m.left}%`;
 }
@@ -766,8 +769,8 @@ export function modelRowLimits(limits: ProviderLimits | undefined, model: ModelL
 
 /** Which of an agent's models a window counts, for people: "Opus 5.5, Opus 4.8", "Every model", "Other models". */
 export function windowModelsText(w: LimitWindow, models: readonly ModelRef[] = []): string {
-  if (w.scope.kind === 'all') return 'Every model';
-  if (w.scope.kind === 'rest') return models.length ? 'Other models' : 'Every other model';
+  if (w.scope.kind === 'all') return tr('shared.limit.everyModel');
+  if (w.scope.kind === 'rest') return models.length ? tr('shared.limit.otherModelsAll') : tr('shared.limit.everyOtherModel');
   if (w.models) return w.models;
   const named = models.filter((m) => windowCovers(w, m) && !(m.name ?? '').toLowerCase().startsWith('default')).map((m) => m.name ?? m.id);
   if (named.length) return named.join(', ');
@@ -777,19 +780,19 @@ export function windowModelsText(w: LimitWindow, models: readonly ModelRef[] = [
 /** "$12.40 of $50 this month", "$12.40 this month", "On", "Off" */
 export function extraUsageText(extra: NonNullable<ProviderLimits['extra']>): string {
   const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
-  if (extra.usedUsd !== undefined && extra.limitUsd !== undefined) return `${money(extra.usedUsd)} of ${money(extra.limitUsd)} this month`;
-  if (extra.usedUsd !== undefined) return `${money(extra.usedUsd)} this month`;
-  return extra.enabled ? 'On' : 'Off';
+  if (extra.usedUsd !== undefined && extra.limitUsd !== undefined) return tr('shared.limit.extraOf', { used: money(extra.usedUsd), limit: money(extra.limitUsd) });
+  if (extra.usedUsd !== undefined) return tr('shared.limit.extraUsed', { used: money(extra.usedUsd) });
+  return extra.enabled ? tr('shared.form.on') : tr('shared.form.off');
 }
 
 /** the Settings card's status line */
 export function limitsStatusText(l: ProviderLimits, now = Date.now()): string {
   switch (l.status) {
     case 'ok': return titled(updatedAgoText(l.updatedAt, now));
-    case 'live': return 'From its last message; updates as it works';
-    case 'error': return l.message ? `Couldn’t read it: ${l.message}` : 'Couldn’t read it';
-    case 'unavailable': return l.message ?? 'No plan limits';
-    case 'signed_out': return 'Not signed in';
+    case 'live': return tr('shared.limit.live');
+    case 'error': return l.message ? tr('shared.limit.errorWhy', { message: l.message }) : tr('shared.limit.error');
+    case 'unavailable': return l.message ?? tr('shared.limit.noLimits');
+    case 'signed_out': return tr('shared.limit.signedOut');
   }
 }
 
@@ -806,9 +809,8 @@ export function limitsSourcesText(limits: readonly ProviderLimits[]): string {
     else if (l.source === 'cursor') add('Cursor');
     else if (l.source === 'kimi') add('Kimi');
     else if (l.source === 'antigravity') add('Google');
-    else if (l.source === 'credit') add('your plan');
+    else if (l.source === 'credit') add(tr('shared.limit.yourPlan'));
   }
-  if (!names.length) return 'Read from the agents with your own sign-in.';
-  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `Read from ${list} with your own sign-in.`;
+  if (!names.length) return tr('shared.limit.sourcesAgents');
+  return tr('shared.limit.sources', { list: joinList(names) });
 }

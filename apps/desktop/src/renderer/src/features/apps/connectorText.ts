@@ -1,4 +1,5 @@
 import type { Connector } from '@appubot/protocol';
+import { t as tr, tn } from '../../lib/i18n';
 
 /** Arguments as typed on one line: split at spaces, a quoted one kept whole (`--dir "My Files"`). */
 export function splitArgs(text: string): string[] {
@@ -23,11 +24,11 @@ export function joinArgs(args: readonly string[]): string {
 
 /** A connector's line under its name: how it is doing, its tools and its bots. */
 export function connectorSummary(c: Connector, botCount: number): string {
-  if (c.status === 'connecting') return 'Connecting…';
-  if (c.status === 'signIn') return c.error ?? 'Sign in to use it';
-  if (c.status === 'error') return c.error ?? 'Can’t be reached';
+  if (c.status === 'connecting') return tr('apps.conn.connecting');
+  if (c.status === 'signIn') return c.error ?? tr('apps.conn.signIn');
+  if (c.status === 'error') return c.error ?? tr('apps.conn.unreachable');
   const on = c.tools.filter((t) => t.on).length;
-  const tools = on === c.tools.length ? `${on} ${on === 1 ? 'tool' : 'tools'}` : `${on} of ${c.tools.length} tools on`;
-  const bots = c.bots === 'all' ? 'All bots' : c.bots.length === 0 ? 'No bots' : `${c.bots.length} of ${botCount} ${botCount === 1 ? 'bot' : 'bots'}`;
-  return `Connected · ${tools} · ${bots}`;
+  const tools = on === c.tools.length ? tn('apps.conn.tools', on) : tn('apps.conn.toolsOn', c.tools.length, { on });
+  const bots = c.bots === 'all' ? tr('apps.conn.allBots') : c.bots.length === 0 ? tr('apps.conn.noBots') : tn('apps.conn.botsOf', botCount, { n: c.bots.length });
+  return tr('apps.conn.summary', { tools, bots });
 }

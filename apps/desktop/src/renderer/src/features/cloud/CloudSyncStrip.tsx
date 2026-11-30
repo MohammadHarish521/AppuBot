@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { Cloud, RotateCw } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, useT } from '../../lib/i18n';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { syncStripView } from './cloudCacheData';
 import { useHeldFor } from '../../lib/connectionQuiet';
@@ -12,6 +12,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
  * (lib/outbox.ts) and say themselves when they can't go.
  */
 export function CloudSyncStrip() {
+  const t = useT();
   const link = useCloudLink();
   const late = useHeldFor(link.computer === 'cloud' && link.cached && !link.ready);
   const view = syncStripView({ ...link, late });
@@ -26,8 +27,8 @@ export function CloudSyncStrip() {
         >
           <Icon icon={Cloud} size={13} className="text-muted" />
           <span className="truncate">{view.text}</span>
-          <Button size="sm" variant="ghost" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>Try again</Button>
-          <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>Back to This {MACHINE}</Button>
+          <Button size="sm" variant="ghost" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('cloud.tryAgain')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>
         </motion.div>
       ) : null}
     </AnimatePresence>

@@ -4,6 +4,7 @@
  * what went wrong in plain words and what puts it right (another model, a sign-in, a new thread, trying again). The
  * app draws it as a card with those fixes in it; the raw words stay available under it. Pure.
  */
+import { t } from './i18n';
 
 export type FailureKind = 'not-installed' | 'model' | 'limit' | 'context' | 'sign-in' | 'network' | 'stopped' | 'other';
 /**
@@ -52,27 +53,28 @@ export function failureKind(error: string | undefined): FailureKind {
  */
 export function turnFailure(error: string | undefined, who: { botName: string; agentName?: string; asked?: boolean }): TurnFailure {
   const kind = failureKind(error);
-  const agent = who.agentName?.trim() || 'Its AI';
+  const agent = who.agentName?.trim() || t('shared.turn.itsAi');
+  const bot = who.botName;
   const detail = clip((error ?? '').replace(/\s+/g, ' ').trim(), 400);
   const retry: FailureFix[] = who.asked ? ['retry'] : [];
-  const base = { kind, detail, agentsLabel: 'Open Agents' };
+  const base = { kind, detail, agentsLabel: t('shared.turn.openAgents') };
   switch (kind) {
     case 'not-installed':
-      return { ...base, title: `${agent} isn’t installed on this computer`, body: `Install it, or pick another AI for ${who.botName}.`, fixes: ['agents', 'model'], agentsLabel: 'Install it' };
+      return { ...base, title: t('shared.turn.notInstalled.title', { agent }), body: t('shared.turn.notInstalled.body', { bot }), fixes: ['agents', 'model'], agentsLabel: t('shared.turn.installIt') };
     case 'model':
-      return { ...base, title: 'That model can’t answer right now', body: `Pick another model for ${who.botName}${who.asked ? ', then try again' : ''}.`, fixes: ['model', ...retry] };
+      return { ...base, title: t('shared.turn.model.title'), body: t(who.asked ? 'shared.turn.model.bodyRetry' : 'shared.turn.model.body', { bot }), fixes: ['model', ...retry] };
     case 'limit':
-      return { ...base, title: `${agent} has reached its limit`, body: 'It comes back when the limit resets. Until then, another model or AI can carry on.', fixes: ['model', ...retry] };
+      return { ...base, title: t('shared.turn.limit.title', { agent }), body: t('shared.turn.limit.body'), fixes: ['model', ...retry] };
     case 'context':
-      return { ...base, title: 'This thread has more in it than the model can read', body: `A new thread starts short, and ${who.botName} brings its memory along. A model that reads more at once can also take this one.`, fixes: ['new-thread', 'model'] };
+      return { ...base, title: t('shared.turn.context.title'), body: t('shared.turn.context.body', { bot }), fixes: ['new-thread', 'model'] };
     case 'sign-in':
-      return { ...base, title: `${agent} needs you to sign in`, body: `Sign in again, or pick another AI for ${who.botName}.`, fixes: ['agents', 'model', ...retry], agentsLabel: 'Sign in' };
+      return { ...base, title: t('shared.turn.signIn.title', { agent }), body: t('shared.turn.signIn.body', { bot }), fixes: ['agents', 'model', ...retry], agentsLabel: t('shared.turn.signIn') };
     case 'network':
       // what didn't answer may be the model or something the bot called on its way (an app, a site): neither is blamed
-      return { ...base, title: `A connection problem stopped ${who.botName}`, body: 'Something it needed didn’t answer. It usually passes.', fixes: [...retry, 'model'] };
+      return { ...base, title: t('shared.turn.network.title', { bot }), body: t('shared.turn.network.body'), fixes: [...retry, 'model'] };
     case 'stopped':
-      return { ...base, title: `${agent} stopped before it finished`, body: 'It starts again with your next message.', fixes: [...retry, 'agents'] };
+      return { ...base, title: t('shared.turn.stopped.title', { agent }), body: t('shared.turn.stopped.body'), fixes: [...retry, 'agents'] };
     default:
-      return { ...base, title: `${who.botName} couldn’t finish`, body: detail ? '' : 'Something went wrong on the way.', fixes: [...retry, 'model'] };
+      return { ...base, title: t('shared.turn.other.title', { bot }), body: detail ? '' : t('shared.turn.other.body'), fixes: [...retry, 'model'] };
   }
 }

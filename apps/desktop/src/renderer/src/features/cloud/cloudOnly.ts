@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 import { cloudOnlyInEffect, cloudOnlyOffered, workingClouds, type CloudSpot } from '@appubot/chat-core';
 import type { CloudAccountView, Settings, Snapshot } from '@appubot/protocol';
 import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
+import { t } from '../../lib/i18n';
 import { getState, pushToast } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 
@@ -80,7 +81,7 @@ export async function setCloudOnly(on: boolean): Promise<boolean> {
     return true;
   } catch (e) {
     useMacCloudOnly.setState({ chosen: was });
-    pushToast({ title: 'Couldn’t change where your bots work', body: errorMessage(e), level: 'error' });
+    pushToast({ title: t('cloud.whereFailed'), body: errorMessage(e), level: 'error' });
     return false;
   }
 }

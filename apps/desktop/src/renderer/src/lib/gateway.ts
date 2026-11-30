@@ -2,6 +2,7 @@ import { GatewayClient, GatewayError, uploadFile, type CallOptions, type Connect
 import { safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
 import { MACHINE } from './platform';
+import { t } from './i18n';
 
 export type { CallOptions, ConnectionState };
 export { GatewayError };
@@ -104,7 +105,7 @@ export function uploadTo(g: GatewayLike, file: Blob, name: string): Promise<File
   // the cloud's client brings its own (through the end-to-end channel: no token on any URL)
   if (g.upload) return g.upload(file, name);
   if (g instanceof GatewayClient) return uploadFile(g.baseUrl, g.token, file, name);
-  return Promise.reject(new GatewayError('unsupported', 'Uploads are not available here'));
+  return Promise.reject(new GatewayError('unsupported', t('app.error.noUploads')));
 }
 
 /**
@@ -146,5 +147,5 @@ export function linkTarget(uri: string): { url: string } | { fileId: string } | 
 
 export function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
-  return typeof e === 'string' ? e : 'Something went wrong';
+  return typeof e === 'string' ? e : t('app.error.generic');
 }

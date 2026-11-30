@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from './icons';
 import { cn } from './cn';
 import { Button } from './Button';
+import { t } from '../../lib/i18n';
 
 const stack: string[] = [];
 /** True when any dialog is open (lets global shortcuts like Esc-to-reject stand down). */
@@ -119,7 +120,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
               {description ? <p id={`${id}-description`} className="mt-1 text-copy leading-normal text-muted">{description}</p> : null}
             </div>
             {headerAction}
-            {!hideClose ? <Button variant="ghost" size="icon-sm" icon={X} aria-label="Close" onClick={onClose} className="-mt-1 -mr-2.5" /> : null}
+            {!hideClose ? <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('common.close')} onClick={onClose} className="-mt-1 -me-2.5" /> : null}
           </div>
         ) : null}
         <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-4', bodyClassName)}>{children}</div>

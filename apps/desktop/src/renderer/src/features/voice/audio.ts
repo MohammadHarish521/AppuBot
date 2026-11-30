@@ -6,10 +6,9 @@ import { native } from '../../lib/native';
 import { IS_MAC } from '../../lib/platform';
 import { LEVEL_INTERVAL_MS, createLoudness, playbackLevel, rmsDb, stepLoudness } from './levels';
 import tapUrl from './pcmTap.worklet.ts?worker&url';
+import { t } from '../../lib/i18n';
 
-export const MIC_DENIED = IS_MAC
-  ? 'Allow the microphone in System Settings › Privacy & Security › Microphone, then try again.'
-  : 'Allow AppuBot to use the microphone in your system’s privacy settings, then try again.';
+export const micDenied = (): string => (IS_MAC ? t('voice.mic.deniedMac') : t('voice.mic.denied'));
 
 let ctx: AudioContext | null = null;
 /** One audio context for the window: the meters and the speaker share it. */
@@ -27,17 +26,17 @@ export function micDeviceId(): string | null { return micDevice; }
 /** The microphone, with the browser's echo cancellation (so the bot's own voice doesn't count as yours). */
 export async function openMic(): Promise<MediaStream> {
   const access = await native().requestMicrophone().catch(() => 'unknown' as const);
-  if (access === 'denied') throw new Error(MIC_DENIED);
+  if (access === 'denied') throw new Error(micDenied());
   try {
     return await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(micDevice ? { deviceId: { exact: micDevice } } : {}) },
     });
   } catch (e) {
     const name = e instanceof DOMException ? e.name : '';
-    if (name === 'NotAllowedError' || name === 'SecurityError') throw new Error(MIC_DENIED);
-    if (name === 'NotFoundError' || name === 'OverconstrainedError') throw new Error('No microphone found. Connect one and try again.');
-    if (name === 'NotReadableError') throw new Error('The microphone is in use by another app.');
-    throw e instanceof Error ? e : new Error('Couldn’t open the microphone.');
+    if (name === 'NotAllowedError' || name === 'SecurityError') throw new Error(micDenied());
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') throw new Error(t('voice.mic.none'));
+    if (name === 'NotReadableError') throw new Error(t('voice.mic.inUse'));
+    throw e instanceof Error ? e : new Error(t('voice.mic.openFailedFull'));
   }
 }
 

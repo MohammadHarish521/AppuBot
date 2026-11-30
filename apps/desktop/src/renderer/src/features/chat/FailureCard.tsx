@@ -12,9 +12,11 @@ import { Button, Icon } from '../../components/ui';
 import { sendMessage, startThread } from '../../lib/actions';
 import { ui, useStore } from '../../lib/store';
 import { ThreadModelPicker } from './ComposerBar';
+import { useT } from '../../lib/i18n';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
-  const thread = useStore((s) => s.threads.find((t) => t.id === msg.threadId));
+  const t = useT();
+  const thread = useStore((s) => s.threads.find((x) => x.id === msg.threadId));
   const providers = useStore((s) => s.providers);
   const provider = providers.find((p) => p.id === thread?.providerId);
   // the message this turn answered (the user's last one before it), and whether this is the chat's latest message
@@ -55,8 +57,8 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
         </div>
         {fixes.includes('model') && thread ? (
           // the chat's own picker, here: a pick goes to this chat at once, and Try again sends on it
-          <div className="ab-pill squircle flex items-center justify-between gap-3 rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] py-1 pr-1.5 pl-3">
-            <span className="shrink-0 text-ui text-muted">Model</span>
+          <div className="ab-pill squircle flex items-center justify-between gap-3 rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] py-1 pe-1.5 ps-3">
+            <span className="shrink-0 text-ui text-muted">{t('chat.failure.model')}</span>
             <ThreadModelPicker thread={thread} side="top" align="end" className="min-w-0 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink" />
           </div>
         ) : null}
@@ -64,9 +66,9 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
           <div className="flex flex-wrap items-center gap-2">
             {buttons.map((fix, i) => {
               const variant = i === 0 ? 'primary' : 'secondary';
-              if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>Try again</Button>;
+              if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>{t('chat.failure.retry')}</Button>;
               if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => ui.openSettings('providers')}>{f.agentsLabel}</Button>;
-              return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>New thread</Button>;
+              return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>{t('chat.failure.newThread')}</Button>;
             })}
           </div>
         ) : null}

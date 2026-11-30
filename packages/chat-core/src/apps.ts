@@ -3,6 +3,7 @@
  * turned off (`Bot.appsOff`, see `appOn` in the protocol). The Apps page and the bot editors show who has what.
  */
 import { appOn, type Bot } from '@appubot/protocol';
+import { t } from './i18n';
 
 export interface AppBotsSummary<B extends Pick<Bot, 'id' | 'name' | 'appsOff'>> {
   /** the bots this app is on for, in roster order */
@@ -18,10 +19,10 @@ export function appBots<B extends Pick<Bot, 'id' | 'name' | 'appsOff'>>(bots: re
   const total = bots.length;
   let label: string;
   if (!total) label = '';
-  else if (on.length === total) label = total === 1 ? on[0]!.name : 'All bots';
-  else if (!on.length) label = 'No bots';
+  else if (on.length === total) label = total === 1 ? on[0]!.name : t('shared.app.allBots');
+  else if (!on.length) label = t('shared.app.noBots');
   else if (on.length === 1) label = on[0]!.name;
-  else label = `${on.length} of ${total} bots`;
+  else label = t('shared.app.someBots', { count: on.length, total });
   return { on, total, label };
 }
 

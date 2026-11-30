@@ -11,7 +11,7 @@ import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/
 import { Icon } from '../../components/ui';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
-import { useT } from '../../lib/i18n';
+import { t, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from './Bubble';
@@ -40,36 +40,37 @@ function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' 
 function waitingText(q: QueuedSend): string {
   if (q.state === 'uploading') {
     const n = q.files?.length ?? 0;
-    return n > 1 ? `Uploading ${Math.min((q.uploaded ?? 0) + 1, n)} of ${n}…` : 'Uploading…';
+    return n > 1 ? t('chat.send.uploadingOf', { n: Math.min((q.uploaded ?? 0) + 1, n), total: n }) : t('chat.send.uploading');
   }
-  if (q.state === 'sending') return 'Sending…';
-  if (isLocalId(q.threadId)) return 'Starting the chat…';
-  return q.key === MAC_KEY ? 'Waiting for AppuBot…' : 'Waiting for your AppuBot computer…';
+  if (q.state === 'sending') return t('chat.send.sending');
+  if (isLocalId(q.threadId)) return t('chat.send.starting');
+  return q.key === MAC_KEY ? t('chat.send.waitingApp') : t('chat.send.waitingCloud');
 }
 
 /** A file's line on a message still on its way: uploaded, uploading, or waiting its turn. */
 function fileSending(q: QueuedSend, i: number): string {
   if (q.state === 'failed') return '';
-  if (i < (q.uploaded ?? 0)) return 'Uploaded';
-  return q.state === 'uploading' && i === (q.uploaded ?? 0) ? 'Uploading…' : '';
+  if (i < (q.uploaded ?? 0)) return t('chat.send.uploaded');
+  return q.state === 'uploading' && i === (q.uploaded ?? 0) ? t('chat.send.uploading') : '';
 }
 
 /** Under a message still on its way (lib/outbox.ts): a small clock once it has waited a second, or "Not sent". */
 function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'failed' }) {
+  useT();
   if (look === 'quiet') return null;
   if (look === 'pending') {
     return (
-      <div className="flex h-6 items-center justify-end gap-1 pr-0.5 text-[11px] text-muted" role="status">
+      <div className="flex h-6 items-center justify-end gap-1 pe-0.5 text-[11px] text-muted" role="status">
         <Icon icon={Clock} size={11} />{waitingText(q)}
       </div>
     );
   }
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-danger" role="alert" title={q.error}>
-      <Icon icon={AlertCircle} size={12} />Not sent
-      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>Try again</button>
-      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>Edit</button>
-      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => discardSend(q.localId)}>Delete</button>
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-danger" role="alert" title={q.error}>
+      <Icon icon={AlertCircle} size={12} />{t('chat.send.notSent')}
+      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => retrySend(q.localId)}>{t('chat.failure.retry')}</button>
+      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => editUnsent(q.localId)}>{t('chat.send.edit')}</button>
+      <button type="button" className="text-muted underline-offset-2 hover:underline" onClick={() => discardSend(q.localId)}>{t('common.delete')}</button>
     </div>
   );
 }
@@ -81,7 +82,7 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
  * `SendState`'s.
  */
 function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string }) {
-  const t = useT();
+  useT();
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), WAITING_QUIET_MS);
@@ -89,9 +90,9 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
   }, []);
   if (!shown) return null;
   return (
-    <div className="flex min-h-6 items-center justify-end gap-2 pr-0.5 text-[11px] text-muted" role="status">
-      <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{botName || 'Your bot'} will read this when it finishes</span>
-      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>Stop and read now</button>
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
+      <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{botName ? t('chat.send.botReadsLater', { name: botName }) : t('chat.send.yourBotReadsLater')}</span>
+      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{t('chat.send.stopAndRead')}</button>
     </div>
   );
 }
@@ -106,6 +107,7 @@ export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18p
 export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean }) {
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
+  useT();
   const botColor = useStore((s) => s.bots.find((b) => b.id === s.threads.find((t) => t.id === msg.threadId)?.botId)?.color);
   const bubble = sentBubble(botColor ?? '#8e8e93');
   const raw = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
@@ -164,11 +166,11 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
             it, though it sits in your bubble); where any other message came from is in its (i) */}
         {reacted || marked ? (
           // Messages theme: the reaction rides the bubble's bottom edge, a line of its own only when there is more to say
-          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pr-0.5 text-[11px] leading-[1.625] text-muted'}>
+          <div className={themed ? `chat-reaction-row chat-reaction-row--out text-[11px] text-muted ${reacted ? '' : 'mt-0! h-5'}` : 'flex h-6 items-center justify-end gap-2 pe-0.5 text-[11px] leading-[1.625] text-muted'}>
             {themed ? null : <ReactionChip msg={msg} by="bot" botName={botName} />}
-            {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />Routine</span> : null}
+            {msg.via === 'routine' ? <span className="inline-flex items-center gap-1"><Icon icon={Repeat} size={12} />{t('chat.message.routine')}</span> : null}
             {/* another bot wrote it (message_bot, a group): it sits in your bubble, so say whose it is */}
-            {msg.via === 'bot' && msg.from ? <span className="inline-flex items-center gap-1"><Icon icon={BotIcon} size={12} />From {msg.from.name}</span> : null}
+            {msg.via === 'bot' && msg.from ? <span className="inline-flex items-center gap-1"><Icon icon={BotIcon} size={12} />{t('chat.message.from', { name: msg.from.name })}</span> : null}
             {themed ? <ReactionChip msg={msg} by="bot" botName={botName} /> : null}
           </div>
         ) : null}

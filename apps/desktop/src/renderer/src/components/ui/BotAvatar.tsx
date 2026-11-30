@@ -229,11 +229,11 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
     >
       <span className="ab-bot-stage" style={{ transform: `scale(${size / 100})`, transformOrigin: '0 0' }} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
       {badge ? (
-        <svg viewBox="0 0 100 100" overflow="visible" width={size} height={size} className="ab-bot-badge pointer-events-none absolute top-0 left-0" style={{ color: BADGE_RING }} aria-hidden dangerouslySetInnerHTML={{ __html: BADGE }} />
+        <svg viewBox="0 0 100 100" overflow="visible" width={size} height={size} className="ab-bot-badge pointer-events-none absolute top-0 start-0" style={{ color: BADGE_RING }} aria-hidden dangerouslySetInnerHTML={{ __html: BADGE }} />
       ) : null}
       {presence ? (
         <span
-          className={cn('absolute -right-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention')}
+          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention')}
           style={{ width: dot, height: dot }}
         />
       ) : null}

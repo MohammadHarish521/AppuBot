@@ -1,5 +1,6 @@
 /** Settings › Usage's words and numbers: estimated costs and token counts as people read them. */
 import type { UsageRange } from '@appubot/protocol';
+import { t } from './i18n';
 
 /** "$1,234", "$12.34", "$0.42", "<$0.01", "$0" */
 export function formatUsd(n: number): string {
@@ -35,6 +36,9 @@ export const USAGE_RANGES: readonly { id: UsageRange; label: string; phrase: str
   { id: '7d', label: '7 days', phrase: 'in the last 7 days' },
   { id: '30d', label: '30 days', phrase: 'in the last 30 days' },
 ];
+/** `USAGE_RANGES` in the interface's language (the constant is its English) */
+export const usageRanges = (): { id: UsageRange; label: string; phrase: string }[] =>
+  USAGE_RANGES.map((r) => ({ id: r.id, label: t(`shared.usage.range.${r.id}`), phrase: t(`shared.usage.phrase.${r.id}`) }));
 
 /**
  * The agents a summary read, for a sentence: "Claude Code, Codex and Grok" (a profile's "Claude Code · Work" counts as

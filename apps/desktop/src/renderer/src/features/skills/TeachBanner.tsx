@@ -9,6 +9,7 @@ import { setState, useStore } from '../../lib/store';
 import { activeComputer } from '../../lib/gateway';
 import { openCloudDesktop, useCloudDesktop } from '../cloud/DesktopView';
 import { useCloudLink } from '../cloud/cloudClient';
+import { tn, useT } from '../../lib/i18n';
 
 const VISIBLE: TeachSession['status'][] = ['recording', 'summarizing', 'done', 'error'];
 
@@ -21,12 +22,13 @@ function clock(ms: number): string {
 }
 
 function Recording({ t }: { t: TeachSession }) {
+  const tr = useT();
   const now = useNow(1000);
   const [busy, setBusy] = useState<'stop' | 'cancel' | null>(null);
 
   const stop = async (cancel: boolean) => {
     setBusy(cancel ? 'cancel' : 'stop');
-    const res = await call('teach.stop', { id: t.id, cancel }, { errorTitle: cancel ? 'Could not cancel recording' : 'Could not stop recording' });
+    const res = await call('teach.stop', { id: t.id, cancel }, { errorTitle: cancel ? tr('skills.teach.cancelFailed') : tr('skills.teach.stopFailed') });
     setBusy(null);
     if (res) setState({ teach: res.status === 'cancelled' ? null : res });
   };
@@ -38,18 +40,19 @@ function Recording({ t }: { t: TeachSession }) {
         <span className="relative size-2.5 rounded-full bg-danger" />
       </span>
       <div className="flex min-w-0 flex-1 items-baseline gap-1.5 text-copy">
-        <span className="truncate font-medium text-fg">Recording “{t.name}”</span>
-        <span className="shrink-0 text-muted">· {t.stepCount} {t.stepCount === 1 ? 'step' : 'steps'}</span>
+        <span className="truncate font-medium text-fg">{tr('skills.teach.recording', { name: t.name })}</span>
+        <span className="shrink-0 text-muted">· {tn('skills.teach.steps', t.stepCount)}</span>
         <span className="shrink-0 font-mono text-note text-muted tabular-nums">· {clock(now - t.startedAt)}</span>
       </div>
-      {activeComputer() === 'cloud' && !useCloudDesktop.getState().open ? <Button size="sm" variant="secondary" onClick={() => openCloudDesktop(useCloudLink.getState().team, { teach: true })}>Show it on its screen</Button> : null}
-      <Button size="sm" variant="ghost" loading={busy === 'cancel'} disabled={busy !== null} onClick={() => void stop(true)}>Cancel</Button>
-      <Button size="sm" variant="primary" loading={busy === 'stop'} disabled={busy !== null} onClick={() => void stop(false)}>Stop &amp; learn</Button>
+      {activeComputer() === 'cloud' && !useCloudDesktop.getState().open ? <Button size="sm" variant="secondary" onClick={() => openCloudDesktop(useCloudLink.getState().team, { teach: true })}>{tr('skills.teach.showScreen')}</Button> : null}
+      <Button size="sm" variant="ghost" loading={busy === 'cancel'} disabled={busy !== null} onClick={() => void stop(true)}>{tr('common.cancel')}</Button>
+      <Button size="sm" variant="primary" loading={busy === 'stop'} disabled={busy !== null} onClick={() => void stop(false)}>{tr('skills.teach.stopLearn')}</Button>
     </>
   );
 }
 
 function Body({ t }: { t: TeachSession }) {
+  const tr = useT();
   const dismiss = () => setState({ teach: null });
   switch (t.status) {
     case 'recording':
@@ -59,7 +62,7 @@ function Body({ t }: { t: TeachSession }) {
         <>
           <Spinner size={14} className="text-accent-strong" />
           <span className="min-w-0 flex-1 truncate text-copy text-fg">
-            Learning the steps… <span className="text-muted">“{t.name}” · {t.stepCount} {t.stepCount === 1 ? 'step' : 'steps'}</span>
+            {tr('skills.teach.learning')} <span className="text-muted">“{t.name}” · {tn('skills.teach.steps', t.stepCount)}</span>
           </span>
         </>
       );
@@ -68,14 +71,14 @@ function Body({ t }: { t: TeachSession }) {
         <>
           <Icon icon={CheckCircle2} size={16} className="text-success" />
           <span className="min-w-0 flex-1 truncate text-copy text-fg">
-            Skill saved{t.skillName ? <span className="text-muted"> · <span className="font-mono text-note">{t.skillName}</span></span> : null}
+            {tr('app.toast.skillSaved')}{t.skillName ? <span className="text-muted"> · <span className="font-mono text-note">{t.skillName}</span></span> : null}
           </span>
           {t.threadId ? (
             <Button size="sm" variant="secondary" onClick={() => { const id = t.threadId; dismiss(); if (id) void openThread(id); }}>
-              Open chat
+              {tr('skills.teach.openChat')}
             </Button>
           ) : null}
-          <Button size="icon-sm" variant="ghost" icon={X} aria-label="Dismiss" onClick={dismiss} />
+          <Button size="icon-sm" variant="ghost" icon={X} aria-label={tr('ui.toast.dismiss')} onClick={dismiss} />
         </>
       );
     case 'error':
@@ -83,9 +86,9 @@ function Body({ t }: { t: TeachSession }) {
         <>
           <Icon icon={AlertCircle} size={16} className="text-danger" />
           <span className="min-w-0 flex-1 truncate text-copy text-danger" title={t.error}>
-            Couldn't learn “{t.name}”{t.error ? `: ${t.error}` : ''}
+            {t.error ? tr('skills.teach.failedWhy', { name: t.name, error: t.error }) : tr('skills.teach.failed', { name: t.name })}
           </span>
-          <Button size="sm" variant="ghost" onClick={dismiss}>Dismiss</Button>
+          <Button size="sm" variant="ghost" onClick={dismiss}>{tr('ui.toast.dismiss')}</Button>
         </>
       );
     default:
@@ -119,7 +122,7 @@ export function TeachBanner() {
           transition={{ duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
           className="no-drag hairline-b relative z-30 shrink-0 overflow-hidden"
         >
-          <div className={`flex h-10 items-center gap-2.5 pr-2 pl-4 transition-colors duration-200 ${TONE[teach.status] ?? ''}`}>
+          <div className={`flex h-10 items-center gap-2.5 pe-2 ps-4 transition-colors duration-200 ${TONE[teach.status] ?? ''}`}>
             <Body t={teach} />
           </div>
         </motion.div>

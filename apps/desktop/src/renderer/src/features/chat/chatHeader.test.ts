@@ -11,6 +11,6 @@ describe('the header capsule', () => {
 
   it('keeps the capsule 40px tall with 7.5px before the avatar and 13.5px after the name', () => {
     expect(classes(CRUMB)).toContain('h-10');
-    expect(classes(CRUMB_LEAD)).toEqual(expect.arrayContaining(['pl-[7.5px]', 'pr-[13.5px]']));
+    expect(classes(CRUMB_LEAD)).toEqual(expect.arrayContaining(['ps-[7.5px]', 'pe-[13.5px]']));
   });
 });

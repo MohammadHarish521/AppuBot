@@ -7,6 +7,7 @@
  * any agent whose sign-in page sends the browser back to a loopback port.
  */
 import { request } from 'node:http';
+import { t } from '../i18n';
 
 /** Where a sign-in link sends the browser back to, when that's this computer's loopback (else null). */
 export interface LoopbackReturn {
@@ -42,9 +43,9 @@ export function loopbackReturn(authUrl: string): LoopbackReturn | null {
  */
 export function checkReturn(pasted: string, expect: LoopbackReturn): URL {
   const text = pasted.trim();
-  if (!text || text.length > 16_384) throw new Error('Paste the whole address the sign-in page ended on.');
+  if (!text || text.length > 16_384) throw new Error(t('main.authReturn.pasteWhole'));
   let url: URL;
-  try { url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `http://${text}`); } catch { throw new Error('That isn’t an address. Paste the whole address the sign-in page ended on.'); }
+  try { url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(text) ? text : `http://${text}`); } catch { throw new Error(t('main.authReturn.notAddress')); }
   const states = url.searchParams.getAll('state');
   const codes = url.searchParams.getAll('code');
   const errors = url.searchParams.getAll('error');
@@ -52,9 +53,12 @@ export function checkReturn(pasted: string, expect: LoopbackReturn): URL {
     && !url.username && !url.password && !url.hash
     && (expect.state === undefined || (states.length === 1 && states[0] === expect.state))
     && ((codes.length === 1 && !!codes[0] && errors.length === 0) || (errors.length === 1 && !!errors[0] && codes.length === 0));
-  if (!ok) throw new Error('That address doesn’t belong to this sign-in. Start it again and paste the address its last page ended on.');
+  if (!ok) throw new Error(t('main.authReturn.notThisSignIn'));
   return url;
 }
+
+/** The agent's listener answered and refused the sign-in. */
+class Refused extends Error {}
 
 /**
  * Hands a checked return to the agent's listener on this computer (`127.0.0.1`, then `::1`), as the browser would
@@ -66,15 +70,15 @@ export async function deliverReturn(url: URL, timeoutMs = 15_000): Promise<void>
   for (const host of ['127.0.0.1', '::1']) {
     try {
       const status = await get(host, Number(url.port), path, url.host, timeoutMs);
-      if (status >= 400) throw new Error(`The agent didn’t accept this sign-in (${status}). Start it again.`);
+      if (status >= 400) throw new Refused(t('main.authReturn.refused', { status }));
       return;
     } catch (e) {
       last = e;
       // the agent answered and refused: asking again at another address won't change that
-      if (e instanceof Error && /didn’t accept/.test(e.message)) throw e;
+      if (e instanceof Refused) throw e;
     }
   }
-  throw last instanceof Error && /didn’t accept/.test(last.message) ? last : new Error('The sign-in had already ended here. Start it again.');
+  throw last instanceof Refused ? last : new Error(t('main.authReturn.ended'));
 }
 
 function get(host: string, port: number, path: string, hostHeader: string, timeoutMs: number): Promise<number> {

@@ -3,6 +3,7 @@ import { lazyComponent } from '../../lib/lazyComponent';
 import { Button, Dialog } from '../ui';
 import { ui, useStore, type Modal } from '../../lib/store';
 import { answerQuit, quitBody } from '../../lib/quit';
+import { useT } from '../../lib/i18n';
 import { QuickSwitcher } from './QuickSwitcher';
 import { WhatsNewDialog } from '../../features/whatsNew/WhatsNew';
 import { ImageGallery } from '../../features/chat/GalleryDialog';
@@ -38,6 +39,7 @@ function OnceOpened({ open, children }: { open: boolean; children: ReactNode }) 
 
 function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> | null }) {
   const [busy, setBusy] = useState(false);
+  const t = useT();
   return (
     <Dialog
       open={!!modal}
@@ -46,7 +48,7 @@ function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> |
       title={modal?.title}
       footer={
         <>
-          <Button variant="ghost" onClick={ui.closeModal}>Cancel</Button>
+          <Button variant="ghost" onClick={ui.closeModal}>{t('common.cancel')}</Button>
           <Button
             variant={modal?.danger ? 'danger' : 'primary'}
             loading={busy}
@@ -57,7 +59,7 @@ function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> |
               try { await modal.onConfirm(); } finally { setBusy(false); ui.closeModal(); }
             }}
           >
-            {modal?.confirmLabel ?? 'Confirm'}
+            {modal?.confirmLabel ?? t('nav.confirm')}
           </Button>
         </>
       }
@@ -70,6 +72,7 @@ function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> |
 /** Main's "Quit AppuBot?": Cancel, Esc, the backdrop and X all answer no. */
 function QuitDialog() {
   const prompt = useStore((s) => s.quitPrompt);
+  const t = useT();
   // keeps its text while it animates out
   const last = useRef(prompt);
   if (prompt) last.current = prompt;
@@ -79,11 +82,11 @@ function QuitDialog() {
       open={!!prompt}
       onClose={() => answerQuit(false)}
       size="sm"
-      title="Quit AppuBot?"
+      title={t('nav.quit.title')}
       footer={
         <>
-          <Button variant="ghost" onClick={() => answerQuit(false)}>Cancel</Button>
-          <Button variant={working ? 'danger' : 'primary'} data-autofocus onClick={() => answerQuit(true)}>Quit</Button>
+          <Button variant="ghost" onClick={() => answerQuit(false)}>{t('common.cancel')}</Button>
+          <Button variant={working ? 'danger' : 'primary'} data-autofocus onClick={() => answerQuit(true)}>{t('nav.quit.button')}</Button>
         </>
       }
     >

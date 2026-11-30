@@ -13,6 +13,7 @@ import {
 } from '@appubot/chat-core';
 import { activeComputer, errorMessage, onActiveComputer, rpc } from '../../lib/gateway';
 import { dismissToast, pushToast, ui, updateToast, useStore } from '../../lib/store';
+import { t } from '../../lib/i18n';
 
 const SNOOZE_KEY = 'appubot.agentUpdateSnoozed';
 const toastId = (agentId: string) => `agent-update:${agentId}`;
@@ -58,7 +59,7 @@ function showOffer(offer: AgentUpdateOffer): void {
   seen.set(offer.id, offer.to);
   pushToast({
     id: toastId(offer.id), ...agentUpdateNotice(offer, 'offer'), level: 'info', agentId: offer.id, sticky: true,
-    actions: [{ label: 'Update', primary: true, onClick: () => void runFromNotice(offer) }, { label: 'Not now', onClick: () => closeOffer(offer) }],
+    actions: [{ label: t('agents.update.action'), primary: true, onClick: () => void runFromNotice(offer) }, { label: t('agents.update.notNow'), onClick: () => closeOffer(offer) }],
     onClose: () => closeOffer(offer, false),
   });
 }
@@ -85,7 +86,7 @@ async function runFromNotice(offer: AgentUpdateOffer): Promise<void> {
     ? { ...agentUpdateNotice(offer, 'done', r.message), level: 'success' as const, sticky: false, busy: false, actions: [] }
     : {
         ...agentUpdateNotice(offer, 'failed', updateFailureText(r)), level: 'warning' as const, sticky: true, busy: false,
-        actions: [{ label: 'Try again', primary: true, onClick: () => void runFromNotice(offer) }, { label: 'Agents settings', onClick: () => { dismissToast(id); stage.delete(offer.id); ui.openSettings('providers'); } }],
+        actions: [{ label: t('agents.update.retry'), primary: true, onClick: () => void runFromNotice(offer) }, { label: t('agents.update.settings'), onClick: () => { dismissToast(id); stage.delete(offer.id); ui.openSettings('providers'); } }],
         onClose: () => { stage.delete(offer.id); },
       };
   if (r.ok) stage.delete(offer.id);
@@ -120,7 +121,7 @@ export function useAgentUpdateNotices(): void {
     withdraw(new Set(offers.map((o) => o.id)));
     // Settings' Update (or the bridge) started one: the notice follows it
     for (const p of providers) {
-      if (stage.get(p.id) === 'offer' && p.update?.running) updateToast(toastId(p.id), { title: `Updating ${p.name}…`, busy: true, actions: [] });
+      if (stage.get(p.id) === 'offer' && p.update?.running) updateToast(toastId(p.id), { title: t('agents.update.updating', { name: p.name }), busy: true, actions: [] });
     }
     const raise = () => {
       if (activeComputer() !== 'local') return;

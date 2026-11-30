@@ -40,10 +40,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 export function Select({ className, children, fit, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode; fit?: boolean }) {
   return (
     <div className={cn('relative', fit && 'inline-flex', className)}>
-      <select data-slot="select" className={cn(FIELD_CLASS, FIELD_SHAPE, 'appearance-none pr-8', fit && 'w-auto [field-sizing:content]')} {...rest}>
+      <select data-slot="select" className={cn(FIELD_CLASS, FIELD_SHAPE, 'appearance-none pe-8', fit && 'w-auto [field-sizing:content]')} {...rest}>
         {children}
       </select>
-      <Icon icon={ChevronDown} size={14} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
+      <Icon icon={ChevronDown} size={14} className="pointer-events-none absolute top-1/2 end-3 -translate-y-1/2 text-muted" />
     </div>
   );
 }

@@ -35,6 +35,7 @@ import { spawnCommand } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { errMsg, RpcError } from '../util';
 import { checkReturn, deliverReturn, loopbackReturn, type LoopbackReturn } from './authReturn';
+import { t } from '../i18n';
 
 /** a login the user hasn't finished in this long is given up on (Codex's code lasts 15 min) */
 export const DEVICE_LOGIN_TIMEOUT_MS = 20 * 60_000;
@@ -168,14 +169,14 @@ export class DeviceLoginService {
       this.armTimeout(run);
       this.ctx.log.info(`device login: ${id} started (its own login, ${agentMethod})`);
       void this.ctx.runtime.login(id, agentMethod, DEVICE_LOGIN_TIMEOUT_MS, this.ctx.s.logins.loginEnv(scope), (url) => this.caught(run, url)).then(
-        () => { if (!run.cancelled) this.settle(run, 'done', `${spec.name} is signed in.`); },
+        () => { if (!run.cancelled) this.settle(run, 'done', t('main.deviceLogin.signedIn', { name: spec.name })); },
         (e: unknown) => { if (!run.cancelled) this.settle(run, 'failed', errMsg(e)); },
       );
       return run.login;
     }
 
     const cmd = await (this.ctx.deps.deviceLoginCommand ? this.ctx.deps.deviceLoginCommand(id, methodId) : deviceLoginCommand(this.ctx, id, methodId, scope));
-    if (!cmd) throw new RpcError('unsupported', `${spec.name} has no login that works from here. Paste a key or token instead, or sign in from its desktop.`);
+    if (!cmd) throw new RpcError('unsupported', t('main.deviceLogin.noLogin', { name: spec.name }));
     const run = blank(cmd.token ? 'token' : 'cli');
     this.runs.set(id, run);
     const real = withPty(cmd);
@@ -183,7 +184,7 @@ export class DeviceLoginService {
     try {
       run.child = spawnCommand(real.command, real.args, { env: { ...process.env, ...real.env, ...browser, NO_COLOR: '1', TERM: 'dumb' }, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {
-      this.end(run, 'failed', `Couldn’t start the login: ${errMsg(e)}`);
+      this.end(run, 'failed', t('main.deviceLogin.startFailed', { error: errMsg(e) }));
       return run.login;
     }
     const child = run.child;
@@ -197,12 +198,12 @@ export class DeviceLoginService {
     };
     child.stdout?.on('data', onData);
     child.stderr?.on('data', onData);
-    child.on('error', (e) => this.settle(run, 'failed', `The login couldn’t run: ${errMsg(e)}`));
+    child.on('error', (e) => this.settle(run, 'failed', t('main.deviceLogin.runFailed', { error: errMsg(e) })));
     child.on('exit', (code) => {
       if (run.cancelled) return;
-      if (code !== 0) { this.settle(run, 'failed', lastLines(run.output) || `The login ended with code ${code ?? '?'}.`); return; }
+      if (code !== 0) { this.settle(run, 'failed', lastLines(run.output) || t('main.deviceLogin.exitCode', { code: code ?? '?' })); return; }
       if (run.kind === 'token') { void this.keepClaudeToken(run, spec.name); return; }
-      this.settle(run, 'done', `${spec.name} is signed in.`);
+      this.settle(run, 'done', t('main.deviceLogin.signedIn', { name: spec.name }));
     });
     this.armTimeout(run);
     this.ctx.log.info(`device login: ${id} started (${real.command})`);
@@ -212,8 +213,8 @@ export class DeviceLoginService {
   /** The code the CLI asked to have pasted (a running login only). */
   async code(id: string, code: string): Promise<DeviceLogin> {
     const run = this.runs.get(id);
-    if (!run || !run.child || (run.login.state !== 'waiting' && run.login.state !== 'starting')) throw new RpcError('invalid_state', 'No login is waiting for a code. Start it again.');
-    try { run.child.stdin?.write(`${code.trim()}\n`); } catch (e) { throw new RpcError('internal', `Couldn’t pass the code on: ${errMsg(e)}`); }
+    if (!run || !run.child || (run.login.state !== 'waiting' && run.login.state !== 'starting')) throw new RpcError('invalid_state', t('main.deviceLogin.noCodeWait'));
+    try { run.child.stdin?.write(`${code.trim()}\n`); } catch (e) { throw new RpcError('internal', t('main.deviceLogin.codeFailed', { error: errMsg(e) })); }
     run.login = { ...run.login, prompt: undefined };
     this.emit(run);
     return run.login;
@@ -225,13 +226,13 @@ export class DeviceLoginService {
    */
   async finish(id: string, url: string): Promise<DeviceLogin> {
     const run = this.runs.get(id);
-    if (!run || (run.login.state !== 'waiting' && run.login.state !== 'starting')) throw new RpcError('invalid_state', 'No sign-in is waiting here any more. Start it again.');
-    if (!run.relay) throw new RpcError('invalid_state', 'This sign-in doesn’t come back to the computer. Use its link and code instead.');
+    if (!run || (run.login.state !== 'waiting' && run.login.state !== 'starting')) throw new RpcError('invalid_state', t('main.deviceLogin.noneWaiting'));
+    if (!run.relay) throw new RpcError('invalid_state', t('main.deviceLogin.noReturn'));
     let back: URL;
     try { back = checkReturn(url, run.relay); } catch (e) { throw new RpcError('invalid_params', errMsg(e)); }
     try { await deliverReturn(back); } catch (e) { throw new RpcError('internal', errMsg(e)); }
     this.ctx.log.info(`device login: ${id} came back, handed to the agent`);
-    this.update(run, { ...run.login, prompt: undefined, message: 'Finishing the sign-in…' });
+    this.update(run, { ...run.login, prompt: undefined, message: t('main.deviceLogin.finishing') });
     return run.login;
   }
 
@@ -242,7 +243,7 @@ export class DeviceLoginService {
   }
 
   stopAll(): void {
-    for (const run of this.runs.values()) this.end(run, 'failed', 'AppuBot stopped.', true);
+    for (const run of this.runs.values()) this.end(run, 'failed', t('main.deviceLogin.appStopped'), true);
   }
 
   /** The `agent`-kind login (ACP `authenticate`) of an agent AppuBot doesn't build in: the one asked for, else its first. */
@@ -309,7 +310,7 @@ export class DeviceLoginService {
   }
 
   private armTimeout(run: Run): void {
-    run.timer = setTimeout(() => { if (run.login.state === 'starting' || run.login.state === 'waiting') this.end(run, 'failed', 'The login took too long; start it again.'); }, DEVICE_LOGIN_TIMEOUT_MS);
+    run.timer = setTimeout(() => { if (run.login.state === 'starting' || run.login.state === 'waiting') this.end(run, 'failed', t('main.deviceLogin.tooLong')); }, DEVICE_LOGIN_TIMEOUT_MS);
     run.timer.unref?.();
   }
 
@@ -332,13 +333,13 @@ export class DeviceLoginService {
   private async keepClaudeToken(run: Run, name: string): Promise<void> {
     const token = readClaudeToken(run.output);
     run.output = '';
-    if (!token) { this.settle(run, 'failed', `${name} printed no token. Start the login again.`); return; }
+    if (!token) { this.settle(run, 'failed', t('main.deviceLogin.noToken', { name })); return; }
     try {
       const r = await this.ctx.s.providers.setKeys(run.login.id, 'claude-token', { CLAUDE_CODE_OAUTH_TOKEN: token }, run.scope);
-      if (r.ok) this.settle(run, 'done', `${name} is signed in.`);
-      else this.settle(run, 'failed', r.message ?? `${name} didn't accept the token.`);
+      if (r.ok) this.settle(run, 'done', t('main.deviceLogin.signedIn', { name }));
+      else this.settle(run, 'failed', r.message ?? t('main.deviceLogin.tokenRefused', { name }));
     } catch (e) {
-      this.settle(run, 'failed', `Couldn’t keep the token: ${errMsg(e)}`);
+      this.settle(run, 'failed', t('main.deviceLogin.keepFailed', { error: errMsg(e) }));
     }
   }
 

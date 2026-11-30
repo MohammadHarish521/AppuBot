@@ -9,6 +9,7 @@ import { setThreadEffort, setThreadFast, setThreadMode, setThreadModel, switchTh
 import { getState, useStore } from '../../lib/store';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker } from '../providers/PermissionPicker';
+import { t, useT } from '../../lib/i18n';
 
 /** The chat's permission mode, at the left of the footer. */
 export const ModePicker = memo(function ModePicker({ thread: reported, variant = 'chrome', side = 'top', align, className, onMode }: {
@@ -17,6 +18,7 @@ export const ModePicker = memo(function ModePicker({ thread: reported, variant =
   onMode?: (modeId: string) => void;
 }) {
   // what was picked shows at once and stays while the computer catches up (lib/choices.ts)
+  useT();
   const thread = useThreadChoices(reported);
   const modes = thread?.modes ?? [];
   // Approve for me and Full access: the agent's own (Claude Code, Codex) or AppuBot's (every other agent)
@@ -27,7 +29,7 @@ export const ModePicker = memo(function ModePicker({ thread: reported, variant =
       side={side}
       align={align}
       className={className}
-      label="Permissions"
+      label={t('chat.composer.permissions')}
       providerId={thread.providerId}
       modes={modes}
       value={thread.modeId ?? ''}
@@ -43,9 +45,9 @@ function switchAgent(thread: Thread, providerId: string, modelId: string): void 
   if (!bot) return;
   const agent = s.providers.find((p) => p.id === providerId)?.name ?? providerId;
   confirm({
-    title: `Switch ${bot.name} to ${agent}?`,
-    body: `This chat continues on ${agent}.`,
-    confirmLabel: 'Switch',
+    title: t('chat.composer.switchTitle', { name: bot.name, agent }),
+    body: t('chat.composer.switchBody', { agent }),
+    confirmLabel: t('chat.composer.switch'),
     onConfirm: () => switchThreadAgent(thread, bot, providerId, modelId, agent),
   });
 }

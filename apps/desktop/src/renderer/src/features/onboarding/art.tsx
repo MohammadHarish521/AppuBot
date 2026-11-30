@@ -7,6 +7,7 @@ import { motion } from 'motion/react';
 import { BOT_COLORS, type BotShape } from '@appubot/protocol';
 import { botAvatarLook } from '@appubot/chat-core';
 import { BotAvatar } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 
 /** AppuBot's own orange (the default bot). */
 export const APPU_ORANGE = BOT_COLORS[1];
@@ -27,15 +28,16 @@ const CREW: CrewMember[] = [
  * all there. `scale` sizes the whole crew.
  */
 export function BotCrew({ scale = 1, still }: { scale?: number; still?: boolean }) {
+  const t = useT();
   const [cheer, setCheer] = useState(0);
   useEffect(() => {
     if (still) return;
-    const t = setTimeout(() => setCheer(1), CREW.length * 90 + 520);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setCheer(1), CREW.length * 90 + 520);
+    return () => clearTimeout(timer);
   }, [still]);
   const middle = Math.floor((CREW.length - 1) / 2);
   return (
-    <div className="flex items-end justify-center" role="img" aria-label="AppuBot and friends">
+    <div className="flex items-end justify-center" role="img" aria-label={t('onboarding.crew')}>
       {CREW.map((m, i) => {
         const size = Math.round(m.size * scale);
         // every body stands on the same line (each shape's body ends at its own height in the box)

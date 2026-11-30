@@ -19,10 +19,7 @@ import { rpc } from '../../../lib/gateway';
 import { ui, useStore } from '../../../lib/store';
 import { ImportLogo } from '../importLogos';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsGroup } from './shared';
-
-export const IMPORT_FROM_TITLE = 'Where are your bots now?';
-export const IMPORT_PROMPT_TITLE = 'Ask it for your setup';
-export const IMPORT_FILE_TITLE = 'Bring its answer here';
+import { t, tn, useT } from '../../../lib/i18n';
 
 // the eight every computer takes (one from before 2026-11-18 refuses the newer ones)
 const SHAPES = BOT_SHAPES_V1;
@@ -31,7 +28,7 @@ const lookFor = (i: number) => ({ color: BOT_COLORS[(i * 3 + 1) % BOT_COLORS.len
 
 type RowState = { status: 'idle' } | { status: 'running'; step: string } | { status: 'done'; botId: string; name: string; skipped: string[] } | { status: 'failed'; error: string };
 
-const errorText = (e: unknown): string => (e instanceof Error && e.message ? e.message : 'Something went wrong.');
+const errorText = (e: unknown): string => (e instanceof Error && e.message ? e.message : t('prefs.import.error'));
 
 /** One source to pick: its own mark on a tile and its name. */
 function SourceChip({ id, name, on, onPick }: { id: string; name: string; on: boolean; onPick: () => void }) {
@@ -42,7 +39,7 @@ function SourceChip({ id, name, on, onPick }: { id: string; name: string; on: bo
       aria-checked={on}
       onClick={onPick}
       className={cn(
-        'ab-press ab-pill squircle flex h-12 min-w-0 items-center gap-2.5 rounded-control-lg px-2.5 text-left outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+        'ab-press ab-pill squircle flex h-12 min-w-0 items-center gap-2.5 rounded-control-lg px-2.5 text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
         on ? 'bg-[color-mix(in_srgb,var(--ab-accent)_10%,var(--ab-surface-2))] shadow-[inset_0_0_0_2px_var(--ab-accent)]' : 'bg-surface-2 hover:bg-surface-3',
       )}
     >
@@ -63,6 +60,7 @@ function PromptBlock({ label, text }: { label: string; text: string }) {
 }
 
 export function ImportSection() {
+  const t = useT();
   const bots = useStore((s) => s.bots);
   const providerId = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
   const [sourceId, setSourceId] = useState('grokbot');
@@ -88,21 +86,21 @@ export function ImportSection() {
       setRows(f.bots.map(() => ({ status: 'idle' })));
     } catch (e) {
       setFile(null);
-      setProblem(e instanceof ImportError ? e.message : 'That file couldn’t be read.');
+      setProblem(e instanceof ImportError ? e.message : t('prefs.import.unreadable'));
     }
   };
   const onChosen = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > IMPORT_TEXT_MAX) { setFile(null); setProblem('That file is too large to be an answer to the import prompt.'); return; }
+    if (f.size > IMPORT_TEXT_MAX) { setFile(null); setProblem(t('prefs.import.tooLarge')); return; }
     take(await f.text(), f.name);
   };
   const paste = async () => {
     try {
       const text = await navigator.clipboard.readText();
-      if (!text.trim()) { setProblem('The clipboard is empty. Copy the assistant’s whole answer first.'); return; }
-      take(text, 'the pasted answer');
+      if (!text.trim()) { setProblem(t('prefs.import.clipboardEmpty')); return; }
+      take(text, t('prefs.import.pasted'));
     } catch {
-      setProblem('AppuBot couldn’t read the clipboard. Save the answer as a file and choose it instead.');
+      setProblem(t('prefs.import.clipboardFailed'));
     }
   };
 
@@ -112,24 +110,24 @@ export function ImportSection() {
   const bring = async (bot: ImportBot, i: number, taken: string[]): Promise<void> => {
     const skipped: string[] = [];
     try {
-      setRow(i, { status: 'running', step: 'Making the bot…' });
+      setRow(i, { status: 'running', step: t('prefs.import.step.bot') });
       const name = importName(bot.name, taken);
       taken.push(name);
       const made: Bot = await rpc('bots.create', { name, job: bot.job, instructions: bot.instructions, providerId, ...lookFor(i) });
       if (bot.memory.length) {
-        setRow(i, { status: 'running', step: 'Its memory…' });
+        setRow(i, { status: 'running', step: t('prefs.import.step.memory') });
         await rpc('bots.memory.set', { id: made.id, memory: importMemoryText(name, bot.memory, new Date().toISOString().slice(0, 10)) })
-          .catch(() => skipped.push('its memory'));
+          .catch(() => skipped.push(t('prefs.import.skipped.memory')));
       }
       for (const r of bot.routines) {
-        setRow(i, { status: 'running', step: `Routine: ${r.name}` });
+        setRow(i, { status: 'running', step: t('prefs.import.step.routine', { name: r.name }) });
         await rpc('routines.create', { botId: made.id, name: r.name, prompt: r.prompt, schedule: r.schedule, enabled: false })
-          .catch(() => skipped.push(`the routine “${r.name}”`));
+          .catch(() => skipped.push(t('prefs.import.skipped.routine', { name: r.name })));
       }
       for (const s of bot.skills) {
-        setRow(i, { status: 'running', step: `Skill: ${s.name}` });
+        setRow(i, { status: 'running', step: t('prefs.import.step.skill', { name: s.name }) });
         await rpc('skills.save', { botId: made.id, name: s.name, description: s.description, body: s.body })
-          .catch(() => skipped.push(`the skill “${s.name}”`));
+          .catch(() => skipped.push(t('prefs.import.skipped.skill', { name: s.name })));
       }
       setRow(i, { status: 'done', botId: made.id, name, skipped });
     } catch (e) {
@@ -156,23 +154,23 @@ export function ImportSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={IMPORT_FROM_TITLE} description="Pick the assistant you use today. AppuBot gives you one message to send it, and it answers with everything it keeps for you." bare>
-        <div role="radiogroup" aria-label="Assistant" className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-2">
+      <SettingsGroup title={t('prefs.import.from')} description={t('prefs.import.from.desc')} bare>
+        <div role="radiogroup" aria-label={t('prefs.import.assistant')} className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-2">
           {IMPORT_SOURCES.map((s) => <SourceChip key={s.id} id={s.id} name={s.name} on={s.id === sourceId} onPick={() => setSourceId(s.id)} />)}
         </div>
       </SettingsGroup>
 
-      <SettingsGroup title={`1. ${IMPORT_PROMPT_TITLE}`} description={`Copy this message and send it to ${who}. It answers with a block of JSON, or a file named ${IMPORT_FILE_NAME}. Passwords and keys are left out.`} bare>
-        <PromptBlock label={`Message for ${who}`} text={prompt} />
+      <SettingsGroup title={t('prefs.import.step1')} description={t('prefs.import.step1.desc', { who, file: IMPORT_FILE_NAME })} bare>
+        <PromptBlock label={t('prefs.import.messageFor', { who })} text={prompt} />
       </SettingsGroup>
 
-      <SettingsGroup title={`2. ${IMPORT_FILE_TITLE}`} description="Choose the file it gave you, or copy its whole answer and paste it. Nothing is made until you press Import." bare>
+      <SettingsGroup title={t('prefs.import.step2')} description={t('prefs.import.step2.desc')} bare>
         <SettingsCard>
           <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center gap-2')}>
             <input ref={chooser} type="file" accept=".json,.txt,.md,application/json,text/plain" className="hidden" onChange={(e) => { void onChosen(e.target.files?.[0]); e.target.value = ''; }} />
-            <Button variant="primary" icon={Upload} disabled={running} onClick={() => chooser.current?.click()}>Choose file…</Button>
-            <Button variant="secondary" icon={ClipboardPaste} disabled={running} onClick={() => void paste()}>Paste its answer</Button>
-            {file ? <span className="min-w-0 truncate text-note text-muted">Read {fileName}{file.from ? ` · from ${file.from}` : ''}</span> : null}
+            <Button variant="primary" icon={Upload} disabled={running} onClick={() => chooser.current?.click()}>{t('prefs.import.choose')}</Button>
+            <Button variant="secondary" icon={ClipboardPaste} disabled={running} onClick={() => void paste()}>{t('prefs.import.paste')}</Button>
+            {file ? <span className="min-w-0 truncate text-note text-muted">{file.from ? t('prefs.import.readFrom', { file: fileName, from: file.from }) : t('prefs.import.read', { file: fileName })}</span> : null}
           </div>
           {problem ? (
             <div role="alert" className={cn(SETTINGS_ROW, 'flex items-start gap-2 text-ui text-danger')}>
@@ -185,8 +183,8 @@ export function ImportSection() {
 
       {file ? (
         <SettingsGroup
-          title={`3. ${file.bots.length === 1 ? 'Your bot' : `Your ${file.bots.length} bots`}`}
-          description="Each comes as a new bot with its instructions, memory and skills. Routines arrive switched off: turn on the ones you want. It runs on the agent you use for new bots."
+          title={tn('prefs.import.step3', file.bots.length)}
+          description={t('prefs.import.step3.desc')}
           bare
         >
           <SettingsCard>
@@ -198,21 +196,21 @@ export function ImportSection() {
                 <label key={i} className={cn(SETTINGS_ROW, 'flex items-center gap-3', state.status === 'idle' && !running ? 'cursor-pointer' : 'cursor-default')}>
                   {state.status === 'done' ? <TaskCheck checked size={18} accent="var(--ab-success)" />
                     : state.status === 'running' ? <Spinner size={16} className="shrink-0 text-muted" />
-                      : <Checkbox checked={!!picked[i]} disabled={running} onChange={() => setPicked((p) => p.map((x, k) => (k === i ? !x : x)))} aria-label={`Import ${b.name}`} />}
+                      : <Checkbox checked={!!picked[i]} disabled={running} onChange={() => setPicked((p) => p.map((x, k) => (k === i ? !x : x)))} aria-label={t('prefs.import.importNamed', { name: b.name })} />}
                   <BotAvatar {...lookFor(i)} size={30} still />
                   <div className="min-w-0 flex-1">
                     <div className={cn(SETTINGS_ROW_TITLE, 'truncate')}>
                       {state.status === 'done' ? state.name : b.name}
-                      {state.status !== 'done' && newName !== b.name ? <span className="font-normal text-muted"> · comes as {newName}</span> : null}
+                      {state.status !== 'done' && newName !== b.name ? <span className="font-normal text-muted"> · {t('prefs.import.comesAs', { name: newName })}</span> : null}
                     </div>
                     <div className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>
                       {state.status === 'running' ? state.step
-                        : state.status === 'failed' ? <span className="text-danger">Couldn’t import it: {state.error}</span>
-                          : state.status === 'done' && state.skipped.length ? <span className="text-warning">Imported, without {state.skipped.join(', ')}.</span>
-                            : [b.job, summary].filter(Boolean).join(' · ') || 'Instructions only'}
+                        : state.status === 'failed' ? <span className="text-danger">{t('prefs.import.failed', { error: state.error })}</span>
+                          : state.status === 'done' && state.skipped.length ? <span className="text-warning">{t('prefs.import.partly', { missing: state.skipped.join(', ') })}</span>
+                            : [b.job, summary].filter(Boolean).join(' · ') || t('prefs.import.instructionsOnly')}
                     </div>
                   </div>
-                  {state.status === 'done' ? <Button size="sm" variant="secondary" onClick={(e) => { e.preventDefault(); ui.closeSettings(); openBot(state.botId); }}>Open</Button> : null}
+                  {state.status === 'done' ? <Button size="sm" variant="secondary" onClick={(e) => { e.preventDefault(); ui.closeSettings(); openBot(state.botId); }}>{t('prefs.import.open')}</Button> : null}
                 </label>
               );
             })}
@@ -225,10 +223,10 @@ export function ImportSection() {
           <div className="flex items-center gap-2">
             {toBring || running || !firstDone ? (
               <Button variant="primary" loading={running} disabled={!toBring} onClick={() => void run()} icon={rows.some((r) => r.status === 'failed') ? RotateCw : undefined}>
-                {rows.some((r) => r.status === 'failed') ? 'Try again' : toBring === 1 ? 'Import 1 bot' : `Import ${toBring} bots`}
+                {rows.some((r) => r.status === 'failed') ? t('prefs.import.tryAgain') : tn('prefs.import.button', toBring)}
               </Button>
             ) : null}
-            {firstDone && !running && !toBring ? <span className="text-ui text-muted">Done. Your bots are in the sidebar.</span> : null}
+            {firstDone && !running && !toBring ? <span className="text-ui text-muted">{t('prefs.import.done')}</span> : null}
           </div>
         </SettingsGroup>
       ) : null}

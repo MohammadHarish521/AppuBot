@@ -9,6 +9,7 @@ import { ChoiceSync, type ChoiceChange } from '@appubot/chat-core';
 import { toastCallError } from './actions';
 import { rpc } from './gateway';
 import { byId, getState, setState, upsertBy } from './store';
+import { t } from './i18n';
 
 export const choices = new ChoiceSync();
 
@@ -39,7 +40,7 @@ const threadAnswer = (t: Thread) => ({ [threadKey(t.id)]: t });
 
 export function setThreadModel(thread: Thread, modelId: string): Promise<Thread | undefined> {
   const key = threadKey(thread.id);
-  return pick({ lane: key, slot: 'model', show: { [key]: { modelId } }, send: () => rpc('threads.setModel', { id: thread.id, modelId }), answered: threadAnswer }, 'Could not switch model');
+  return pick({ lane: key, slot: 'model', show: { [key]: { modelId } }, send: () => rpc('threads.setModel', { id: thread.id, modelId }), answered: threadAnswer }, t('app.error.switchModel'));
 }
 
 /** The effort also becomes the bot's own (core's `threads.setEffort` does both). */
@@ -48,7 +49,7 @@ export function setThreadEffort(thread: Thread, effortId: string): Promise<Threa
   return pick({
     lane: key, slot: 'effort', show: { [key]: { effortId }, [botKey(thread.botId)]: { effort: effortId } },
     send: () => rpc('threads.setEffort', { id: thread.id, effortId }), answered: threadAnswer,
-  }, 'Could not change the reasoning effort');
+  }, t('app.error.effort'));
 }
 
 /** Fast mode also becomes the bot's own (core's `threads.setFast`). */
@@ -57,12 +58,12 @@ export function setThreadFast(thread: Thread, fast: boolean): Promise<Thread | u
   return pick({
     lane: key, slot: 'fast', show: { [key]: { fast }, [botKey(thread.botId)]: { fast } },
     send: () => rpc('threads.setFast', { id: thread.id, fast }), answered: threadAnswer,
-  }, 'Could not switch fast mode');
+  }, t('app.error.fastMode'));
 }
 
 export function setThreadMode(thread: Thread, modeId: string): Promise<Thread | undefined> {
   const key = threadKey(thread.id);
-  return pick({ lane: key, slot: 'mode', show: { [key]: { modeId } }, send: () => rpc('threads.setMode', { id: thread.id, modeId }), answered: threadAnswer }, 'Could not switch mode');
+  return pick({ lane: key, slot: 'mode', show: { [key]: { modeId } }, send: () => rpc('threads.setMode', { id: thread.id, modeId }), answered: threadAnswer }, t('app.error.mode'));
 }
 
 /**
@@ -79,7 +80,7 @@ export async function switchThreadAgent(thread: Thread, bot: Bot, providerId: st
     },
     send: () => rpc('bots.update', { id: bot.id, patch: { providerId, ...(modelId ? { modelId } : {}) } }),
     answered: (b) => ({ [botKey(b.id)]: b }),
-  }, `Could not switch to ${agentName}`);
+  }, t('app.error.switchAgent', { name: agentName }));
   if (updated) setState((st) => ({ bots: upsertBy(st.bots, updated, byId) }));
 }
 
@@ -128,6 +129,6 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
     return out.result;
   }
   if (out.ok) return getState().settings ?? undefined;
-  if (out.latest) toastCallError(out.error, 'Could not save settings');
+  if (out.latest) toastCallError(out.error, t('app.error.saveSettings'));
   return undefined;
 }

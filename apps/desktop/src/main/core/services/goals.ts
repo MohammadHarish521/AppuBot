@@ -12,6 +12,7 @@ import { goalPrompt } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import type { TurnCompleted } from './chat';
 import { RpcError, errMsg, notFound } from '../util';
+import { t } from '../i18n';
 
 /** how long after a turn ends the goal's next one starts (a message the user is typing gets in first) */
 export const GOAL_GAP_MS = 1500;
@@ -48,7 +49,7 @@ export class GoalsService {
   /** The goal the user allowed: on from now, the turn running counting as its first. */
   start(threadId: string, objective: string, maxTurns = GOAL_TURNS_DEFAULT, hours?: number): Goal {
     const thread = this.ctx.s.threads.require(threadId);
-    if (thread.source === 'group') throw new RpcError('forbidden', 'Goals run in your own chat, not in a group');
+    if (thread.source === 'group') throw new RpcError('forbidden', t('main.goals.notInGroup'));
     const now = Date.now();
     const goal: Goal = { objective: objective.trim(), status: 'active', turns: 0, maxTurns, ...(hours ? { until: now + hours * 3_600_000 } : {}), startedAt: now, updatedAt: now };
     this.save(threadId, goal);
@@ -61,7 +62,7 @@ export class GoalsService {
   finish(threadId: string, status: 'done' | 'blocked', note: string): Goal {
     const thread = this.ctx.s.threads.require(threadId);
     const g = thread.goal;
-    if (!g || (g.status !== 'active' && g.status !== 'paused')) throw new RpcError('invalid_params', 'No goal is on in this chat');
+    if (!g || (g.status !== 'active' && g.status !== 'paused')) throw new RpcError('invalid_params', t('main.goals.noGoal'));
     this.unschedule(threadId);
     const goal: Goal = { ...g, status, ...(note.trim() ? { note: note.trim() } : {}), updatedAt: Date.now() };
     this.save(threadId, goal);
@@ -69,7 +70,7 @@ export class GoalsService {
     if (bot) {
       const text = note.trim() || g.objective;
       this.ctx.s.notifications.notify({
-        title: status === 'done' ? `${bot.name} reached its goal` : `${bot.name} needs you for its goal`,
+        title: t(status === 'done' ? 'notify.goals.reached' : 'notify.goals.needsYou', { name: bot.name }),
         body: text.slice(0, 300), threadId, level: status === 'done' ? 'success' : 'warning',
         push: { kind: status === 'done' ? 'done' : 'needs-you', botId: bot.id, botName: bot.name, text: text.slice(0, 300) },
       });
@@ -90,7 +91,7 @@ export class GoalsService {
         return this.save(threadId, undefined);
       case 'pause':
         this.unschedule(threadId);
-        return this.save(threadId, { ...g, status: 'paused', note: 'Paused by you', updatedAt: now });
+        return this.save(threadId, { ...g, status: 'paused', note: t('main.goals.pausedByYou'), updatedAt: now });
       case 'stop':
         this.unschedule(threadId);
         await this.stopTurn(threadId);
@@ -99,9 +100,9 @@ export class GoalsService {
         // out of turns or time: a little more of each
         const maxTurns = g.turns >= g.maxTurns ? g.turns + GOAL_MORE_TURNS : g.maxTurns;
         const until = g.until && g.until <= now ? now + 3_600_000 : g.until;
-        const t = this.save(threadId, { ...g, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, updatedAt: now });
+        const resumed = this.save(threadId, { ...g, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, updatedAt: now });
         if (!this.ctx.s.chat.hasWork(threadId)) this.schedule(threadId, 0);
-        return t;
+        return resumed;
       }
     }
   }
@@ -118,21 +119,22 @@ export class GoalsService {
     // something else waits on the chat (a message the user sent): the goal goes on after it (this runs as the turn
     // ends, before the chat lets go of it, so only what waits counts)
     if (this.ctx.s.chat.hasQueued(e.threadId)) return;
-    if (e.status === 'cancelled') { this.save(e.threadId, { ...g, status: 'paused', note: 'Stopped by you', updatedAt: now }); return; }
-    if (e.status === 'error') { this.save(e.threadId, { ...g, status: 'paused', note: e.message.error ? `It hit an error: ${e.message.error}` : 'It hit an error', updatedAt: now }); return; }
+    if (e.status === 'cancelled') { this.save(e.threadId, { ...g, status: 'paused', note: t('main.goals.stoppedByYou'), updatedAt: now }); return; }
+    if (e.status === 'error') { this.save(e.threadId, { ...g, status: 'paused', note: e.message.error ? t('main.goals.errorWith', { error: e.message.error }) : t('main.goals.error'), updatedAt: now }); return; }
     const turns = g.turns + 1;
-    if (turns >= g.maxTurns) { this.pause(e.threadId, { ...g, turns }, `used its ${g.maxTurns} turns`); return; }
-    if (g.until && now >= g.until) { this.pause(e.threadId, { ...g, turns }, 'out of time'); return; }
+    if (turns >= g.maxTurns) { this.pause(e.threadId, { ...g, turns }, 'turns'); return; }
+    if (g.until && now >= g.until) { this.pause(e.threadId, { ...g, turns }, 'time'); return; }
     this.save(e.threadId, { ...g, turns, updatedAt: now });
     this.schedule(e.threadId);
   }
 
   /** Out of turns or time: paused to resume, and the user hears of it. */
-  private pause(threadId: string, g: Goal, why: string): void {
-    this.save(threadId, { ...g, status: 'paused', note: why, updatedAt: Date.now() });
+  private pause(threadId: string, g: Goal, why: 'turns' | 'time'): void {
+    const count = { count: g.maxTurns };
+    this.save(threadId, { ...g, status: 'paused', note: t(why === 'turns' ? 'main.goals.usedTurns' : 'main.goals.outOfTime', count), updatedAt: Date.now() });
     const thread = this.ctx.s.threads.get(threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
-    if (bot) this.ctx.s.notifications.notify({ title: `${bot.name} paused its goal`, body: `It ${why}. Resume it to keep going.`, threadId, level: 'info', push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: `Paused its goal: it ${why}` } });
+    if (bot) this.ctx.s.notifications.notify({ title: t('notify.goals.pausedTitle', { name: bot.name }), body: t(why === 'turns' ? 'notify.goals.pausedTurns' : 'notify.goals.pausedTime', count), threadId, level: 'info', push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: t(why === 'turns' ? 'notify.goals.pushTurns' : 'notify.goals.pushTime', count) } });
   }
 
   private unschedule(threadId: string): void {
@@ -144,17 +146,17 @@ export class GoalsService {
   /** The goal's next turn, `ms` from now, if it's still on and the chat is free then. */
   private schedule(threadId: string, ms = GOAL_GAP_MS): void {
     this.unschedule(threadId);
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       this.timers.delete(threadId);
       const g = this.ctx.s.threads.get(threadId)?.goal;
       if (!g || g.status !== 'active' || this.ctx.s.chat.hasWork(threadId)) return;
       try { this.ctx.s.chat.ownTurn(threadId, goalPrompt(g)); } catch (e) {
         // AppuBot can't run turns now (a stopped version, a paused computer): the goal waits, paused, for the user
         this.ctx.log.warn(`goal turn for ${threadId} failed to start`, errMsg(e));
-        this.save(threadId, { ...g, status: 'paused', note: 'AppuBot couldn’t carry on', updatedAt: Date.now() });
+        this.save(threadId, { ...g, status: 'paused', note: t('main.goals.couldntCarryOn'), updatedAt: Date.now() });
       }
     }, ms);
-    t.unref?.();
-    this.timers.set(threadId, t);
+    timer.unref?.();
+    this.timers.set(threadId, timer);
   }
 }

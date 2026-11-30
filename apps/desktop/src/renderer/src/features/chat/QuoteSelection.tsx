@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { MessageSquare } from '../../components/ui/icons';
 import { Icon } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 
 export const QUOTE_EVENT = 'appubot:quote';
 export interface QuoteRequest { threadId: string; text: string }
@@ -12,6 +13,7 @@ export interface QuoteRequest { threadId: string; text: string }
 const QUOTE_MAX = 2000;
 
 export function QuoteSelection({ threadId }: { threadId: string }) {
+  const t = useT();
   const [at, setAt] = useState<{ x: number; y: number; text: string } | null>(null);
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export function QuoteSelection({ threadId }: { threadId: string }) {
       className="glass-popover no-drag fixed z-30 flex h-8 -translate-x-1/2 -translate-y-full items-center gap-1.5 ab-pill squircle rounded-control px-3 text-ui font-semibold tracking-ui text-fg hover:bg-surface-2"
     >
       <Icon icon={MessageSquare} size={14} className="text-fg-2" />
-      Quote
+      {t('chat.quote')}
     </button>
   );
 }

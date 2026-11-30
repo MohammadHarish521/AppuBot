@@ -5,23 +5,16 @@ import { Badge, Button, Dialog, Field, Input, MarkdownEditor, Spinner } from '..
 import { call, confirm } from '../../lib/actions';
 import { setState, upsertBy } from '../../lib/store';
 import { skillKey } from './SkillsPanel';
+import { t, useT } from '../../lib/i18n';
 
 export const SKILL_NAME_RE = /^[a-z0-9][a-z0-9-]{1,40}$/;
 
-const TEMPLATE = `## When to use
-Describe the situation where this skill applies.
-
-## Steps
-1. First step
-2. Second step
-3. Check the result
-
-## Notes
-- Anything to watch out for
-`;
+/** a new skill's starting text, in the interface's language */
+const template = (): string => t('skills.template');
 
 /** View / edit a skill's SKILL.md (or write a new one). */
 export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onClose: () => void; botId: string; name?: string }) {
+  const t = useT();
   const isNew = !name;
   const [skill, setSkill] = useState<Skill | null>(null);
   const [skillName, setSkillName] = useState('');
@@ -40,7 +33,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
     if (!name) {
       setSkillName('');
       setDescription('');
-      setBody(TEMPLATE);
+      setBody(template());
       setLoading(false);
       return;
     }
@@ -48,7 +41,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
     setDescription('');
     setBody('');
     setLoading(true);
-    void call('skills.get', { botId, name }, { errorTitle: 'Could not load skill' }).then((k) => {
+    void call('skills.get', { botId, name }, { errorTitle: t('skills.error.loadOne') }).then((k) => {
       if (!alive) return;
       setLoading(false);
       if (!k) return;
@@ -71,7 +64,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
     const saved = await call(
       'skills.save',
       { botId, name: trimmedName, description: description.trim(), body },
-      { errorTitle: 'Could not save skill', success: isNew ? 'Skill created' : 'Skill saved' },
+      { errorTitle: t('skills.error.save'), success: isNew ? t('skills.created') : t('app.toast.skillSaved') },
     );
     setSaving(false);
     if (!saved) return;
@@ -82,12 +75,12 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
   const remove = () => {
     if (!name) return;
     confirm({
-      title: `Delete “${name}”?`,
-      body: 'The SKILL.md file will be removed. Your bot will no longer know these steps.',
-      confirmLabel: 'Delete skill',
+      title: t('routines.delete.title', { name }),
+      body: t('skills.delete.body'),
+      confirmLabel: t('skills.delete.confirm'),
       danger: true,
       onConfirm: async () => {
-        const res = await call('skills.delete', { botId, name }, { errorTitle: 'Could not delete skill' });
+        const res = await call('skills.delete', { botId, name }, { errorTitle: t('skills.error.delete') });
         if (!res) return;
         setState((s) => ({ skills: s.skills.filter((k) => !(k.name === name && (k.botId ?? '') === botId)) }));
         onClose();
@@ -101,22 +94,22 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
       onClose={onClose}
       size="lg"
       title={
-        isNew ? 'New skill' : (
+        isNew ? t('skills.new') : (
           <span className="flex items-center gap-2">
             <span className="font-mono text-[18px]">{name}</span>
-            {skill?.source === 'taught' ? <Badge tone="accent">Taught</Badge> : skill?.source === 'bundled' ? <Badge>Built-in</Badge> : null}
+            {skill?.source === 'taught' ? <Badge tone="accent">{t('skills.source.taught')}</Badge> : skill?.source === 'bundled' ? <Badge>{t('skills.source.bundled')}</Badge> : null}
           </span>
         )
       }
-      description={isNew ? 'A skill is a Markdown playbook your bot follows when the task comes up.' : skill?.path ? <span className="font-mono text-note select-text">{skill.path}</span> : undefined}
+      description={isNew ? t('skills.new.desc') : skill?.path ? <span className="font-mono text-note select-text">{skill.path}</span> : undefined}
       footer={
         <>
           {!isNew && skill?.source !== 'bundled' ? (
-            <Button variant="danger" icon={Trash2} onClick={remove} className="mr-auto" disabled={loading}>Delete</Button>
+            <Button variant="danger" icon={Trash2} onClick={remove} className="me-auto" disabled={loading}>{t('common.delete')}</Button>
           ) : null}
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant="primary" loading={saving} disabled={!canSave} onClick={() => void save()}>
-            {isNew ? 'Create skill' : 'Save'}
+            {isNew ? t('skills.create') : t('routines.dialog.save')}
           </Button>
         </>
       }
@@ -127,10 +120,10 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
         <div className="flex flex-col gap-4">
           {isNew ? (
             <Field
-              label="Name"
+              label={t('routines.dialog.name')}
               hint={showNameError
-                ? <span className="text-danger">Use 2–41 lowercase letters, numbers and dashes, starting with a letter or number.</span>
-                : 'Lowercase with dashes, e.g. file-monthly-invoices.'}
+                ? <span className="text-danger">{t('skills.name.invalid')}</span>
+                : t('skills.name.hint')}
             >
               <Input
                 autoFocus
@@ -145,8 +138,8 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
               />
             </Field>
           ) : null}
-          <Field label="Description" hint="One sentence. Your bot reads this to decide when the skill applies.">
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Download this month's invoices and file them by vendor." />
+          <Field label={t('skills.description')} hint={t('skills.description.hint')}>
+            <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('skills.description.placeholder')} />
           </Field>
           <MarkdownEditor
             value={body}

@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  CUSTOM_CARD, FREE_CARD, PAYWALL_INTERVAL_LABELS, PAYWALL_KIND_LABELS,
-  YEARLY_SAVING, clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf, trialPriceOf,
+  cloudText, customCard, freeCard, paywallIntervalLabel, paywallKindLabel,
+  clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf, trialPriceOf,
   type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PlanGroup,
 } from '@appubot/chat-core';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
@@ -10,7 +10,8 @@ import { Input } from '../../components/ui';
 import { native } from '../../lib/native';
 import { openSupport } from '../support/support';
 import { paywallStart } from './cloudAccount';
-import { SOLD_OUT_TEXT } from './names';
+import { useT } from '../../lib/i18n';
+import { soldOutText } from './names';
 
 /**
  * The plan cards (Settings › Billing): THE paywall, appubot.com's plan cards, drawn from
@@ -62,6 +63,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   /** a checkout's discount code, kept by the caller and sent with the next pick */
   code?: { value: string; onChange: (code: string) => void };
 }) {
+  const t = useT();
   // a first plan starts with the trial: a signed-in person's own (none once they've had a plan), else the catalog's; its days cost what the catalog says ("$1")
   const trialDays = trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
   const trialPrice = trialPriceOf(view.catalog);
@@ -78,22 +80,22 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
       <style>{STYLE}</style>
       <div className="pw-controls">
         {v.showKinds ? (
-          <Segmented label="Plans for" value={v.kind} onChange={choice.setKind} options={(['personal', 'work'] as const).map((k) => ({ value: k, label: PAYWALL_KIND_LABELS[k] }))} />
+          <Segmented label={t('cloud.paywall.plansFor')} value={v.kind} onChange={choice.setKind} options={(['personal', 'work'] as const).map((k) => ({ value: k, label: paywallKindLabel(k) }))} />
         ) : <span />}
         <div className="pw-controls-end">
           {v.showStepper ? (
-            <div className="pw-members" role="group" aria-label="People">
-              <button type="button" aria-label="One person fewer" disabled={v.people <= v.stepper.min} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
+            <div className="pw-members" role="group" aria-label={t('cloud.paywall.people')}>
+              <button type="button" aria-label={t('cloud.paywall.fewer')} disabled={v.people <= v.stepper.min} onClick={() => setPeople(v.people - 1)}><Icon name="minus" /></button>
               <output aria-live="off">{stepperText(v.people)}</output>
-              <button type="button" aria-label="One person more" disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
+              <button type="button" aria-label={t('cloud.paywall.more')} disabled={v.people >= v.stepper.max} onClick={() => setPeople(v.people + 1)}><Icon name="plus" /></button>
             </div>
           ) : null}
           {v.intervals.length > 1 ? (
             <Segmented
-              label="Billing"
+              label={t('cloud.paywall.billing')}
               value={v.interval}
               onChange={choice.setInterval}
-              options={v.intervals.map((i) => ({ value: i, label: i === 'yearly' ? <>{PAYWALL_INTERVAL_LABELS[i]} <span className="pw-save">{YEARLY_SAVING}</span></> : PAYWALL_INTERVAL_LABELS[i] }))}
+              options={v.intervals.map((i) => ({ value: i, label: i === 'yearly' ? <>{paywallIntervalLabel(i)} <span className="pw-save">{cloudText('yearlySaving')}</span></> : paywallIntervalLabel(i) }))}
             />
           ) : null}
         </div>
@@ -133,28 +135,29 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
       </div>
 
       {code && !soldOut ? <CodeField value={code.value} onChange={code.onChange} trial={v.trialDays ? (v.trialPrice ?? '') : undefined} /> : null}
-      {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{SOLD_OUT_TEXT}</p> : null}
+      {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{soldOutText()}</p> : null}
     </div>
   );
 }
 
 /** "Have a code?", then one field: what's typed goes with the next pick. `trial`: the trial on offer, by its price ("$1"; "" when free), which a code replaces. */
 function CodeField({ value, onChange, trial }: { value: string; onChange: (code: string) => void; trial?: string }) {
+  const t = useT();
   const [open, setOpen] = useState(!!value);
   return (
     <div className="mt-4 flex flex-col items-start gap-2">
       {open ? (
         <Input
           autoFocus value={value} onChange={(e) => onChange(e.target.value)}
-          placeholder="Discount code" aria-label="Discount code" maxLength={64} spellCheck={false} autoComplete="off"
+          placeholder={t('cloud.paywall.code')} aria-label={t('cloud.paywall.code')} maxLength={64} spellCheck={false} autoComplete="off"
           className="h-8 w-[220px] text-ui"
         />
       ) : (
         <button type="button" onClick={() => setOpen(true)} className="squircle no-drag -mx-2 rounded-control-sm px-2 py-1 text-ui text-muted hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
-          Have a code?
+          {t('cloud.paywall.haveCode')}
         </button>
       )}
-      {open && trial !== undefined && value.trim() ? <p className="text-note text-muted">{trial ? `A code replaces the ${trial} trial.` : 'A code replaces the trial.'}</p> : null}
+      {open && trial !== undefined && value.trim() ? <p className="text-note text-muted">{trial ? t('cloud.paywall.codeReplacesPaid', { price: trial }) : t('cloud.paywall.codeReplaces')}</p> : null}
     </div>
   );
 }
@@ -221,8 +224,9 @@ function Cell({ name, badge, highlight, off, price, cta, stat, after, groups }: 
   name: string; badge?: string | undefined; highlight?: boolean; off?: boolean;
   price: ReactNode; cta: ReactNode; stat?: { big: string; sub?: string } | undefined; after?: string | undefined; groups: readonly PlanGroup[];
 }) {
+  const t = useT();
   return (
-    <article className="pw-cell" data-highlight={highlight || undefined} data-off={off || undefined} aria-label={`${name} plan`}>
+    <article className="pw-cell" data-highlight={highlight || undefined} data-off={off || undefined} aria-label={t('cloud.paywall.planAria', { name })}>
       <div className="pw-head">
         <h3>{name}</h3>
         {badge ? <span className="pw-badge">{badge}</span> : null}
@@ -250,31 +254,34 @@ function Cell({ name, badge, highlight, off, price, cta, stat, after, groups }: 
 
 /** Free, the first card of the Personal row: bots on this computer, on the AI plan you already have. The person's plan until they pick another. */
 function FreeCell({ onPick, label }: { onPick?: (() => void) | undefined; label?: string | undefined }) {
+  const t = useT();
+  const free = freeCard();
   return (
     <Cell
-      name={FREE_CARD.name}
-      badge="Current plan"
-      price={<Price price={FREE_CARD.price} per={FREE_CARD.per} sub={FREE_CARD.sub} />}
-      cta={<button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : 'Your plan'}</button>}
-      groups={FREE_CARD.groups}
+      name={free.name}
+      badge={t('cloud.paywall.currentPlan')}
+      price={<Price price={free.price} per={free.per} sub={free.sub} />}
+      cta={<button type="button" className="pw-btn" disabled={!onPick} onClick={onPick}>{onPick && label ? label : t('cloud.paywall.yourPlan')}</button>}
+      groups={free.groups}
     />
   );
 }
 
 /** Custom: bigger or unusual teams, priced in a conversation. */
 function CustomCell() {
+  const custom = customCard();
   return (
     <Cell
-      name={CUSTOM_CARD.name}
-      price={<Price price={CUSTOM_CARD.price} sub={CUSTOM_CARD.sub} />}
+      name={custom.name}
+      price={<Price price={custom.price} sub={custom.sub} />}
       cta={(
         <div className="pw-cta-stack">
-          <button type="button" className="pw-btn" data-primary onClick={() => openSupport()}>{CUSTOM_CARD.talk}</button>
-          <button type="button" className="pw-btn" onClick={() => void native().openExternal('mailto:sarthak@appubot.com')}>{CUSTOM_CARD.email}</button>
+          <button type="button" className="pw-btn" data-primary onClick={() => openSupport()}>{custom.talk}</button>
+          <button type="button" className="pw-btn" onClick={() => void native().openExternal('mailto:sarthak@appubot.com')}>{custom.email}</button>
         </div>
       )}
-      stat={CUSTOM_CARD.stat}
-      groups={CUSTOM_CARD.groups}
+      stat={custom.stat}
+      groups={custom.groups}
     />
   );
 }

@@ -21,6 +21,7 @@ import { killTree, spawnCommand } from '@appubot/agent-runtime';
 import { PS_FOREGROUND_SCRIPT, parseActiveWindowId, parsePsLine, parseXpropWindow, type ForegroundInfo } from '../core/services/foreground';
 import { linuxSessionProblem, type Foreground, type InputWatchHost, type Mods, type Point, type RawInput } from '../core/services/inputRecorder';
 import { errMsg, type Logger } from '../core/util';
+import { t } from '../core/i18n';
 
 type Uiohook = typeof import('uiohook-napi');
 type HookEvent = { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean };
@@ -50,9 +51,9 @@ function loadHooks(log: Logger): Promise<Uiohook | null> {
 /** what to tell the user when the hooks didn't load */
 function loadProblem(): string {
   if (process.platform === 'linux' && /libX\w*\.so/.test(loadError)) {
-    return 'Recording needs the X11 libraries libXtst and libXt (on Debian or Ubuntu: sudo apt install libxtst6 libxt6).';
+    return t('main.inputWatch.needsX11');
   }
-  return `Recording isn't available on this computer (${loadError || 'the input hooks did not load'}).`;
+  return t('main.inputWatch.unavailable', { reason: loadError || t('main.inputWatch.hooksNotLoaded') });
 }
 
 const modsOf = (e: HookEvent): Mods => ({ ctrl: !!e.ctrlKey, alt: !!e.altKey, shift: !!e.shiftKey, meta: !!e.metaKey });

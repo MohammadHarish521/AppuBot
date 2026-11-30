@@ -22,6 +22,7 @@ import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
+import { t } from '../i18n';
 
 /** how many of the room's latest messages a member sees with the one it answers */
 const RECENT_FOR_PROMPT = 8;
@@ -106,15 +107,15 @@ export class GroupsService {
   private checkMembers(botIds: string[]): string[] {
     const ids = [...new Set(botIds)];
     for (const id of ids) this.ctx.s.bots.require(id);
-    if (!ids.length) throw new RpcError('invalid_params', 'A group needs at least one bot');
+    if (!ids.length) throw new RpcError('invalid_params', t('main.groups.needsBot'));
     return ids;
   }
 
   create(p: MethodParams<'groups.create'>): Group {
     const name = p.name.trim();
-    if (!name) throw new RpcError('invalid_params', 'A group needs a name');
+    if (!name) throw new RpcError('invalid_params', t('main.groups.needsName'));
     const botIds = this.checkMembers(p.botIds);
-    if (p.leadId && !botIds.includes(p.leadId)) throw new RpcError('invalid_params', 'The lead must be one of the members');
+    if (p.leadId && !botIds.includes(p.leadId)) throw new RpcError('invalid_params', t('main.groups.leadNotMember'));
     const now = Date.now();
     return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
   }
@@ -123,9 +124,9 @@ export class GroupsService {
     const g = this.require(id);
     const botIds = patch.botIds ? this.checkMembers(patch.botIds) : g.botIds;
     const leadId = patch.leadId === undefined ? g.leadId : patch.leadId || undefined;
-    if (leadId && !botIds.includes(leadId)) throw new RpcError('invalid_params', 'The lead must be one of the members');
+    if (leadId && !botIds.includes(leadId)) throw new RpcError('invalid_params', t('main.groups.leadNotMember'));
     const name = patch.name === undefined ? g.name : patch.name.trim();
-    if (!name) throw new RpcError('invalid_params', 'A group needs a name');
+    if (!name) throw new RpcError('invalid_params', t('main.groups.needsName'));
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
@@ -238,7 +239,7 @@ export class GroupsService {
    */
   restore(p: MethodParams<'groups.restore'>): Group {
     const g = this.require(p.id);
-    if (groupChats(g).some((c) => this.file(g.id, c.id).get().length)) throw new RpcError('conflict', `${g.name} already has messages here`);
+    if (groupChats(g).some((c) => this.file(g.id, c.id).get().length)) throw new RpcError('conflict', t('main.groups.hasMessages', { name: g.name }));
     const known = new Set(g.botIds);
     const now = Date.now();
     const chats: GroupChat[] = [];
@@ -303,7 +304,7 @@ export class GroupsService {
     // (not while the group works toward a goal on its own: then only its end is news)
     if (from.kind === 'bot' && !mentions.length && this.chatGoal(this.require(g.id), chatId)?.status !== 'active') {
       const bot = from.botId ? this.ctx.s.bots.get(from.botId) : undefined;
-      this.ctx.s.notifications.notify({ title: `${g.name} · ${from.name ?? 'A bot'}`, body: msg.text.slice(0, 300), level: 'success', groupId: g.id, ...(bot ? { push: { kind: 'done', botId: bot.id, botName: bot.name, title: g.name, text: msg.text.slice(0, 300) } } : {}) });
+      this.ctx.s.notifications.notify({ title: `${g.name} · ${from.name ?? t('main.groups.aBot')}`, body: msg.text.slice(0, 300), level: 'success', groupId: g.id, ...(bot ? { push: { kind: 'done', botId: bot.id, botName: bot.name, title: g.name, text: msg.text.slice(0, 300) } } : {}) });
     }
     // a goal on in this thread: the bots' messages count against its budget, and it, not the hop limit, ends the exchange
     let goalOn = false;
@@ -312,7 +313,7 @@ export class GroupsService {
       if (goal?.status === 'active') {
         const turns = goal.turns + 1;
         if (turns >= goal.maxTurns || (goal.until && Date.now() >= goal.until)) {
-          this.pauseGoal(g.id, chatId, { ...goal, turns }, turns >= goal.maxTurns ? `used its ${goal.maxTurns} messages` : 'out of time');
+          this.pauseGoal(g.id, chatId, { ...goal, turns }, turns >= goal.maxTurns ? 'messages' : 'time');
           return msg;
         }
         this.setChatGoal(g.id, chatId, { ...goal, turns, updatedAt: Date.now() });
@@ -322,7 +323,7 @@ export class GroupsService {
     const recipients = groupRecipients({ from, mentions, members, lead });
     if (!recipients.length) return msg;
     if (!goalOn && groupPaused(hop)) {
-      this.note(this.require(g.id), chatId, `Paused: the bots have sent each other ${GROUP_HOPS_MAX} messages since you last wrote. Send a message to carry on.`);
+      this.note(this.require(g.id), chatId, t('main.groups.pausedHops', { count: GROUP_HOPS_MAX }));
       return msg;
     }
     const queue = this.waiting.get(g.id) ?? [];
@@ -409,7 +410,7 @@ export class GroupsService {
   /** The bot's thread for one of this group's threads: one per bot and group thread, made on the first message. */
   private threadFor(botId: string, g: Group, chatId: string): Thread {
     const found = this.ctx.s.threads.list({ limit: 100_000 }).find((t) => t.botId === botId && t.source === 'group' && t.groupId === g.id && (t.groupChatId ?? g.id) === chatId);
-    return found ?? this.ctx.s.threads.create({ botId, source: 'group', groupId: g.id, ...(chatId !== g.id ? { groupChatId: chatId } : {}), title: `Group: ${g.name}` });
+    return found ?? this.ctx.s.threads.create({ botId, source: 'group', groupId: g.id, ...(chatId !== g.id ? { groupChatId: chatId } : {}), title: t('main.groups.threadTitle', { name: g.name }) });
   }
 
   private async dispatch(g: Group, chatId: string, to: GroupBot, msgs: GroupMessage[], members: GroupBot[], lead: GroupBot | undefined, recent: GroupMessage[], hold: string): Promise<void> {
@@ -419,7 +420,7 @@ export class GroupsService {
     if (!this.ctx.s.system.cloudWorking()) {
       this.pending.delete(hold);
       const goal = this.chatGoal(this.require(g.id), chatId);
-      if (goal?.status === 'active') this.setChatGoal(g.id, chatId, { ...goal, status: 'paused', note: 'This AppuBot computer is paused', updatedAt: Date.now() });
+      if (goal?.status === 'active') this.setChatGoal(g.id, chatId, { ...goal, status: 'paused', note: t('main.chat.computerPaused'), updatedAt: Date.now() });
       this.waiting.delete(g.id);
       return;
     }
@@ -454,11 +455,11 @@ export class GroupsService {
     const g = this.list().find((x) => x.id === p.groupId);
     if (!g) return;
     const bot = this.ctx.s.bots.get(p.botId);
-    const name = bot?.name ?? 'A bot';
+    const name = bot?.name ?? t('main.groups.aBot');
     try {
       if (status === 'cancelled') return;
       const text = replyTextOf(reply);
-      if (status === 'error') { this.note(g, p.chatId, `${name} couldn't answer${reply.error ? `: ${reply.error}` : '.'}`); return; }
+      if (status === 'error') { this.note(g, p.chatId, reply.error ? t('main.groups.couldntAnswerWith', { name, error: reply.error }) : t('main.groups.couldntAnswer', { name })); return; }
       if (isNoReply(text)) return;
       this.post(g, p.chatId, { kind: 'bot', botId: p.botId, name }, text, p.hop + 1);
     } finally {
@@ -493,7 +494,7 @@ export class GroupsService {
     const now = Date.now();
     const goal: Goal = { objective: objective.trim(), status: 'active', turns: 0, maxTurns, ...(hours ? { until: now + hours * 3_600_000 } : {}), startedAt: now, updatedAt: now };
     this.setChatGoal(groupId, chatId, goal);
-    this.note(this.require(groupId), chatId, `Goal on: ${goal.objective}`);
+    this.note(this.require(groupId), chatId, t('main.groups.goalOn', { goal: goal.objective }));
     this.nudgeLater(groupId, chatId);
     return goal;
   }
@@ -505,9 +506,11 @@ export class GroupsService {
     if (!cur || (cur.status !== 'active' && cur.status !== 'paused')) throw new RpcError('invalid_params', 'No goal is on in this group');
     const goal: Goal = { ...cur, status, ...(note.trim() ? { note: note.trim() } : {}), updatedAt: Date.now() };
     this.setChatGoal(groupId, chatId, goal);
-    this.note(this.require(groupId), chatId, status === 'done' ? `Goal done${goal.note ? `: ${goal.note}` : '.'}` : `Goal on hold: ${goal.note || 'the group needs you'}`);
+    this.note(this.require(groupId), chatId, status === 'done'
+      ? goal.note ? t('main.groups.goalDoneWith', { note: goal.note }) : t('main.groups.goalDone')
+      : t('main.groups.goalOnHold', { note: goal.note || t('main.groups.needsYou') }));
     this.ctx.s.notifications.notify({
-      title: status === 'done' ? `${g.name} reached its goal` : `${g.name} needs you for its goal`,
+      title: t(status === 'done' ? 'notify.goals.reached' : 'notify.goals.needsYou', { name: g.name }),
       body: (goal.note || goal.objective).slice(0, 300), groupId, level: status === 'done' ? 'success' : 'warning',
     });
     return goal;
@@ -522,7 +525,7 @@ export class GroupsService {
     const now = Date.now();
     switch (action) {
       case 'clear': return this.setChatGoal(groupId, cid, undefined);
-      case 'pause': return this.setChatGoal(groupId, cid, { ...goal, status: 'paused', note: 'Paused by you', updatedAt: now });
+      case 'pause': return this.setChatGoal(groupId, cid, { ...goal, status: 'paused', note: t('main.goals.pausedByYou'), updatedAt: now });
       case 'stop': {
         const out = this.setChatGoal(groupId, cid, { ...goal, status: 'stopped', updatedAt: now });
         await this.stop(groupId);
@@ -539,11 +542,12 @@ export class GroupsService {
   }
 
   /** Out of messages or time: paused to resume, said in the room, and the user hears of it. */
-  private pauseGoal(groupId: string, chatId: string, goal: Goal, why: string): void {
-    this.setChatGoal(groupId, chatId, { ...goal, status: 'paused', note: why, updatedAt: Date.now() });
+  private pauseGoal(groupId: string, chatId: string, goal: Goal, why: 'messages' | 'time'): void {
+    const count = { count: goal.maxTurns };
+    this.setChatGoal(groupId, chatId, { ...goal, status: 'paused', note: t(why === 'messages' ? 'main.groups.usedMessages' : 'main.goals.outOfTime', count), updatedAt: Date.now() });
     const g = this.require(groupId);
-    this.note(g, chatId, `Goal paused: it ${why}. Resume it to carry on.`);
-    this.ctx.s.notifications.notify({ title: `${g.name} paused its goal`, body: `It ${why}. Resume it to keep going.`, groupId, level: 'info' });
+    this.note(g, chatId, t(why === 'messages' ? 'main.groups.goalPausedMessages' : 'main.groups.goalPausedTime', count));
+    this.ctx.s.notifications.notify({ title: t('notify.goals.pausedTitle', { name: g.name }), body: t(why === 'messages' ? 'notify.groups.pausedMessages' : 'notify.goals.pausedTime', count), groupId, level: 'info' });
   }
 
   private nudges = new Map<string, ReturnType<typeof setTimeout>>();
@@ -570,7 +574,7 @@ export class GroupsService {
     if (!to) return;
     // the nudge counts as one of the goal's messages, so a lead that keeps answering NO_REPLY still runs out
     const turns = goal.turns + 1;
-    if (turns >= goal.maxTurns || (goal.until && Date.now() >= goal.until)) { this.pauseGoal(groupId, chatId, { ...goal, turns }, turns >= goal.maxTurns ? `used its ${goal.maxTurns} messages` : 'out of time'); return; }
+    if (turns >= goal.maxTurns || (goal.until && Date.now() >= goal.until)) { this.pauseGoal(groupId, chatId, { ...goal, turns }, turns >= goal.maxTurns ? 'messages' : 'time'); return; }
     this.setChatGoal(groupId, chatId, { ...goal, turns, updatedAt: Date.now() });
     const now = Date.now();
     const msg: GroupMessage = { id: newId('gm'), groupId, ...(chatId !== groupId ? { chatId } : {}), from: { kind: 'system' }, text: `The goal isn't done yet: ${goal.objective}\nWhat's the next step? Hand it out with @Name, or call finish_goal if it's done or you need the user.`, mentions: [to.id], hop: 0, createdAt: now };
@@ -585,7 +589,7 @@ export class GroupsService {
   async stop(id: string): Promise<{ ok: true }> {
     let g = this.require(id);
     // a goal running in the room is paused with it
-    for (const c of groupChats(g)) if (c.goal?.status === 'active') g = this.setChatGoal(id, c.id, { ...c.goal, status: 'paused', note: 'Stopped by you', updatedAt: Date.now() });
+    for (const c of groupChats(g)) if (c.goal?.status === 'active') g = this.setChatGoal(id, c.id, { ...c.goal, status: 'paused', note: t('main.goals.stoppedByYou'), updatedAt: Date.now() });
     const queued = this.waiting.get(id)?.length ?? 0;
     this.waiting.delete(id);
     const mine = [...this.pending.entries()].filter(([, p]) => p.groupId === id);
@@ -595,7 +599,7 @@ export class GroupsService {
     }
     if (g.working.length) this.save({ ...g, working: [], workingIn: {} });
     const chatIds = [...new Set(mine.map(([, p]) => p.chatId))];
-    if (mine.length || queued) for (const c of chatIds.length ? chatIds : [currentGroupChat(g).id]) this.note(this.require(id), c, 'Stopped.');
+    if (mine.length || queued) for (const c of chatIds.length ? chatIds : [currentGroupChat(g).id]) this.note(this.require(id), c, t('telegram.reply.stopped'));
     return { ok: true };
   }
 

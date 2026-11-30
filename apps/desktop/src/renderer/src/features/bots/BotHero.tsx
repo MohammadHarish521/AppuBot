@@ -11,18 +11,20 @@ import type { Bot } from '@appubot/protocol';
 import { BotAvatar, Popover, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { CharacterPicker, type Look } from './CharacterPicker';
+import { useT } from '../../lib/i18n';
 
 const NAME_MAX = 60;
 const JOB_MAX = 120;
 
 function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   // the avatar cheers at each pick
   const [cheer, setCheer] = useState<number | undefined>(undefined);
   useEffect(() => { setOpen(false); setCheer(undefined); }, [bot.id]);
   const pick = (patch: Partial<Look>) => {
-    void updateBot(bot, patch, { errorTitle: 'Could not change the look' });
+    void updateBot(bot, patch, { errorTitle: t('bots.look.saveFailed') });
     setCheer((n) => (n ?? 0) + 1);
   };
   return (
@@ -30,7 +32,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={`Change ${bot.name}’s look`}
+        aria-label={t('bots.look.change', { name: bot.name })}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
@@ -40,7 +42,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       >
         <BotAvatar bot={bot} size={72} mood={working ? 'working' : 'rest'} cheerKey={cheer} className="ab-bot-calm" />
       </button>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={`${bot.name}’s look`} className="squircle w-[348px] rounded-card">
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('bots.look.of', { name: bot.name })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
           <CharacterPicker
             value={{ shape: bot.shape, characterId: bot.characterId ?? '', color: bot.color }}
@@ -69,6 +71,7 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
   /** the line's type, on both the text and the field */
   className: string;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const input = useRef<HTMLInputElement>(null);
@@ -105,7 +108,7 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
     <button
       type="button"
       onClick={start}
-      aria-label={`${label}: ${value || placeholder || ''}. Change`}
+      aria-label={t('bots.field.change', { label, value: value || placeholder || '' })}
       className={cn('no-drag squircle min-h-7 max-w-full rounded-control-sm px-2 py-0.5 text-center outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', className)}
     >
       {value ? <span className="line-clamp-2 [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted/70">{placeholder}</span>}
@@ -114,6 +117,7 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
 }
 
 export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
+  const t = useT();
   return (
     <div className="flex w-full flex-col items-center">
       <HeroAvatar bot={bot} working={working} />
@@ -121,19 +125,19 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
         <InlineField
           key={`name:${bot.id}`}
           value={bot.name}
-          label="Name"
+          label={t('bots.name')}
           max={NAME_MAX}
           required
-          onSave={(name) => void updateBot(bot, { name }, { errorTitle: 'Could not rename the bot' })}
+          onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('bots.renameFailed') })}
           className="font-display text-title font-medium tracking-heading text-fg"
         />
         <InlineField
           key={`job:${bot.id}`}
           value={bot.job ?? ''}
-          placeholder="Add what it does"
-          label="Job"
+          placeholder={t('bots.job.placeholder')}
+          label={t('bots.job')}
           max={JOB_MAX}
-          onSave={(job) => void updateBot(bot, { job }, { errorTitle: 'Could not save the job' })}
+          onSave={(job) => void updateBot(bot, { job }, { errorTitle: t('bots.job.saveFailed') })}
           className="text-ui leading-snug text-muted"
         />
       </div>

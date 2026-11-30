@@ -4,9 +4,10 @@ import type { ReactNode } from 'react';
 import { ArrowDown, ArrowUp } from '../ui/icons';
 import { Icon, Kbd } from '../ui';
 import { splitByRanges, type SearchRange } from './paletteSearch';
+import { useT } from '../../lib/i18n';
 
 /** a rounded rectangle, the palette's corners less the list's 8px (22 − 8 = 14), darker while pressed */
-export const PALETTE_ROW = 'squircle flex min-h-9 w-full items-center gap-2.5 rounded-pop px-2 py-1.5 text-left outline-none active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
+export const PALETTE_ROW = 'squircle flex min-h-9 w-full items-center gap-2.5 rounded-pop px-2 py-1.5 text-start outline-none active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 /** the highlighted row's wash (the pointer moves it, so it stays light) */
 export const PALETTE_ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]';
 
@@ -34,12 +35,13 @@ export function Marked({ text, ranges }: { text: string; ranges?: SearchRange[] 
 
 /** The keys the list answers to: ↑↓ Navigate, ↵ and what Enter does, then Escape's (and any other) keys. */
 export function PaletteFooter({ verb, escKeys, escLabel }: { verb?: string; escKeys: string[]; escLabel: string }) {
+  const t = useT();
   return (
     <div className="flex shrink-0 items-center gap-3 border-t border-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)] px-4 py-2.5 text-note font-medium text-muted">
       <span className="flex items-center gap-1.5">
         <Kbd className={FOOTER_KEY}><Icon icon={ArrowUp} size={11} /></Kbd>
         <Kbd className={FOOTER_KEY}><Icon icon={ArrowDown} size={11} /></Kbd>
-        Navigate
+        {t('nav.palette.navigate')}
       </span>
       {verb ? <span className="flex items-center gap-1.5"><Kbd className={FOOTER_KEY}>↵</Kbd>{verb}</span> : null}
       <span className="flex items-center gap-1.5">{escKeys.map((k) => <Kbd key={k} className={FOOTER_KEY}>{k}</Kbd>)}{escLabel}</span>

@@ -1,10 +1,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { STOPPED_MESSAGE, compareVersions, parseVersionPolicy, phoneStoppedBy, stoppedBy, type VersionPolicy } from '@appubot/chat-core';
+import { STOPPED_MESSAGE, compareVersions, stoppedMessage, parseVersionPolicy, phoneStoppedBy, stoppedBy, type VersionPolicy } from '@appubot/chat-core';
 import type { AppUpdateStatus, DeviceIdentity } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import { RpcError, errMsg } from '../util';
+import { t } from '../i18n';
 import { INSTALL_GIVE_UP_MS, RESTART_CHECK_MS, inspectResumeFile, installTried, noteInstallAttempt, removeResumeFile, shouldRestart, writeResumeFile } from './updateRestart';
 
 /** What the updater (electron-updater in the app) reports while it checks and downloads. */
@@ -49,9 +50,9 @@ export { compareVersions };
 
 /** electron-updater's messages carry HTTP bodies and stacks: the first line, kept short */
 export function shortError(message: string): string {
-  const line = message.split('\n').map((l) => l.trim()).find(Boolean) ?? 'Unknown error';
-  if (/\b404\b|Unable to find latest version|No published versions/i.test(line)) return 'No release published yet.';
-  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|net::ERR_/i.test(line)) return 'No connection to GitHub.';
+  const line = message.split('\n').map((l) => l.trim()).find(Boolean) ?? t('main.appUpdate.unknownError');
+  if (/\b404\b|Unable to find latest version|No published versions/i.test(line)) return t('main.appUpdate.noRelease');
+  if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|net::ERR_/i.test(line)) return t('main.appUpdate.offline');
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }
 
@@ -124,7 +125,7 @@ export class AppUpdateService {
   /** Settings › About's "Check for updates" (and the background checks): a download or check in flight is waited on, not repeated. */
   async check(): Promise<AppUpdateStatus> {
     const host = this.host;
-    if (!host) throw new RpcError('unsupported', 'This build of AppuBot doesn’t update itself. Install it from the download page to get updates.');
+    if (!host) throw new RpcError('unsupported', t('main.appUpdate.noSelfUpdateInstall'));
     if (this.state.state === 'downloading' || this.state.state === 'ready') return this.state;
     this.checking ??= host.check()
       .catch((e) => this.onEvent({ type: 'error', message: errMsg(e) }))
@@ -135,8 +136,8 @@ export class AppUpdateService {
 
   install(): { ok: true } {
     const host = this.host;
-    if (!host) throw new RpcError('unsupported', 'This build of AppuBot doesn’t update itself.');
-    if (this.state.state !== 'ready') throw new RpcError('unavailable', 'No update has been downloaded yet.');
+    if (!host) throw new RpcError('unsupported', t('main.appUpdate.noSelfUpdate'));
+    if (this.state.state !== 'ready') throw new RpcError('unavailable', t('main.appUpdate.notDownloaded'));
     const version = this.state.version ?? '';
     this.ctx.log.info(`installing AppuBot ${version}`);
     try { noteInstallAttempt(this.ctx.paths.dataDir, version); } catch (e) { this.ctx.log.warn('noting the install failed', errMsg(e)); }
@@ -144,11 +145,11 @@ export class AppUpdateService {
     this.restarting = true;
     host.install();
     // still here a while later: the install failed (the host lets the quit prompt work again); the user may retry
-    const t = setTimeout(() => {
+    const giveUp = setTimeout(() => {
       this.restarting = false;
       this.ctx.log.warn(`installing AppuBot ${version} didn't restart it`);
     }, INSTALL_GIVE_UP_MS);
-    t.unref?.();
+    giveUp.unref?.();
     return { ok: true };
   }
 
@@ -165,14 +166,14 @@ export class AppUpdateService {
     const version = this.state.version ?? '';
     const busy = this.ctx.s.chat.busyThreads();
     this.ctx.log.info(`restarting for AppuBot ${version}${busy ? ` with ${busy} busy thread(s)` : ''}`);
-    this.ctx.s.notifications.notify({ title: `Updating AppuBot to ${version}`, body: 'Back in a moment.', level: 'info' });
+    this.ctx.s.notifications.notify({ title: t('notify.appUpdate.restartingTitle', { version }), body: t('notify.appUpdate.restartingBody'), level: 'info' });
     // a moment for the notice to show; whatever changed meanwhile (the user came back, a message went out) wins
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       this.restarting = false;
       if (!this.canRestart(Date.now())) return;
       try { this.install(); } catch (e) { this.ctx.log.warn('restarting for the update failed', errMsg(e)); }
     }, 1500);
-    t.unref?.();
+    timer.unref?.();
     return true;
   }
 
@@ -275,7 +276,7 @@ export class AppUpdateService {
 
   /** Stopped: running turns end, the user hears why, and the update is looked for at once. */
   private async onStopped(message: string): Promise<void> {
-    this.ctx.s.notifications.notify({ title: 'AppuBot needs an update', body: message, level: 'warning' });
+    this.ctx.s.notifications.notify({ title: t('notify.appUpdate.requiredTitle'), body: message === STOPPED_MESSAGE ? stoppedMessage() : message, level: 'warning' });
     this.ctx.s.analytics?.capture('version_stopped');
     await this.ctx.s.chat.cancelAll().catch((e) => this.ctx.log.warn('stopping running turns failed', errMsg(e)));
     if (this.host) void this.check().catch(() => undefined);
@@ -322,8 +323,8 @@ export class AppUpdateService {
         if (this.told !== e.version) {
           this.told = e.version;
           this.ctx.s.notifications.notify({
-            title: `AppuBot ${e.version} is ready`, level: 'success',
-            body: 'AppuBot restarts by itself to install it once your bots are idle, and they carry on where they left off.',
+            title: t('notify.appUpdate.readyTitle', { version: e.version }), level: 'success',
+            body: t('notify.appUpdate.readyBody'),
           });
         }
         if (!this.restartTimer) {

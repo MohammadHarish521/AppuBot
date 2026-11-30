@@ -10,14 +10,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Provider } from '@appubot/protocol';
-import { agentChoices, effortSteps, modelDisplayName, shownEffort } from '@appubot/protocol';
-import { giftModelName, agentLimits, modelRowLimits, planLine, limitsForModel, modelLimitText, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core';
+import { agentChoices, modelDisplayName, shownEffort } from '@appubot/protocol';
+import { giftModelName, agentLimits, shownEffortSteps, modelRowLimits, planLine, limitsForModel, modelLimitText, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, Star, Undo, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Spinner, cn } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { ProviderLogo, RegistryIcon } from './providerLogos';
 import { fetchedChoices, prefetchChoices, useChoices } from './useChoices';
+import { t, useT } from '../../lib/i18n';
 import { ModelLimitBadge, ModelLimitsCard, PlanLineRow, TONE_TEXT } from './LimitMeter';
 import { refreshLimits, useNow } from './useLimits';
 
@@ -43,7 +44,7 @@ function hasProfiles(a: Agent, all: readonly Provider[]): boolean {
 /** The profile's name ("sarthakfour", "Main") for an agent with profiles, else ''. */
 export function profileLabel(a: Agent, all: readonly Provider[]): string {
   if (!hasProfiles(a, all)) return '';
-  return a.profile?.name ?? a.profileName ?? 'Main';
+  return a.profile?.name ?? a.profileName ?? t('agents.model.mainProfile');
 }
 
 /** "Claude Code · sarthakfour", "Codex", plus why it may not work yet ("Not logged in", "Off"). */
@@ -53,7 +54,7 @@ function agentTitle(a: Agent, all: readonly Provider[]): string {
   const name = prof ? `${base} · ${prof}` : a.name;
   if (a.installed === undefined) return name;
   const v = providerLogin(a as Provider);
-  const why = v.kind === 'not_installed' || v.kind === 'logged_out' ? v.label : a.enabled === false ? 'Off' : '';
+  const why = v.kind === 'not_installed' || v.kind === 'logged_out' ? v.label : a.enabled === false ? t('agents.model.off') : '';
   return why ? `${name} (${why})` : name;
 }
 
@@ -92,12 +93,13 @@ function useFavorites(): string[] {
 
 /** Fast mode's ⚡: the accent on a soft accent wash when on, muted when off; as tall as the reset beside the slider. */
 function FastToggle({ on, onToggle }: { on: boolean; onToggle: (next: boolean) => void }) {
+  const tr = useT();
   return (
     <button
       type="button"
-      aria-label="Fast mode"
+      aria-label={tr('agents.model.fast')}
       aria-pressed={on}
-      title={on ? 'Fast mode on' : 'Fast mode off'}
+      title={on ? tr('agents.model.fastOn') : tr('agents.model.fastOff')}
       onClick={() => onToggle(!on)}
       className={cn(
         'ab-pill rounded-md p-1 outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
@@ -204,6 +206,7 @@ export function EffortFooter({ efforts, value, defaultEffort, onPick, onReset, f
   /** fast mode's toggle, where it applies */
   fast?: { on: boolean; onToggle: (next: boolean) => void };
 }) {
+  const tr = useT();
   const index = (id: string) => efforts.findIndex((e) => e.id === id);
   const at = Math.max(index(value) >= 0 ? index(value) : index(defaultEffort), 0);
   const [draft, setDraft] = useState<number | null>(null);
@@ -221,8 +224,8 @@ export function EffortFooter({ efforts, value, defaultEffort, onPick, onReset, f
     return (
       <div className="hairline-t flex items-center gap-1.5 px-3 py-2">
         {fast ? <FastToggle on={fast.on} onToggle={fast.onToggle} /> : null}
-        <span className="text-note text-muted">Effort</span>
-        <span className="ml-auto text-note text-muted">Set by the model</span>
+        <span className="text-note text-muted">{tr('agents.model.effort')}</span>
+        <span className="ms-auto text-note text-muted">{tr('agents.model.effortFixed')}</span>
       </div>
     );
   }
@@ -231,13 +234,13 @@ export function EffortFooter({ efforts, value, defaultEffort, onPick, onReset, f
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
         <span className="flex min-w-0 items-center gap-1.5">
           {fast ? <FastToggle on={fast.on} onToggle={fast.onToggle} /> : null}
-          <span className="text-note text-muted">Effort</span>
+          <span className="text-note text-muted">{tr('agents.model.effort')}</span>
         </span>
         <span className="text-ui font-medium text-accent">{name}</span>
         <button
           type="button"
-          aria-label={`Reset effort to ${defaultName}`}
-          title={resettable ? `Back to ${defaultName}` : undefined}
+          aria-label={tr('agents.model.resetEffort', { name: defaultName })}
+          title={resettable ? tr('agents.model.backTo', { name: defaultName }) : undefined}
           disabled={!resettable}
           onClick={() => (onReset ? onReset() : onPick(defaultEffort))}
           className="ab-pill justify-self-end rounded-md p-1 text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:pointer-events-none disabled:opacity-35"
@@ -245,7 +248,7 @@ export function EffortFooter({ efforts, value, defaultEffort, onPick, onReset, f
           <Icon icon={Undo} size={13} />
         </button>
       </div>
-      <EffortTrack count={efforts.length} value={shown} onDraft={setDraft} onCommit={commit} label="Reasoning effort" valueText={name ?? ''} />
+      <EffortTrack count={efforts.length} value={shown} onDraft={setDraft} onCommit={commit} label={tr('agents.model.effortLabel')} valueText={name ?? ''} />
     </div>
   );
 }
@@ -271,13 +274,14 @@ export const CHROME_TRIGGER = cn(
  * The field trigger (bot editor, Settings): the app's input as a pill, its choice from the left, the chevron at the
  * end. It fills its wrapper; a wrapper of auto width (Settings' rows) makes it hug what it says.
  */
-export const FIELD_TRIGGER = cn(FIELD_CLASS, 'field-trigger ab-pill flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-control ps-3 pe-2.5 text-left whitespace-nowrap');
+export const FIELD_TRIGGER = cn(FIELD_CLASS, 'field-trigger ab-pill flex h-9 w-full min-w-0 items-center gap-2 overflow-hidden rounded-control ps-3 pe-2.5 text-start whitespace-nowrap');
 
 /**
  * The agents' tab row: it scrolls sideways when the tabs don't fit, with an arrow at the end that has more (shown on
  * hover, over a fade), and keeps the open tab in view.
  */
 function TabStrip({ active, children }: { active: string; children: ReactNode }) {
+  const tr = useT();
   const row = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
   const measure = () => {
@@ -299,16 +303,16 @@ function TabStrip({ active, children }: { active: string; children: ReactNode })
   const ARROW = 'absolute top-1.5 bottom-0 z-10 flex w-9 items-center opacity-0 transition-opacity duration-150 group-hover/tabs:opacity-100 focus-visible:opacity-100';
   return (
     <div className="group/tabs hairline-b relative shrink-0">
-      <div ref={row} role="tablist" aria-label="Agents" onScroll={measure} className="flex items-stretch gap-0.5 overflow-x-auto px-1.5 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div ref={row} role="tablist" aria-label={tr('agents.custom.agents')} onScroll={measure} className="flex items-stretch gap-0.5 overflow-x-auto px-1.5 pt-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {children}
       </div>
       {more.left ? (
-        <button type="button" aria-label="Scroll agents left" onClick={() => scroll(-1)} className={cn(ARROW, 'left-0 justify-start bg-[linear-gradient(to_right,var(--ab-popover)_55%,transparent)] pl-1')}>
+        <button type="button" aria-label={tr('agents.model.scrollLeft')} onClick={() => scroll(-1)} className={cn(ARROW, 'start-0 justify-start bg-[linear-gradient(to_right,var(--ab-popover)_55%,transparent)] ps-1')}>
           <span className="flex size-6 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronLeft} size={14} /></span>
         </button>
       ) : null}
       {more.right ? (
-        <button type="button" aria-label="Scroll agents right" onClick={() => scroll(1)} className={cn(ARROW, 'right-0 justify-end bg-[linear-gradient(to_left,var(--ab-popover)_55%,transparent)] pr-1')}>
+        <button type="button" aria-label={tr('agents.model.scrollRight')} onClick={() => scroll(1)} className={cn(ARROW, 'end-0 justify-end bg-[linear-gradient(to_left,var(--ab-popover)_55%,transparent)] pe-1')}>
           <span className="flex size-6 items-center justify-center rounded-full text-fg-2 hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronRight} size={14} /></span>
         </button>
       ) : null}
@@ -319,7 +323,7 @@ function TabStrip({ active, children }: { active: string; children: ReactNode })
 export function ModelPicker({
   context, providerId, modelId, effort, onChange, models: ownModels, efforts: ownEfforts, fast = false, fastAvailable = false, contextSize,
   allowAgentSwitch = true, variant = context === 'thread' ? 'chrome' : 'field', side = context === 'thread' ? 'top' : 'bottom',
-  align = context === 'thread' ? 'end' : 'start', label = 'Model', className, unset,
+  align = context === 'thread' ? 'end' : 'start', label = t('agents.model.label'), className, unset,
 }: {
   /**
    * A choice of "no pick here" above every agent's models (a group's "Each bot's own"): `on` while nothing is picked,
@@ -350,6 +354,7 @@ export function ModelPicker({
   label?: string;
   className?: string;
 }) {
+  const tr = useT();
   const providers = useStore((s) => s.providers);
   const threads = useStore((s) => s.threads);
   const allLimits = useStore((s) => s.limits);
@@ -359,7 +364,7 @@ export function ModelPicker({
   const curModels = ownModels ?? current.models;
   const curEfforts = ownEfforts ?? current.efforts;
   // the model's stops and default; the agent's latest list (`useChoices`) may be another model's
-  const steps = unset?.on ? { levels: [], defaultId: '', resetId: '' } : effortSteps(providerId, modelId, curEfforts, !!ownEfforts);
+  const steps = unset?.on ? { levels: [], defaultId: '', resetId: '' } : shownEffortSteps(providerId, modelId, curEfforts, !!ownEfforts);
   const withDefault = context !== 'thread';
 
   const [open, setOpen] = useState(false);
@@ -391,7 +396,7 @@ export function ModelPicker({
       out = models.map((m) => ({ key: favKey(tab, m.id), providerId: tab, modelId: m.id, name: m.name, ...(m.description ? { description: m.description } : {}) }));
       // a model the agent no longer lists stays visible while it is the current one
       if (tab === providerId && modelId && !models.some((m) => m.id === modelId)) out.unshift({ key: favKey(tab, modelId), providerId: tab, modelId, name: giftModelName(providers.find((a) => a.id === tab)) ?? modelDisplayName(modelId) });
-      if (withDefault) out.unshift({ key: favKey(tab, ''), providerId: tab, modelId: '', name: "Agent's default", isDefault: true });
+      if (withDefault) out.unshift({ key: favKey(tab, ''), providerId: tab, modelId: '', name: tr('agents.mode.default'), isDefault: true });
       if (unset) out.unshift({ key: UNSET_KEY, providerId: tab, modelId: '', name: unset.label, isDefault: true });
     }
     const q = query.trim().toLowerCase();
@@ -479,13 +484,13 @@ export function ModelPicker({
   /* trigger */
   const curModel = curModels.find((m) => m.id === modelId);
   // the agent's own name for it, else a Claude id read as a name ("claude-haiku-5-5" → "Haiku 5.5"), never the raw id
-  const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? "Agent's default" : curModels[0]?.name ?? '';
+  const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? tr('agents.mode.default') : curModels[0]?.name ?? '';
   const effortName = steps.levels.length > 1 ? steps.levels.find((e) => e.id === shownEffort(effort, steps))?.name ?? '' : '';
-  const effortText = [effortName, fastAvailable && fast ? 'Fast' : ''].filter(Boolean).join(' · ');
+  const effortText = [effortName, fastAvailable && fast ? tr('agents.model.fastShort') : ''].filter(Boolean).join(' · ');
   const prof = profileLabel(agent, providers);
   // what's left for this model, only when it matters: "· 18% left" in amber at 20% or under, "· back in 47m" in red
   const curLimits = modelId || context === 'thread' ? limitsForModel(limitsOf(providerId), { id: modelId || curModels[0]?.id || 'default', name: modelName, description: curModel?.description }, now) : undefined;
-  const limitSuffix = curLimits && curLimits.tone !== 'ok' ? (curLimits.tone === 'out' ? modelLimitText(curLimits, now).replace(/^Back/, 'back').replace(/^Used/, 'used') : curLimits.tone === 'extra' ? 'extra usage' : `${curLimits.left}% left`) : '';
+  const limitSuffix = curLimits && curLimits.tone !== 'ok' ? (curLimits.tone === 'out' ? modelLimitText(curLimits, now).replace(/^Back/, 'back').replace(/^Used/, 'used') : curLimits.tone === 'extra' ? tr('agents.model.extraUsage') : tr('agents.model.left', { percent: curLimits.left })) : '';
   // When room runs short only the profile's name gives way (it truncates, and a narrow chat hides it, then the context
   // size and the effort); the model's name never shrinks: it is what the trigger is for. A very long custom model id is
   // the one exception, capped so it can't push everything else out.
@@ -505,7 +510,7 @@ export function ModelPicker({
       <Icon icon={ChevronDown} size={variant === 'chrome' ? 12 : 14} className={cn('shrink-0 text-muted', variant === 'chrome' ? 'ms-0.5 opacity-70' : 'ms-auto')} />
     </>
   );
-  const fullTitle = [agentTitle(agent, providers), modelName, effortText, contextSize ? `(${formatTokens(contextSize)})` : '', curLimits ? modelLimitText(curLimits, now).replace(/^(\d+)%$/, '$1% left') : ''].filter(Boolean).join(' · ');
+  const fullTitle = [agentTitle(agent, providers), modelName, effortText, contextSize ? `(${formatTokens(contextSize)})` : '', curLimits ? modelLimitText(curLimits, now).replace(/^(\d+)%$/, (_, n: string) => tr('agents.model.left', { percent: n })) : ''].filter(Boolean).join(' · ');
 
   return (
     <>
@@ -528,8 +533,8 @@ export function ModelPicker({
           {tabs.map((t) => {
             const id = t === FAVS ? FAVS : t.id;
             const on = tab === id;
-            const name = t === FAVS ? 'Favourites' : agentTitle(t, providers);
-            const short = t === FAVS ? 'Favourites' : profileLabel(t, providers) || t.name;
+            const name = t === FAVS ? tr('agents.model.favourites') : agentTitle(t, providers);
+            const short = t === FAVS ? tr('agents.model.favourites') : profileLabel(t, providers) || t.name;
             // an amber dot on an agent at 20% or less, red when something of it is used up
             const dot = t === FAVS ? undefined : agentLimits(limitsOf(t.id), now)?.tone;
             return (
@@ -548,7 +553,7 @@ export function ModelPicker({
               >
                 {t === FAVS ? <Icon icon={Star} size={14} className={cn(on && 'text-accent [&_path]:fill-current')} /> : <AgentGlyph agent={t} size={14} className={on ? undefined : 'opacity-80'} />}
                 {on ? <span className="max-w-[120px] truncate font-medium">{short}</span> : null}
-                {dot && dot !== 'ok' ? <span aria-label={dot === 'out' ? 'Used up' : 'Running low'} className={cn('absolute top-1 right-1 size-1.5 rounded-full', dot === 'out' ? 'bg-danger' : 'bg-attention')} /> : null}
+                {dot && dot !== 'ok' ? <span aria-label={dot === 'out' ? tr('agents.limits.usedUp') : tr('agents.model.runningLow')} className={cn('absolute top-1 end-1 size-1.5 rounded-full', dot === 'out' ? 'bg-danger' : 'bg-attention')} /> : null}
                 {on ? <span aria-hidden className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-accent" /> : null}
               </button>
             );
@@ -564,14 +569,14 @@ export function ModelPicker({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onSearchKey}
-            placeholder="Search models…"
-            aria-label="Search models"
+            placeholder={tr('agents.model.search')}
+            aria-label={tr('agents.custom.searchModels')}
             className="h-7 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
           />
         </div>
 
         {/* one fixed height, whatever the tab, the plan line, the search or the loading: the panel never jumps */}
-        <div ref={list} role="listbox" aria-label="Models" className={cn(hasPlanLine ? 'h-[214px]' : 'h-[244px]', 'min-h-0 overflow-y-auto overscroll-contain px-1.5 pb-1.5')}>
+        <div ref={list} role="listbox" aria-label={tr('agents.custom.models')} className={cn(hasPlanLine ? 'h-[214px]' : 'h-[244px]', 'min-h-0 overflow-y-auto overscroll-contain px-1.5 pb-1.5')}>
           {rows.map((r, i) => {
             const fav = favorites.includes(r.key);
             const cur = isCurrent(r);
@@ -589,7 +594,7 @@ export function ModelPicker({
                 onMouseLeave={() => { cancelHover(); setHoverCard((h) => (h?.key === r.key ? null : h)); }}
                 onClick={() => choose(r)}
                 className={cn(
-                  'group/row squircle flex h-9 cursor-default items-center gap-2 rounded-control pr-1 pl-2.5 text-copy',
+                  'group/row squircle flex h-9 cursor-default items-center gap-2 rounded-control pe-1 ps-2.5 text-copy',
                   ROW_PRESS, i === active ? ROW_ON : cur ? 'bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]' : '',
                 )}
               >
@@ -601,7 +606,7 @@ export function ModelPicker({
                 {r.isDefault ? <span className="size-6 shrink-0" /> : (
                   <button
                     type="button"
-                    aria-label={fav ? `Remove ${r.name} from favourites` : `Add ${r.name} to favourites`}
+                    aria-label={fav ? tr('agents.model.unfav', { name: r.name }) : tr('agents.model.fav', { name: r.name })}
                     aria-pressed={fav}
                     onClick={(e) => { e.stopPropagation(); toggleFav(r.key); }}
                     className={cn(
@@ -618,13 +623,13 @@ export function ModelPicker({
           })}
           {!rows.length ? (
             <div className="flex h-full items-center justify-center gap-2 px-3 text-center text-ui text-muted">
-              {loading ? <><Spinner size={12} /> Loading models…</>
-                : query ? 'No models match.'
-                  : tab === FAVS ? 'Star a model to keep it here.'
-                    : 'This agent lists no models.'}
+              {loading ? <><Spinner size={12} /> {tr('agents.model.loading')}</>
+                : query ? tr('agents.model.noMatch')
+                  : tab === FAVS ? tr('agents.model.noFavs')
+                    : tr('agents.model.none')}
             </div>
           ) : loading ? (
-            <div className="flex h-8 items-center gap-2 px-2.5 text-ui text-muted"><Spinner size={12} /> Loading models…</div>
+            <div className="flex h-8 items-center gap-2 px-2.5 text-ui text-muted"><Spinner size={12} /> {tr('agents.model.loading')}</div>
           ) : null}
         </div>
 
@@ -637,7 +642,7 @@ export function ModelPicker({
           const a = agents.find((x) => x.id === r.providerId);
           return createPortal(
             <ModelLimitsCard
-              title={`${r.name} · ${modelLimitText(lim, now).replace(/^(\d+)%$/, '$1% left')}`}
+              title={`${r.name} · ${modelLimitText(lim, now).replace(/^(\d+)%$/, (_, n: string) => tr('agents.model.left', { percent: n }))}`}
               subtitle={[a ? agentTitle(a, providers) : r.providerId, l.plan].filter(Boolean).join(' · ')}
               limits={l}
               model={lim}

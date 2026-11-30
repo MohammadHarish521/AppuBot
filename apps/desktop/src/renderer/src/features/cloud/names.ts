@@ -6,29 +6,34 @@
  * `cloudAccount.*`) stay. The desktop's own words live here; the ones both apps show are in chat-core's `cloud.ts`.
  */
 import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, shortDate } from '@appubot/chat-core';
+import { t } from '../../lib/i18n';
 
-export const COMPUTER_NAME = 'AppuBot computer';
-export const YOUR_COMPUTER = `your ${COMPUTER_NAME}`;
+/** "AppuBot computer" */
+export const computerName = (): string => t('machine.cloud');
+/** "your AppuBot computer" mid-sentence */
+export const yourComputer = (): string => t('machine.yourCloud');
 /** "Your AppuBot computer" at the start of a sentence */
-export const YOUR_COMPUTER_CAP = `Your ${COMPUTER_NAME}`;
+export const yourComputerCap = (): string => t('cloud.names.yourComputerCap');
 
 /** "Acme’s AppuBot computer" */
 export function teamComputerLong(teamName: string | undefined): string {
   const n = teamName?.trim();
-  return n ? `${n}’s ${COMPUTER_NAME}` : `The team’s ${COMPUTER_NAME}`;
+  return n ? t('cloud.names.teamComputer', { team: n }) : t('cloud.names.theTeamComputer');
 }
 
 /** a payment on hold: the stopped computer is kept a day, then deleted (`until`: that day, when the backend said it) */
 export function onHoldText(until?: number, now = Date.now()): string {
-  return `${YOUR_COMPUTER_CAP} is paused: the payment didn’t go through. Your bots and files are kept ${until ? `until ${shortDate(until, now)}` : `for ${keepDaysText(CLOUD_KEEP_DAYS)}`}, then deleted; update your card in Settings › Billing to carry on.`;
+  return until ? t('cloud.names.onHold.until', { date: shortDate(until, now) }) : t('cloud.names.onHold.for', { days: keepDaysText(CLOUD_KEEP_DAYS) });
 }
 
 /** the plan has ended: "Your Pro plan has ended…" (the plan's name when known); the stopped computer is kept a day, then deleted */
 export function exportOnlyText(planName?: string, until?: number, now = Date.now()): string {
-  const lead = `Your ${planName ? `${planName} plan` : 'plan'} has ended.`;
-  return until
-    ? `${lead} Your bots and files are kept until ${shortDate(until, now)}, then deleted: subscribe again in Settings › Billing to get them back.`
-    : `${lead} Your bots and files are kept for ${keepDaysText(CLOUD_ENDED_KEEP_DAYS)}, then deleted: subscribe again in Settings › Billing to get them back.`;
+  if (until) {
+    const date = shortDate(until, now);
+    return planName ? t('cloud.names.ended.planUntil', { plan: planName, date }) : t('cloud.names.ended.until', { date });
+  }
+  const days = keepDaysText(CLOUD_ENDED_KEEP_DAYS);
+  return planName ? t('cloud.names.ended.planFor', { plan: planName, days }) : t('cloud.names.ended.for', { days });
 }
 
-export const SOLD_OUT_TEXT = `New ${COMPUTER_NAME}s are sold out for now. We’re adding room: check back soon.`;
+export const soldOutText = (): string => t('cloud.names.soldOut');

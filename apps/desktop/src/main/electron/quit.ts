@@ -8,8 +8,8 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Notification, app, dialog, ipcMain, powerMonitor, type BrowserWindow, type IpcMainEvent } from 'electron';
-import { machineName } from '@appubot/protocol';
 import type { Core } from '../core/app';
+import { machineParams, t, tn } from '../core/i18n';
 import { isHeadless, isQuitting, mainWindow, markQuitting, showMainWindow } from './window';
 
 /** the renderer acks straight away when it can show the dialog (hydrated, no connection overlay) */
@@ -36,8 +36,8 @@ export function workingCount(core: Core): number {
 }
 
 export function quitDetail(working: number): string {
-  const now = working ? `${working} bot${working === 1 ? ' is' : 's are'} working right now and will stop. ` : '';
-  return `${now}Your bots and routines stop, your phone can’t reach this ${machineName(process.platform)}, and Telegram goes quiet until you open AppuBot again.`;
+  const rest = t('dialog.quit.detail', machineParams());
+  return working ? `${tn('dialog.quit.working', working)} ${rest}` : rest;
 }
 
 /**
@@ -132,8 +132,8 @@ async function askNative(working: number): Promise<boolean> {
   // closes a sheet when the stop path cancels (a parentless alert on macOS can't be closed: it blocks until answered)
   const abort = new AbortController();
   const opts = {
-    type: 'question' as const, buttons: ['Quit', 'Cancel'], defaultId: 0, cancelId: 1,
-    message: 'Quit AppuBot?', detail: quitDetail(working), signal: abort.signal,
+    type: 'question' as const, buttons: [t('dialog.quit.quit'), t('common.cancel')], defaultId: 0, cancelId: 1,
+    message: t('dialog.quit.message'), detail: quitDetail(working), signal: abort.signal,
   };
   const win = mainWindow();
   cancelOpen = () => abort.abort();
@@ -145,8 +145,6 @@ async function askNative(working: number): Promise<boolean> {
   }
 }
 
-/** Where AppuBot's icon lives once its window is closed, in the words of each system (macOS keeps it in the Dock). */
-const STILL_RUNNING = `AppuBot keeps running in ${process.platform === 'win32' ? 'the taskbar’s notification area' : 'the system tray'}. To quit, use its icon there or press Ctrl+Q in its window.`;
 
 /** Once ever: AppuBot went out of sight but keeps running (closing the window on Windows and Linux). */
 export function stillRunningHint(): void {
@@ -156,6 +154,7 @@ export function stillRunningHint(): void {
     writeFileSync(seen, '');
   } catch { /* shown again next time */ }
   if (Notification.isSupported()) {
-    new Notification({ title: 'AppuBot is still running', body: STILL_RUNNING }).show();
+    // where AppuBot's icon lives once its window is closed, in the words of each system (macOS keeps it in the Dock)
+    new Notification({ title: t('notify.stillRunning.title'), body: t(process.platform === 'win32' ? 'notify.stillRunning.windows' : 'notify.stillRunning.tray') }).show();
   }
 }

@@ -8,6 +8,7 @@
  */
 import { stripMarkdown, type Message, type Part } from '@appubot/protocol';
 import { clockTime } from './format';
+import { t, tn } from './i18n';
 import { answerOnly, layoutTurn } from './turn';
 
 /** what a prompt from before routines were named on their messages (or from an older computer) is called */
@@ -28,9 +29,9 @@ const textOf = (parts: readonly Part[]) => parts.map((p) => (p.type === 'text' ?
 /** A routine's prompt (a user message it sent), or null for any other message. */
 export function routineOf(m: Pick<FoldMessage, 'role' | 'via' | 'parts' | 'routine'>): RoutineRef | null {
   if (m.role !== 'user' || m.via !== 'routine') return null;
-  if (m.routine?.id) return { key: `id:${m.routine.id}`, name: m.routine.name.trim() || ROUTINE_NAME_FALLBACK, id: m.routine.id };
+  if (m.routine?.id) return { key: `id:${m.routine.id}`, name: m.routine.name.trim() || t('shared.routine.fallbackName'), id: m.routine.id };
   // from before routines were named on their messages: the same words are the same routine
-  return { key: `prompt:${textOf(m.parts)}`, name: ROUTINE_NAME_FALLBACK };
+  return { key: `prompt:${textOf(m.parts)}`, name: t('shared.routine.fallbackName') };
 }
 
 /**
@@ -193,12 +194,12 @@ export function foldRoutineRuns(messages: readonly FoldMessage[], opts: FoldOpti
 /** A fold's line: "Asana check ran 14 times · last 13:50" ("Asana check ran at 13:50" for one), and its last reply ("✓"). */
 export function routineFoldText(f: Pick<RoutineFold, 'routine' | 'runs' | 'lastAt'>): { label: string; reply: string; a11y: string } {
   const n = f.runs.length;
-  const label = n === 1 ? `${f.routine.name} ran at ${clockTime(f.lastAt)}` : `${f.routine.name} ran ${n} times · last ${clockTime(f.lastAt)}`;
+  const label = tn('shared.routine.ran', n, { name: f.routine.name, time: clockTime(f.lastAt) });
   const reply = f.runs[n - 1]?.reply ?? '';
-  return { label, reply, a11y: `${label}, nothing new${reply ? ` (${reply})` : ''}` };
+  return { label, reply, a11y: reply ? t('shared.routine.nothingNewReply', { label, reply }) : t('shared.routine.nothingNew', { label }) };
 }
 
 /** A routine's prompt as its compact line: the routine's name and when it ran ("Asana check · 13:50"). */
 export function routinePromptText(m: Pick<FoldMessage, 'role' | 'via' | 'parts' | 'routine' | 'createdAt'>): { name: string; time: string; prompt: string } {
-  return { name: routineOf(m)?.name ?? ROUTINE_NAME_FALLBACK, time: clockTime(m.createdAt), prompt: textOf(m.parts) };
+  return { name: routineOf(m)?.name ?? t('shared.routine.fallbackName'), time: clockTime(m.createdAt), prompt: textOf(m.parts) };
 }

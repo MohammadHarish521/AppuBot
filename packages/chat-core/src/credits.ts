@@ -10,6 +10,7 @@
  */
 import { VOICE_MODELS } from '@appubot/protocol';
 import list from './credits.json';
+import { t } from './i18n';
 
 export type CreditKind = 'code' | 'asset' | 'service';
 
@@ -37,18 +38,24 @@ export interface CreditGroup { kind: CreditKind | 'models'; title: string; line:
 export function modelCredits(): Credit[] {
   return VOICE_MODELS.map((m) => ({
     kind: 'asset' as const, name: m.name, by: m.credit.by, url: m.credit.url, license: m.credit.license,
-    used: m.kind === 'stt' ? 'Hears what you say.' : 'Reads replies aloud.',
+    used: m.kind === 'stt' ? t('shared.credit.stt') : t('shared.credit.tts'),
   }));
 }
 
 /** The credits in the order they are shown, a group at a time; a group with nothing in it is left out. */
 export function creditGroups(): CreditGroup[] {
-  const of = (kind: CreditKind) => CREDITS.filter((c) => c.kind === kind);
+  // each credit's `used` in the interface's language (`shared.credit.used.<its name in camelCase>`), else as written
+  const used = (c: Credit): Credit => {
+    const key = `shared.credit.used.${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').replace(/-([a-z0-9])/g, (_, x: string) => x.toUpperCase())}`;
+    const words = t(key);
+    return words === key ? c : { ...c, used: words };
+  };
+  const of = (kind: CreditKind) => CREDITS.filter((c) => c.kind === kind).map(used);
   const groups: CreditGroup[] = [
-    { kind: 'code', title: 'Built on', line: 'Code and designs ported into AppuBot. Each keeps its own licence.', credits: of('code') },
-    { kind: 'service', title: 'Runs on', line: 'What the apps are built with and talk to.', credits: of('service') },
-    { kind: 'asset', title: 'Fonts and icons', line: 'The logos of agents and apps are their owners’, shown only to name them.', credits: of('asset') },
-    { kind: 'models', title: 'Speech models', line: 'Downloaded to your computer when you first use voice.', credits: modelCredits() },
+    { kind: 'code', title: t('shared.credit.code.title'), line: t('shared.credit.code.line'), credits: of('code') },
+    { kind: 'service', title: t('shared.credit.service.title'), line: t('shared.credit.service.line'), credits: of('service') },
+    { kind: 'asset', title: t('shared.credit.asset.title'), line: t('shared.credit.asset.line'), credits: of('asset') },
+    { kind: 'models', title: t('shared.credit.models.title'), line: t('shared.credit.models.line'), credits: modelCredits() },
   ];
   return groups.filter((g) => g.credits.length > 0);
 }

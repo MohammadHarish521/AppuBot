@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { LOCALES, addTranslations, en, getLocale, interpolate, intlLocale, isRtl, matchLocale, missingKeys, onLocaleChange, resolveLocale, setLocale, t, tn } from './index';
-import { TRANSLATIONS } from './translations';
+import { LOCALES, addTranslations, checkTranslation, EN_AREAS, getLocale, interpolate, intlLocale, isRtl, matchLocale, missingKeys, onLocaleChange, resolveLocale, setLocale, t, tn } from './index';
+import { TRANSLATION_AREAS, TRANSLATIONS } from './translations';
+import { same as coreSame } from './areas/core/same';
+import { same as sharedSame } from './areas/shared/same';
+import { same as prefsSame } from './areas/prefs/same';
+import { same as cloudSame } from './areas/cloud/same';
+import { same as chatSame } from './areas/chat/same';
+import { same as shellSame } from './areas/shell/same';
+import { same as mainSame } from './areas/main/same';
 
 addTranslations(TRANSLATIONS);
 
@@ -87,17 +94,34 @@ describe('translating', () => {
     expect(n).toBe(2);
   });
 
-  it('has every language translated in full, parameters kept', () => {
-    for (const l of LOCALES) {
-      if (l.code === 'en') continue;
-      expect(missingKeys(l.code), l.code).toEqual([]);
-      const dict = TRANSLATIONS[l.code]!;
-      for (const [key, value] of Object.entries(dict)) {
-        const source: string | undefined = en[key as keyof typeof en];
-        if (!source) continue; // a plural form English lacks
-        const params = [...source.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-        for (const p of params) expect(value, `${l.code} ${key}`).toContain(`{${p}}`);
+  it('reads every key in every language', () => {
+    for (const l of LOCALES) expect(missingKeys(l.code), l.code).toEqual([]);
+  });
+});
+
+const SAME = { core: coreSame, shared: sharedSame, prefs: prefsSame, cloud: cloudSame, chat: chatSame, shell: shellSame, main: mainSame } as const;
+const areas = Object.keys(EN_AREAS) as (keyof typeof EN_AREAS)[];
+const others = LOCALES.filter((l) => l.code !== 'en');
+
+describe('every language has every area in full', () => {
+  it('keeps every key in one area only', () => {
+    const seen = new Map<string, string>();
+    const twice: string[] = [];
+    for (const a of areas) {
+      for (const k of Object.keys(EN_AREAS[a])) {
+        if (seen.has(k)) twice.push(`${k} (${seen.get(k)} and ${a})`);
+        seen.set(k, a);
       }
     }
+    expect(twice).toEqual([]);
   });
+
+  for (const a of areas) {
+    describe(a, () => {
+      it.each(others.map((l) => l.code))(`%s has every ${a} key, its plural forms and its parameters, translated`, (code) => {
+        const issues = checkTranslation(EN_AREAS[a], TRANSLATION_AREAS[a][code] ?? {}, code, SAME[a][code]);
+        expect(issues).toEqual({ missing: [], extra: [], placeholders: [], untranslated: [] });
+      });
+    });
+  }
 });

@@ -3,6 +3,7 @@
 import { BOT_COLORS, BOT_SHAPES_V1, BotShape, type Bot, type Provider } from '@appubot/protocol';
 import { newBotName } from '@appubot/chat-core';
 import { getState } from '../../lib/store';
+import { t } from '../../lib/i18n';
 
 export interface BotForm {
   name: string;
@@ -35,12 +36,14 @@ export interface NewBotDefaults { providerId: string; modelId: string; effort: s
 /** What the New bot dialog picked: a look, and a name when one was typed. */
 export type BotDraft = Partial<Pick<BotForm, 'name' | 'shape' | 'color'>>;
 
-/** Each built-in shape's name. */
-export const SHAPE_LABEL: Record<BotShape, string> = {
-  circle: 'Circle', squircle: 'Blob', square: 'Square', pill: 'Pill', triangle: 'Triangle', hex: 'Hexagon', cloud: 'Cloud', drop: 'Drop',
-  egg: 'Egg', ghost: 'Ghost', flower: 'Flower', shield: 'Shield',
-  octagon: 'Octagon', heart: 'Heart', diamond: 'Diamond', bell: 'Bell', mushroom: 'Mushroom', bear: 'Bear',
-};
+/** Each built-in shape's name, in the interface's language. */
+export const shapeLabel = (shape: BotShape): string => ({
+  circle: t('bots.shape.circle'), squircle: t('bots.shape.squircle'), square: t('bots.shape.square'), pill: t('bots.shape.pill'),
+  triangle: t('bots.shape.triangle'), hex: t('bots.shape.hex'), cloud: t('bots.shape.cloud'), drop: t('bots.shape.drop'),
+  egg: t('bots.shape.egg'), ghost: t('bots.shape.ghost'), flower: t('bots.shape.flower'), shield: t('bots.shape.shield'),
+  octagon: t('bots.shape.octagon'), heart: t('bots.shape.heart'), diamond: t('bots.shape.diamond'), bell: t('bots.shape.bell'),
+  mushroom: t('bots.shape.mushroom'), bear: t('bots.shape.bear'),
+} satisfies Record<BotShape, string>)[shape];
 
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
 

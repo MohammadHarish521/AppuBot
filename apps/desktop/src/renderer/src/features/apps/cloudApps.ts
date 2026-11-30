@@ -17,6 +17,7 @@ import { APPS_SIGNED_IN_LINK, type AppToolkit } from '@appubot/protocol';
 import { activeComputer, cloudGateway, errorMessage, rpc, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { pushToast, setState, useStore } from '../../lib/store';
+import { t as tr } from '../../lib/i18n';
 
 /** a sign-in or link page left open longer than Composio keeps it (10 minutes) stops being watched */
 const WATCH_MS = 11 * 60_000;
@@ -50,7 +51,7 @@ export async function startCloudSignIn(): Promise<void> {
     setState({ apps: status });
     if (url) await native().openExternal(url);
   } catch (e) {
-    pushToast({ title: "Couldn't start the sign-in", body: errorMessage(e), level: 'error' });
+    pushToast({ title: tr('apps.error.signIn'), body: errorMessage(e), level: 'error' });
   }
 }
 
@@ -58,10 +59,10 @@ export async function startCloudSignIn(): Promise<void> {
 function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<void> {
   if (client.state === 'connected') return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { off(); reject(new Error('Your AppuBot computer didn’t answer in time.')); }, ms);
+    const timer = setTimeout(() => { off(); reject(new Error(tr('apps.cloud.noAnswer'))); }, ms);
     const off = client.onState((st, err) => {
       if (st === 'connected') { clearTimeout(timer); off(); resolve(); }
-      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? 'Your AppuBot computer refused this computer.')); }
+      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? tr('apps.cloud.refused'))); }
     });
     // listening first: a state that changes at once isn't missed
     if (client.state === 'idle' || client.state === 'closed') client.connect();
@@ -72,7 +73,7 @@ function connected(client: GatewayLike, ms = CONNECT_WAIT_MS): Promise<void> {
 export async function finishCloudSignIn(back: { code?: string; state?: string; error?: string }): Promise<void> {
   const client = cloudGateway();
   if (!client) {
-    pushToast({ title: 'Couldn’t finish the sign-in', body: 'Open your AppuBot computer in the sidebar and sign in again.', level: 'error' });
+    pushToast({ title: tr('apps.cloud.finishFailed'), body: tr('apps.cloud.finishFailed.body'), level: 'error' });
     return;
   }
   // opened here only to hand this over: closed again unless the cloud is on screen by then (it keeps it awake)
@@ -81,10 +82,10 @@ export async function finishCloudSignIn(back: { code?: string; state?: string; e
     await connected(client);
     const r = await client.call('apps.finishSignIn', back);
     if (onCloud()) setState({ apps: r.status });
-    if (r.ok) pushToast({ title: 'Apps are ready', body: 'The bots on your AppuBot computer can use your apps now.', level: 'success' });
-    else if (!back.error) pushToast({ title: 'The sign-in didn’t finish', body: r.status.error ?? 'Try again in Apps.', level: 'error' });
+    if (r.ok) pushToast({ title: tr('apps.cloud.ready'), body: tr('apps.cloud.ready.body'), level: 'success' });
+    else if (!back.error) pushToast({ title: tr('apps.cloud.notFinished'), body: r.status.error ?? tr('apps.cloud.notFinished.body'), level: 'error' });
   } catch (e) {
-    pushToast({ title: 'Couldn’t finish the sign-in', body: errorMessage(e), level: 'error' });
+    pushToast({ title: tr('apps.cloud.finishFailed'), body: errorMessage(e), level: 'error' });
   } finally {
     if (wasClosed && !onCloud() && client.state === 'connected') client.close();
   }
@@ -100,7 +101,7 @@ export async function startCloudConnect(t: Pick<AppToolkit, 'slug' | 'name'>): P
   try {
     ({ redirectUrl } = await rpc('apps.connect', { slug: t.slug, open: 'caller' }));
   } catch (e) {
-    pushToast({ title: `Couldn't connect ${t.name}`, body: errorMessage(e), level: 'error' });
+    pushToast({ title: tr('apps.error.connect', { name: t.name }), body: errorMessage(e), level: 'error' });
     return false;
   }
   if (!redirectUrl) return true;
@@ -116,7 +117,7 @@ export async function startCloudConnect(t: Pick<AppToolkit, 'slug' | 'name'>): P
   } catch (e) {
     stop();
     clearTimeout(timer);
-    pushToast({ title: `Couldn't open ${t.name}'s sign-in`, body: errorMessage(e), level: 'error' });
+    pushToast({ title: tr('apps.error.openSignIn', { name: t.name }), body: errorMessage(e), level: 'error' });
   }
   return true;
 }

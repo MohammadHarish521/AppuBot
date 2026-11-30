@@ -4,7 +4,8 @@ import type { AuthMethod, Provider } from '@appubot/protocol';
 import { deviceSignIn, providerLogin, signsInHere } from '@appubot/chat-core';
 import { Badge, Button, Menu, cn, type MenuItem } from '../../components/ui';
 import { call, confirm } from '../../lib/actions';
-import { TERMINAL, THIS_MACHINE } from '../../lib/platform';
+import { terminalLabel } from '../../lib/platform';
+import { machineParams, t, useT } from '../../lib/i18n';
 import { useThisComputer } from '../cloud/thisComputer';
 import { pushToast, setState } from '../../lib/store';
 
@@ -19,7 +20,7 @@ export { ProviderLogo, ProviderMark } from './providerLogos';
  * `ids` that can't be asked whether they are signed in, to see.
  */
 export async function refreshProviders(ids?: string[], signIn = false): Promise<void> {
-  const list = await call('providers.refresh', ids ? { ids, ...(signIn ? { signIn } : {}) } : {}, { errorTitle: 'Could not refresh providers' });
+  const list = await call('providers.refresh', ids ? { ids, ...(signIn ? { signIn } : {}) } : {}, { errorTitle: t('agents.refreshFailed') });
   if (list) setState({ providers: list });
 }
 
@@ -45,6 +46,7 @@ export function ProviderStatusBadge({ provider, className }: { provider: Provide
  * (onboarding's agent cards) keeps only Install / Log in.
  */
 export function ProviderActions({ provider: p, className, compact }: { provider: Provider; className?: string; compact?: boolean }) {
+  const tr = useT();
   const [busy, setBusy] = useState<'install' | 'auth' | 'refresh' | null>(null);
   /** on the cloud computer an install goes straight on into the sign-in (one press) */
   const [signIn, setSignIn] = useState(false);
@@ -60,39 +62,39 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
   const install = async () => {
     setBusy('install');
     // on an AppuBot Cloud computer the install runs there and the call ends when it is done (a minute or two)
-    const r = await call('providers.install', { id: p.id }, { errorTitle: `Could not install ${p.name}`, timeoutMs: 15 * 60_000 });
+    const r = await call('providers.install', { id: p.id }, { errorTitle: tr('agents.install.failed', { name: p.name }), timeoutMs: 15 * 60_000 });
     if (r && onCloud && r.ok && deviceSignIn(p)) { await refreshProviders([p.id]); setSignIn(true); }
-    else if (r && r.terminal) pushToast({ title: `Installing ${p.name}`, body: r.output.slice(-240) || `Follow the steps in ${TERMINAL}, then Refresh.`, level: 'info' });
+    else if (r && r.terminal) pushToast({ title: tr('agents.install.title', { name: p.name }), body: r.output.slice(-240) || tr('agents.install.followSteps', { terminal: terminalLabel() }), level: 'info' });
     // installed by AppuBot itself (its own download or its maker's installer): the row reads "Not logged in" now
-    else if (r) pushToast({ title: r.ok ? `${p.name} is installed` : `${p.name} didn't install`, body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
+    else if (r) pushToast({ title: r.ok ? tr('agents.install.done', { name: p.name }) : tr('agents.install.notDone', { name: p.name }), body: r.output.slice(-240), level: r.ok ? 'success' : 'warning' });
     setBusy(null);
   };
   const login = async (m: AuthMethod | undefined = methods[0]) => {
     if (m?.vars?.length) return setKeysFor(m);
     if (signsInHere(p, m)) return setHereFor({ method: m });
     setBusy('auth');
-    const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: `Could not log in to ${p.name}` });
-    if (r) pushToast({ title: r.ok ? `Log in to ${p.name}` : 'Finish logging in', body: r.message ?? `Complete the login in ${TERMINAL} or your browser, then Refresh.`, level: 'info' });
+    const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: tr('agents.login.failed', { name: p.name }) });
+    if (r) pushToast({ title: r.ok ? tr('agents.login.title', { name: p.name }) : tr('agents.login.finish'), body: r.message ?? tr('agents.login.complete', { terminal: terminalLabel() }), level: 'info' });
     setBusy(null);
   };
   const logout = () =>
     confirm({
-      title: `Log out of ${p.name}?`,
-      body: onCloud ? `This signs ${p.name} out on ${computer.name}. Bots on ${p.name} can't work until you log in again.` : `This signs ${p.name} out on ${THIS_MACHINE}, in ${TERMINAL} too. Bots on ${p.name} can't work until you log in again.`,
-      confirmLabel: 'Log out',
+      title: tr('agents.logout.title', { name: p.name }),
+      body: onCloud ? tr('agents.logout.bodyCloud', { name: p.name, computer: computer.name }) : tr('agents.logout.body', { name: p.name, terminal: terminalLabel(), ...machineParams() }),
+      confirmLabel: tr('agents.logout.action'),
       danger: true,
       onConfirm: async () => {
-        const r = await call('providers.logout', { id: p.id }, { errorTitle: `Could not log out of ${p.name}` });
-        if (r) pushToast({ title: r.ok ? `Logged out of ${p.name}` : `Could not log out of ${p.name}`, body: r.message, level: r.ok ? 'success' : 'warning' });
+        const r = await call('providers.logout', { id: p.id }, { errorTitle: tr('agents.logout.failed', { name: p.name }) });
+        if (r) pushToast({ title: r.ok ? tr('agents.logout.done', { name: p.name }) : tr('agents.logout.failed', { name: p.name }), body: r.message, level: r.ok ? 'success' : 'warning' });
       },
     });
   const clearKeys = () =>
     confirm({
-      title: `Remove ${p.name}'s saved key?`,
-      body: `${p.name} can't use it after this; bots on ${p.name} need another login.`,
-      confirmLabel: 'Remove',
+      title: tr('agents.keys.removeTitle', { name: p.name }),
+      body: tr('agents.keys.removeBody', { name: p.name }),
+      confirmLabel: tr('agents.keys.remove'),
       danger: true,
-      onConfirm: async () => { await call('providers.clearKeys', { id: p.id }, { errorTitle: `Could not remove ${p.name}'s key` }); },
+      onConfirm: async () => { await call('providers.clearKeys', { id: p.id }, { errorTitle: tr('agents.keys.removeFailed', { name: p.name }) }); },
     });
   /** each login, for the menu of an agent that has several */
   const loginItems: MenuItem[] = methods.map((m) => ({
@@ -107,34 +109,34 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
     <Menu
       className="min-w-[220px]"
       items={loginItems}
-      trigger={(t) => <Button {...t} size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'}>Log in</Button>}
+      trigger={(t) => <Button {...t} size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'}>{tr('agents.login.action')}</Button>}
     />
   ) : (
-    <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>Log in</Button>
+    <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>{tr('agents.login.action')}</Button>
   );
 
   return (
     <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
       {signIn ? <CloudSignInDialog provider={p} onClose={() => setSignIn(false)} /> : null}
       {v.kind === 'not_installed' ? (
-        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{p.installing ? 'Installing…' : onCloud && deviceSignIn(p) ? 'Install and log in' : 'Install'}</Button>
+        <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{p.installing ? tr('agents.install.installing') : onCloud && deviceSignIn(p) ? tr('agents.install.andLogin') : tr('agents.install.action')}</Button>
       ) : v.login === 'primary' ? loginButton('secondary') : null}
       {v.login === 'secondary' ? loginButton('ghost') : null}
       {v.kind === 'logged_in' && !compact ? (
         <Menu
           className="min-w-[200px]"
           items={[
-            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: `Log in with ${it.label}` })) : [{ label: 'Log in again', icon: LogIn, onSelect: () => void login() }]),
+            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: tr('agents.login.with', { method: it.label }) })) : [{ label: tr('agents.login.again'), icon: LogIn, onSelect: () => void login() }]),
             // some CLIs (Copilot, OpenCode) have no sign-out command we can run
-            ...(p.canLogOut ? [{ label: 'Log out', icon: LogOut, danger: true, onSelect: logout }] : []),
-            ...(p.keysSaved.length ? [{ label: 'Remove saved key', icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
+            ...(p.canLogOut ? [{ label: tr('agents.logout.action'), icon: LogOut, danger: true, onSelect: logout }] : []),
+            ...(p.keysSaved.length ? [{ label: tr('agents.keys.removeMenu'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
           ]}
-          trigger={(t) => <Button {...t} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={`${p.name} account`} title="Account" loading={busy === 'auth'} />}
+          trigger={(t) => <Button {...t} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={tr('agents.account', { name: p.name })} title={tr('agents.accountTitle')} loading={busy === 'auth'} />}
         />
       ) : null}
       {!compact ? (
         <Button
-          size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={`Check ${p.name} again`} title="Check again"
+          size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={tr('agents.check', { name: p.name })} title={tr('agents.checkAgain')}
           loading={busy === 'refresh'}
           onClick={async () => { setBusy('refresh'); await refreshProviders([p.id], !p.auth && !p.builtin); setBusy(null); }}
         />

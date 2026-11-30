@@ -5,6 +5,7 @@
 import { computerUseSupported, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
 import type { CoreCtx, CoreDeps, ImageCodec } from '../context';
 import { errMsg, Mutex, RpcError, sleep, truncate } from '../util';
+import { machineParams, t } from '../i18n';
 import type { HelperTransport } from './nativeHelper';
 import { AgentCursorController } from './agentCursor';
 import { linuxSessionProblem } from './inputRecorder';
@@ -409,9 +410,9 @@ export class ComputerService {
   }
 
   async openSettings(pane: keyof typeof SETTINGS_URLS): Promise<{ ok: true }> {
-    if (!computerUseSupported(process.platform)) throw new RpcError('unavailable', unavailableMsg());
+    if (!computerUseSupported(process.platform)) throw new RpcError('unavailable', t('main.computer.unsupported', machineParams()));
     // System Settings' privacy panes: Windows and Linux ask for no permissions
-    if (process.platform !== 'darwin') throw new RpcError('unsupported', `There are no permissions to grant on this ${machineName(process.platform)}.`);
+    if (process.platform !== 'darwin') throw new RpcError('unsupported', t('main.computer.noPermissions', machineParams()));
     await this.ctx.deps.openExternal(SETTINGS_URLS[pane]);
     return { ok: true };
   }
@@ -635,7 +636,7 @@ export class ComputerService {
   /** A device's own screenshot (`computer.screenshot`): the screen, re-encoded smaller for the trip (the bot's go through act). */
   async screenshot(maxWidth?: number, quality?: number): Promise<ComputerFrame> {
     await this.whenReady();
-    if (!this.backend) throw new RpcError('unavailable', unavailableMsg());
+    if (!this.backend) throw new RpcError('unavailable', t(computerUseSupported(process.platform) ? 'main.computer.noBackend' : 'main.computer.unsupported', machineParams()));
     const frame = await this.mutex.run(() => this.capture(undefined, undefined, undefined)).catch((e) => {
       if (e instanceof RpcError) throw e;
       throw new RpcError('screenshot_failed', this.screenshotHint(errMsg(e)));
@@ -902,7 +903,7 @@ export class ComputerService {
           if (gap) await sleep(this.settleMs ?? gap);
         }
       }
-      this.ctx.bus.emit('computer.action', { threadId, action: masked(ev), ts: Date.now(), ok: true, summary: summarizeAction(ev), ...(point ? { point } : {}), ...(key ? { target: { pid: action.pid!, windowId: action.windowId! } } : {}) });
+      this.ctx.bus.emit('computer.action', { threadId, action: masked(ev), ts: Date.now(), ok: true, summary: summarizeAction(ev, t), ...(point ? { point } : {}), ...(key ? { target: { pid: action.pid!, windowId: action.windowId! } } : {}) });
       return { ok: true, frame, text, ev, opened };
     } catch (e) {
       const msg = action.type === 'screenshot' || action.type === 'wait' ? this.screenshotHint(errMsg(e)) : errMsg(e);

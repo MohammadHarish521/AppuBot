@@ -9,17 +9,19 @@ import { Button } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { useNow } from '../../lib/hooks';
 import { NoticeCard } from './NoticeCard';
+import { t, useT } from '../../lib/i18n';
 
 type GoalAction = 'pause' | 'resume' | 'stop' | 'clear';
 
 /** A bot's goal in its chat. */
 export function GoalBar({ thread }: { thread: Thread }) {
   if (!thread.goal) return null;
-  return <GoalCard goal={thread.goal} onAct={(action) => void call('threads.goal', { id: thread.id, action }, { errorTitle: 'Couldn’t change the goal' })} />;
+  return <GoalCard goal={thread.goal} onAct={(action) => void call('threads.goal', { id: thread.id, action }, { errorTitle: t('chat.goal.changeFailed') })} />;
 }
 
 /** A goal and its controls, wherever it runs. */
 export function GoalCard({ goal, unit = 'turns', onAct }: { goal: Goal; unit?: GoalUnit; onAct: (action: GoalAction) => void }) {
+  useT();
   const now = useNow(goal.status === 'active' ? 1000 : 30_000);
   const act = onAct;
   const running = goal.status === 'active';
@@ -35,16 +37,16 @@ export function GoalCard({ goal, unit = 'turns', onAct }: { goal: Goal; unit?: G
     >
       {running ? (
         <>
-          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('pause')}>Pause</Button>
-          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('stop')}>Stop</Button>
+          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('pause')}>{t('chat.goal.pause')}</Button>
+          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('stop')}>{t('chat.goal.stop')}</Button>
         </>
       ) : goal.status === 'paused' || goal.status === 'blocked' ? (
         <>
-          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>Drop it</Button>
-          <Button size="sm" variant="primary" onClick={() => act('resume')}>Resume</Button>
+          <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>{t('chat.goal.drop')}</Button>
+          <Button size="sm" variant="primary" onClick={() => act('resume')}>{t('chat.goal.resume')}</Button>
         </>
       ) : (
-        <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>Dismiss</Button>
+        <Button size="sm" variant="ghost" className="text-muted" onClick={() => act('clear')}>{t('chat.goal.dismiss')}</Button>
       )}
     </NoticeCard>
   );

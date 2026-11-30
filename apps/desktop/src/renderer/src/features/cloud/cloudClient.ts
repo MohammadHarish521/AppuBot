@@ -24,7 +24,7 @@ import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, we
 import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
 import { getState, isVoiceBarView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection } from '@appubot/protocol';
@@ -152,7 +152,7 @@ function makeClient(info: CloudConnection): GatewayLike {
     cipherSet = true;
   }
   const macKey = fromBase64Url(info.key);
-  if (!macKey || macKey.length !== 32) throw new Error('Your AppuBot computer’s key is missing. Sign out and in again in Settings › Account.');
+  if (!macKey || macKey.length !== 32) throw new Error(t('cloud.view.keyMissing'));
   const url = cloudDirectUrl(info.publicUrl);
   const session = (): RelaySession => directSession({ url, macKey, cloud: true });
   const fetchImpl = relayFetch(session);
@@ -206,11 +206,11 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
   let info = await cloudConnection(team).catch(() => null);
   if (!info && !pairedWith(team)) {
     const paired = await pairCloud(team);
-    if (paired === 'full') throw new SaidAlready(`Remove a device from ${team ? 'your team’s' : 'your'} AppuBot computer to connect this ${MACHINE}.`);
-    if (!paired) throw new Error(team ? `This ${MACHINE} couldn’t connect to your team’s AppuBot computer.` : `This ${MACHINE} couldn’t connect to your AppuBot computer.`);
+    if (paired === 'full') throw new SaidAlready(t(team ? 'cloud.view.removeDeviceTeam' : 'cloud.view.removeDevice', machineParams()));
+    if (!paired) throw new Error(t(team ? 'cloud.view.couldntConnectTeam' : 'cloud.view.couldntConnect', machineParams()));
     info = await cloudConnection(team).catch(() => null);
   }
-  if (!info) throw new Error('Your AppuBot computer isn’t ready to connect yet.');
+  if (!info) throw new Error(t('cloud.view.notReady'));
   const client = factory ? factory(info) : makeClient(info);
   const offs = [
     client.onAny((event, payload) => {
@@ -230,7 +230,7 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
       useCloudLink.setState({ conn: state, error: err });
       if (activeComputer() === 'cloud') setState({ conn: state, connError: err });
       // a computer that refuses this Mac (or speaks another version) takes nothing: what waits shows "Not sent"
-      if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? 'Your AppuBot computer refused this message.');
+      if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? t('cloud.view.refusedMessage'));
       // a computer coming up reads as waking in Settings and the switcher meanwhile: once it answers, its state is read
       // again (a few seconds' old view will do); a drop asks only for a view over a minute old, so a socket retrying
       // doesn't read the backend on every try
@@ -480,7 +480,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     } catch (e) {
       useCloudLink.setState({ switching: false });
       if (e instanceof SaidAlready) return;
-      pushToast({ title: team ? 'Couldn’t open your team’s AppuBot computer' : 'Couldn’t open your AppuBot computer', body: errorMessage(e), level: 'error' });
+      pushToast({ title: team ? t('cloud.view.openFailedTeam') : t('cloud.view.openFailed'), body: errorMessage(e), level: 'error' });
       return;
     }
     swapPlace(fromKey, placeKey('cloud', team), copy);
@@ -609,10 +609,10 @@ async function connected(client: GatewayLike, timeoutMs = CLOUD_READY_TIMEOUT_MS
   if (client.state === 'connected') return;
   if (client.state === 'idle' || client.state === 'closed') client.connect();
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => { off(); reject(new Error('Your AppuBot computer didn’t wake up in time. Try again in a minute.')); }, timeoutMs);
+    const timer = setTimeout(() => { off(); reject(new Error(t('cloud.view.wakeTimeout'))); }, timeoutMs);
     const off = client.onState((st, err) => {
       if (st === 'connected') { clearTimeout(timer); off(); resolve(); }
-      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? `Your AppuBot computer refused this ${MACHINE}. Sign out and in again.`)); }
+      else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? t('cloud.view.refusedThis', machineParams()))); }
     });
   });
 }
@@ -688,6 +688,6 @@ export async function cloudFileBlob(client: GatewayLike, file: { id: string; nam
   const info = made?.info;
   if (!viaChannel || !info) return new Blob([`AppuBot bundle (preview): ${file.name}`], { type: 'application/zip' });
   const r = await viaChannel(`/files/${encodeURIComponent(file.id)}?download=1`, { headers: { authorization: `Bearer ${info.token}` } });
-  if (!r.ok) throw new Error(`The download failed (${r.status}).`);
+  if (!r.ok) throw new Error(t('cloud.files.downloadFailed', { status: r.status }));
   return r.blob();
 }

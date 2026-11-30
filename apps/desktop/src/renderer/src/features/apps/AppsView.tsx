@@ -8,6 +8,7 @@ import { ui, useStore } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
 import { BotAccess } from './BotAccess';
 import { chipsThatFit } from './chips';
+import { tn, useT } from '../../lib/i18n';
 import {
   RECOMMENDED, accountName, clearCatalogCache, loadConnections, makeDefault, removeAccount, signIn, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps,
   type CatalogList,
@@ -30,7 +31,7 @@ const CONNECTED_SHOWN = 12;
 /** one column, two from 560px (the dialog is at most 880px wide) */
 const COLUMNS = 'grid grid-cols-1 gap-x-8 @min-[560px]:grid-cols-2';
 const BACK =
-  'no-drag ab-pill squircle -ml-1 inline-flex h-7 items-center gap-1 rounded-control-sm pr-2.5 pl-1 text-copy text-muted hover:bg-surface-2 hover:text-fg ' +
+  'no-drag ab-pill squircle -ms-1 inline-flex h-7 items-center gap-1 rounded-control-sm pe-2.5 ps-1 text-copy text-muted hover:bg-surface-2 hover:text-fg ' +
   'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]';
 
 /**
@@ -96,28 +97,31 @@ function Section({ title, hint, action, children, sectionRef }: { title: ReactNo
 }
 
 function ViewAll({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="no-drag shrink-0 text-copy text-muted hover:text-fg">View all</button>;
+  const tr = useT();
+  return <button type="button" onClick={onClick} className="no-drag shrink-0 text-copy text-muted hover:text-fg">{tr('apps.view.all')}</button>;
 }
 
 function Problem({ text, onRetry }: { text: string; onRetry?: () => void }) {
+  const tr = useT();
   return (
     <div className="flex items-start gap-2 py-2 text-copy leading-snug text-muted">
       <Icon icon={AlertCircle} size={15} className="mt-px shrink-0 text-danger" />
       <span className="selectable min-w-0 flex-1">{text}</span>
-      {onRetry ? <button type="button" className="shrink-0 text-fg-2 hover:text-fg" onClick={onRetry}>Retry</button> : null}
+      {onRetry ? <button type="button" className="shrink-0 text-fg-2 hover:text-fg" onClick={onRetry}>{tr('apps.view.retry')}</button> : null}
     </div>
   );
 }
 
 /** Loads the next page when the end of a long list scrolls into view (and offers a button, too). Keyed per page. */
 function MoreSentinel({ list }: { list: CatalogList }) {
+  const tr = useT();
   const [ref, seen] = useInView<HTMLDivElement>();
   const { loadMore } = list;
   useEffect(() => { if (seen) loadMore(); }, [seen, loadMore]);
   if (!list.hasMore) return null;
   return (
     <div ref={ref} className="flex justify-center py-3">
-      {list.loading ? <Spinner size={16} className="text-muted" /> : <Button size="sm" variant="ghost" onClick={list.loadMore}>Show more</Button>}
+      {list.loading ? <Spinner size={16} className="text-muted" /> : <Button size="sm" variant="ghost" onClick={list.loadMore}>{tr('apps.view.more')}</Button>}
     </div>
   );
 }
@@ -145,6 +149,7 @@ function CategorySection({ id, name, count, onViewAll }: { id: string; name: str
 }
 
 function Directory({ meta, onCategory }: { meta: CatalogList; onCategory: (id: string) => void }) {
+  const tr = useT();
   const conns = useAppsUi((s) => s.connections);
   const connsError = useAppsUi((s) => s.connectionsError);
   // signed in to Composio, or a computer that also connects apps on their own servers: there are connections to list
@@ -158,9 +163,9 @@ function Directory({ meta, onCategory }: { meta: CatalogList; onCategory: (id: s
   if (meta.error) return <Problem text={meta.error} onRetry={meta.reload} />;
   return (
     <>
-      {connsError ? <Problem text={`Couldn't load your connections: ${connsError}`} onRetry={() => void loadConnections()} /> : null}
+      {connsError ? <Problem text={tr('apps.view.connsError', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
       {waiting || recommended.length ? (
-        <Section title="Recommended for you">
+        <Section title={tr('apps.view.recommended')}>
           <Grid toolkits={waiting ? [] : recommended} skeletons={waiting ? SECTION_SIZE : 0} />
         </Section>
       ) : null}
@@ -171,17 +176,19 @@ function Directory({ meta, onCategory }: { meta: CatalogList; onCategory: (id: s
 
 /** Composio's sign-in in the browser; while it waits, the button opens the page again. */
 export function SignInButton({ size = 'md', again = false }: { size?: 'sm' | 'md'; again?: boolean }) {
+  const tr = useT();
   const waiting = useStore((s) => !!s.apps?.signingIn);
   const [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); await signIn(); setBusy(false); };
   return (
     <Button size={size} variant="primary" iconRight={ExternalLink} loading={busy} onClick={() => void go()}>
-      {waiting ? 'Open sign-in again' : again ? 'Sign in again' : 'Sign in to add apps'}
+      {waiting ? tr('apps.view.openSignIn') : again ? tr('apps.view.signInAgain') : tr('apps.view.signIn')}
     </Button>
   );
 }
 
 function SearchField({ value, onChange, inputRef }: { value: string; onChange: (v: string) => void; inputRef: React.Ref<HTMLInputElement> }) {
+  const tr = useT();
   return (
     <label className="ab-pill squircle no-drag flex h-9 min-w-0 items-center gap-2 rounded-control bg-surface-2 px-3 transition-[box-shadow,background-color] duration-150 ease-rare hover:bg-surface-3 focus-within:shadow-[0_0_0_2px_var(--ab-ring)]">
       <Icon icon={Search} size={14} className="shrink-0 text-muted" />
@@ -191,14 +198,14 @@ function SearchField({ value, onChange, inputRef }: { value: string; onChange: (
         onChange={(e) => onChange(e.target.value)}
         // a query clears first; the next Escape closes the dialog
         onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); e.stopPropagation(); onChange(''); } }}
-        placeholder="Search apps"
-        aria-label="Search apps"
+        placeholder={tr('apps.view.search')}
+        aria-label={tr('apps.view.search')}
         spellCheck={false}
         className="min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
       />
       {value ? (
-        <Tooltip label="Clear">
-          <button type="button" aria-label="Clear search" className="ab-pill flex size-5 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" onClick={() => onChange('')}>
+        <Tooltip label={tr('apps.view.clear')}>
+          <button type="button" aria-label={tr('sidebar.clearSearch')} className="ab-pill flex size-5 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg" onClick={() => onChange('')}>
             <Icon icon={X} size={12} />
           </button>
         </Tooltip>
@@ -241,6 +248,7 @@ function useChipFit(chips: unknown): [React.RefObject<HTMLDivElement | null>, { 
  * picked from More (or from a section's "View all") moves to the front of the row, where it shows.
  */
 function Categories({ categories, value, onPick }: { categories: AppCategory[]; value: string | null; onPick: (id: string | null) => void }) {
+  const tr = useT();
   const [front, setFront] = useState<string | null>(null);
   const ordered = useMemo(() => {
     const first = categories.find((c) => c.id === front);
@@ -274,8 +282,8 @@ function Categories({ categories, value, onPick }: { categories: AppCategory[]; 
   const more = ordered.slice(shown);
   return (
     <div ref={ref} className="flex min-h-7 items-start gap-1">
-      <div role="tablist" aria-label="Categories" style={{ maxWidth: fit.width }} className="no-drag flex h-7 min-w-0 flex-wrap gap-1 overflow-hidden">
-        {chip(null, 'All', true)}
+      <div role="tablist" aria-label={tr('apps.view.categories')} style={{ maxWidth: fit.width }} className="no-drag flex h-7 min-w-0 flex-wrap gap-1 overflow-hidden">
+        {chip(null, tr('apps.view.allChip'), true)}
         {ordered.map((c, i) => chip(c.id, c.name, i < shown))}
       </div>
       {more.length ? (
@@ -284,7 +292,7 @@ function Categories({ categories, value, onPick }: { categories: AppCategory[]; 
           items={more.map((c) => ({ label: c.name, current: c.id === value, onSelect: () => onPick(c.id) }))}
           trigger={(p) => (
             <button {...p} type="button" className={cn(SEGMENT, SEGMENT_SIZE.md, 'no-drag shrink-0 text-muted hover:bg-surface-2 hover:text-fg')}>
-              More<Icon icon={ChevronDown} size={13} />
+              {tr('apps.view.moreChip')}<Icon icon={ChevronDown} size={13} />
             </button>
           )}
         />
@@ -307,6 +315,7 @@ function Trouble() {
 
 /** The directory: search and categories stay put above the list. */
 function Browse() {
+  const tr = useT();
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -330,14 +339,14 @@ function Browse() {
   let body: ReactNode;
   if (q) {
     body = (
-      <Section title={results.total !== undefined && !results.loading ? `${results.total} result${results.total === 1 ? '' : 's'}` : 'Results'}>
-        <FullList list={results} empty={<>No apps match “{q}”</>} />
+      <Section title={results.total !== undefined && !results.loading ? tn('apps.view.results', results.total) : tr('settings.results')}>
+        <FullList list={results} empty={tr('apps.view.noMatch', { query: q })} />
       </Section>
     );
   } else if (category) {
     body = (
       <Section title={picked?.name ?? category} action={categoryList.total !== undefined ? <span className="text-copy text-muted tabular-nums">{categoryList.total}</span> : null}>
-        <FullList list={categoryList} empty="Nothing here yet" />
+        <FullList list={categoryList} empty={tr('apps.view.nothing')} />
       </Section>
     );
   } else body = <Directory meta={meta} onCategory={setCategory} />;
@@ -362,6 +371,7 @@ function Browse() {
  * Gmails) the one the bots use when they aren't told which and each one's own menu. Then the way to add another.
  */
 function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+  const tr = useT();
   const several = conns.length > 1;
   // one account Composio can't say who is: nothing to show but the way to add another
   const shown = several || conns.some((c) => c.label || c.alias) ? conns : [];
@@ -369,7 +379,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
   const busy = pending || starting;
   return (
-    <ul aria-label={`${t.name} accounts`} className="mt-0.5 ml-[52px] flex flex-col">
+    <ul aria-label={tr('apps.view.accounts', { name: t.name })} className="mt-0.5 ms-[52px] flex flex-col">
       {shown.map((c, i) => {
         const name = accountName(c, i);
         const working = c.status === 'ACTIVE';
@@ -377,18 +387,18 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
           <li key={c.connectedAccountId} className="flex h-7 min-w-0 items-center gap-2">
             <span className="min-w-0 truncate text-copy text-fg-2" title={name}>{name}</span>
             {!several ? null : c.isDefault ? (
-              <Tooltip label="Your bots use this account unless they are told to use another"><span className="flex shrink-0"><Badge>Default</Badge></span></Tooltip>
-            ) : working ? null : <span className="shrink-0 text-ui text-warning">Signed out</span>}
+              <Tooltip label={tr('apps.view.defaultHint')}><span className="flex shrink-0"><Badge>{tr('apps.view.default')}</Badge></span></Tooltip>
+            ) : working ? null : <span className="shrink-0 text-ui text-warning">{tr('apps.view.signedOut')}</span>}
             <span className="flex-1" />
             {/* the only account goes with Disconnect, in the app's own menu */}
             {several ? (
               <Menu
                 className="min-w-[170px]"
                 items={[
-                  ...(working && !c.isDefault ? [{ label: 'Make default', icon: Check, onSelect: () => void makeDefault(t, c) }] : []),
-                  { label: 'Remove', icon: Trash2, danger: true, onSelect: () => removeAccount(t, c, name) },
+                  ...(working && !c.isDefault ? [{ label: tr('apps.view.makeDefault'), icon: Check, onSelect: () => void makeDefault(t, c) }] : []),
+                  { label: tr('apps.removeAccount.confirm'), icon: Trash2, danger: true, onSelect: () => removeAccount(t, c, name) },
                 ]}
-                trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={`More for ${name}`} className="-mr-1.5" />}
+                trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={tr('apps.view.moreFor', { name })} className="-me-1.5" />}
               />
             ) : null}
           </li>
@@ -397,12 +407,12 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
       <li className="flex h-7 items-center">
         <button
           type="button"
-          aria-label={`Add another ${t.name} account`}
+          aria-label={tr('apps.view.addAccountOf', { name: t.name })}
           disabled={busy}
           onClick={() => void startConnect(t)}
-          className="no-drag -ml-1 inline-flex h-6 items-center gap-1.5 rounded-control-sm px-1 text-copy text-muted hover:text-fg disabled:opacity-60 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
+          className="no-drag -ms-1 inline-flex h-6 items-center gap-1.5 rounded-control-sm px-1 text-copy text-muted hover:text-fg disabled:opacity-60 focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
         >
-          {busy ? <Spinner size={13} /> : <Icon icon={Plus} size={14} />}Add another account
+          {busy ? <Spinner size={13} /> : <Icon icon={Plus} size={14} />}{tr('apps.row.addAccount')}
         </button>
       </li>
     </ul>
@@ -411,6 +421,7 @@ function Accounts({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnec
 
 /** A connected app: the bots that may use it under its name, and its connection (Connected / Reconnect) on the right. */
 function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppConnection[] }) {
+  const tr = useT();
   const active = conns.some((c) => c.status === 'ACTIVE');
   return (
     // a row with accounts is taller than its neighbour: each starts at the top of its cell
@@ -420,7 +431,7 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
         <div className="min-w-0 flex-1">
           <div className="truncate text-copy leading-5 font-medium text-fg">{t.name}</div>
           {/* signed out, no bot has it: the switches come back with the connection */}
-          {active ? <BotAccess toolkit={t} /> : <div className="truncate text-copy leading-[22px] text-warning">Signed out</div>}
+          {active ? <BotAccess toolkit={t} /> : <div className="truncate text-copy leading-[22px] text-warning">{tr('apps.view.signedOut')}</div>}
         </div>
         <AppAction toolkit={t} conns={conns} listed />
       </div>
@@ -432,6 +443,7 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
 
 /** The apps already connected, with the way back to the directory. */
 function Connected() {
+  const tr = useT();
   const bySlug = useConnectionsBySlug();
   const connected = useConnectedApps();
   const connsError = useAppsUi((s) => s.connectionsError);
@@ -445,19 +457,19 @@ function Connected() {
     <div className={SCROLLER}>
       <div className={cn(TOP, 'pt-1 pb-3')}>
         <button ref={back} type="button" onClick={() => ui.openApps('browse')} className={BACK}>
-          <Icon icon={ChevronLeft} size={15} />All apps
+          <Icon icon={ChevronLeft} size={15} />{tr('apps.view.allApps')}
         </button>
       </div>
       <div className={LIST}>
         <Trouble />
-        {connsError ? <Problem text={`Couldn't load your connections: ${connsError}`} onRetry={() => void loadConnections()} /> : null}
-        <Section title="Connected" hint="Your connected apps work for all your bots. Choose which bots use each one, or add another account.">
+        {connsError ? <Problem text={tr('apps.view.connsError', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
+        <Section title={tr('apps.row.connected')} hint={tr('apps.view.connectedHint')}>
           <div className={COLUMNS}>
             {connected.loading
               ? Array.from({ length: shown }, (_, i) => <AppRowSkeleton key={i} />)
               : connected.toolkits.slice(0, shown).map((t) => <ConnectedRow key={t.slug} toolkit={t} conns={bySlug.get(t.slug) ?? NO_CONNS} />)}
           </div>
-          {shown < total ? <button type="button" onClick={() => setAll(true)} className="no-drag mt-2 text-copy text-muted hover:text-fg">Show all {total} apps</button> : null}
+          {shown < total ? <button type="button" onClick={() => setAll(true)} className="no-drag mt-2 text-copy text-muted hover:text-fg">{tn('apps.view.showAll', total)}</button> : null}
         </Section>
       </div>
     </div>
@@ -474,6 +486,7 @@ function useConnectedView(): boolean {
 
 /** The header's way to the connected apps: a few of their logos and how many there are. */
 function ConnectedLink() {
+  const tr = useT();
   const conns = useAppsUi((s) => s.connections);
   const { toolkits } = useConnectedApps();
   const here = useConnectedView();
@@ -483,11 +496,11 @@ function ConnectedLink() {
     <button
       type="button"
       onClick={() => ui.openApps('connected')}
-      className="no-drag ab-pill squircle -mt-0.5 inline-flex h-7 shrink-0 items-center gap-2 rounded-control-sm pr-1.5 pl-2 text-ui text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
+      className="no-drag ab-pill squircle -mt-0.5 inline-flex h-7 shrink-0 items-center gap-2 rounded-control-sm pe-1.5 ps-2 text-ui text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]"
     >
       {/* the logos of the apps it counts: a signed-out one shows only when nothing else is connected */}
       <AppLogoStack toolkits={working.length ? toolkits.filter((t) => working.includes(t.slug)) : toolkits} ring="var(--ab-content)" />
-      <span className="tabular-nums">{working.length ? `${working.length} connected` : 'Signed out'}</span>
+      <span className="tabular-nums">{working.length ? tn('apps.view.nConnected', working.length) : tr('apps.view.signedOut')}</span>
       <Icon icon={ChevronRight} size={14} />
     </button>
   );
@@ -511,11 +524,12 @@ function Body() {
 
 /** The Connect apps popup, opened from the sidebar, a bot's panel, Settings and the command palette (`ui.openApps`). */
 export function AppsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useT();
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title="Connect apps"
+      title={tr('nav.connectApps')}
       headerAction={<ConnectedLink />}
       className="h-[min(720px,calc(100vh-48px))] w-[min(880px,calc(100vw-48px))]"
       bodyClassName="flex flex-col overflow-hidden p-0"

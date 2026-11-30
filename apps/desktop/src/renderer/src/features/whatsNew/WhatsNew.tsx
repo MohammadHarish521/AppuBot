@@ -16,6 +16,7 @@ import { macSystemOf, useStore } from '../../lib/store';
 import { native } from '../../lib/native';
 import { SettingsCard, SettingsEmptyState } from '../settings/sections/shared';
 import { RELEASES } from './releases';
+import { tn, useT } from '../../lib/i18n';
 
 const SEEN_KEY = 'appubot.whatsNewSeen';
 const ALL = releasesNewestFirst(RELEASES);
@@ -101,6 +102,7 @@ export function useWhatsNewAutoOpen(): void {
 }
 
 export function WhatsNewCard() {
+  const t = useT();
   const card = useWhatsNew((s) => s.card);
   const lead = card?.features[0];
   return (
@@ -116,21 +118,21 @@ export function WhatsNewCard() {
             <button
               type="button"
               onClick={() => useWhatsNew.setState({ view: { kind: 'release', version: card.version } })}
-              aria-label={`What’s new: ${lead.title}`}
-              className="no-drag flex w-full flex-col rounded-[14px] bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] px-3 pt-2.5 pb-3 pr-9 text-left shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_7%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
+              aria-label={t('whatsNew.cardAria', { title: lead.title })}
+              className="no-drag flex w-full flex-col rounded-[14px] bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] px-3 pt-2.5 pb-3 pe-9 text-start shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_7%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"
             >
               <span className="flex items-center gap-1.5 text-note leading-[18px] font-semibold text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">
                 <Logo size={14} />
-                New in AppuBot
+                {t('whatsNew.newIn')}
               </span>
               <span className="mt-1 text-ui leading-[18px] font-semibold tracking-ui text-fg">{lead.title}</span>
               <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{lead.description}</span>
               <span className="mt-2 flex items-center gap-1 text-[12.5px] leading-[17px] font-medium text-fg">
-                See what’s new
+                {t('whatsNew.see')}
                 <Icon icon={ArrowRight} size={13} className="text-fg-2 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-fg" />
               </span>
             </button>
-            <Button variant="ghost" size="icon-xs" icon={X} aria-label="Dismiss what’s new" onClick={markWhatsNewSeen} className="absolute top-2 right-2" />
+            <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('whatsNew.dismiss')} onClick={markWhatsNewSeen} className="absolute top-2 end-2" />
           </div>
         </motion.div>
       ) : null}
@@ -159,14 +161,14 @@ function ReleaseRow({ notes, defaultOpen, divider }: { notes: ReleaseNotes; defa
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2.5 rounded-control py-2.5 text-left focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+        className="flex w-full items-center gap-2.5 rounded-control py-2.5 text-start focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
       >
         <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200', open && 'rotate-90')} />
         <span className="text-copy font-medium text-fg">{releaseDate(notes.version)}</span>
         <span className="min-w-0 flex-1 truncate text-copy text-muted">{notes.features[0]?.title}</span>
-        <span className="shrink-0 text-note text-muted tabular-nums">{notes.features.length} {notes.features.length === 1 ? 'update' : 'updates'}</span>
+        <span className="shrink-0 text-note text-muted tabular-nums">{tn('whatsNew.count', notes.features.length)}</span>
       </button>
-      {open ? <div className="pt-1 pb-4 pl-6"><Features notes={notes} /></div> : null}
+      {open ? <div className="pt-1 pb-4 ps-6"><Features notes={notes} /></div> : null}
     </li>
   );
 }
@@ -184,6 +186,7 @@ function ReleaseList({ open }: { open?: string }) {
 
 /** The release's notes, or every release; closing it counts the card's release as seen. */
 export function WhatsNewDialog() {
+  const t = useT();
   const view = useWhatsNew((s) => s.view);
   // keeps its content while it animates out
   const last = useRef(view);
@@ -201,27 +204,27 @@ export function WhatsNewDialog() {
       open={!!view}
       onClose={close}
       size="md"
-      title={release ? 'What’s new' : 'All updates'}
-      description={release ? `${releaseDate(release.version)} · version ${release.version}` : 'Every release, newest first.'}
+      title={release ? t('whatsNew.title') : t('whatsNew.all')}
+      description={release ? t('whatsNew.dateVersion', { date: releaseDate(release.version), version: release.version }) : t('whatsNew.allBody')}
       bodyClassName="max-h-[min(60vh,520px)]"
       footer={
         release ? (
           <>
             {ALL.length > 1 ? (
-              <Button variant="ghost" iconRight={ArrowRight} className="mr-auto" onClick={() => useWhatsNew.setState({ view: { kind: 'all', open: release.version } })}>
-                All updates
+              <Button variant="ghost" iconRight={ArrowRight} className="me-auto" onClick={() => useWhatsNew.setState({ view: { kind: 'all', open: release.version } })}>
+                {t('whatsNew.all')}
               </Button>
             ) : null}
-            <Button variant="primary" data-autofocus onClick={close}>Got it</Button>
+            <Button variant="primary" data-autofocus onClick={close}>{t('whatsNew.gotIt')}</Button>
           </>
         ) : (
           <>
             {useWhatsNew.getState().card ? (
-              <Button variant="ghost" icon={ArrowLeft} className="mr-auto" onClick={() => { const c = useWhatsNew.getState().card; if (c) useWhatsNew.setState({ view: { kind: 'release', version: c.version } }); }}>
-                Back
+              <Button variant="ghost" icon={ArrowLeft} className="me-auto" onClick={() => { const c = useWhatsNew.getState().card; if (c) useWhatsNew.setState({ view: { kind: 'release', version: c.version } }); }}>
+                {t('common.back')}
               </Button>
             ) : null}
-            <Button variant="primary" data-autofocus onClick={close}>Close</Button>
+            <Button variant="primary" data-autofocus onClick={close}>{t('common.close')}</Button>
           </>
         )
       }
@@ -238,6 +241,7 @@ export function WhatsNewDialog() {
 /** Settings › What's new: every release, the installed one open. */
 export function WhatsNewSection() {
   const current = notesFor(RELEASES, installed())?.version ?? ALL[0]?.version;
-  if (!ALL.length) return <SettingsEmptyState>No release notes yet.</SettingsEmptyState>;
+  const t = useT();
+  if (!ALL.length) return <SettingsEmptyState>{t('whatsNew.none')}</SettingsEmptyState>;
   return <ReleaseList open={current} />;
 }

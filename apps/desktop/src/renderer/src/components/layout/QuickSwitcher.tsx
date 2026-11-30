@@ -20,6 +20,7 @@ import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
+import { t, useLocale, useT } from '../../lib/i18n';
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
 type PageId = 'theme' | 'model' | 'effort' | 'new-thread' | 'settings';
@@ -81,6 +82,9 @@ const SKELETON_AFTER_MS = 120;
 
 const keywords = (value: string, weight = 0.6): SearchField => ({ value, weight, keyword: true });
 
+/** what Enter does, in words for the footer */
+const VERB_KEY = { Open: 'nav.palette.open', Run: 'nav.palette.run', Select: 'nav.palette.select' } as const;
+
 /** The sub-pages, built from what is on screen now (null: nothing to pick there). */
 function pages(botId: string | null): Record<PageId, Page | null> {
   const s = getState();
@@ -92,32 +96,32 @@ function pages(botId: string | null): Record<PageId, Page | null> {
   const pick = (key: string, label: string, run: () => void, extra: Partial<Row> = {}): Row => ({ key, label, run, verb: 'Select', ...extra });
   return {
     theme: {
-      title: 'Theme', icon: Sun, placeholder: 'Pick a theme…', nested: (x) => `Theme: ${x}`,
+      title: t('nav.palette.theme'), icon: Sun, placeholder: t('nav.palette.theme.placeholder'), nested: (x) => t('nav.palette.theme.nested', { value: x }),
       rows: [
-        pick('theme:light', 'Light', () => void updateMacSettings({ theme: 'light' }), { icon: Sun, checked: theme === 'light' }),
-        pick('theme:dark', 'Dark', () => void updateMacSettings({ theme: 'dark' }), { icon: Moon, checked: theme === 'dark' }),
-        pick('theme:system', 'Match the system', () => void updateMacSettings({ theme: 'system' }), { icon: Monitor, checked: theme === 'system', find: [keywords('auto os system')] }),
+        pick('theme:light', t('appearance.scheme.light'), () => void updateMacSettings({ theme: 'light' }), { icon: Sun, checked: theme === 'light' }),
+        pick('theme:dark', t('appearance.scheme.dark'), () => void updateMacSettings({ theme: 'dark' }), { icon: Moon, checked: theme === 'dark' }),
+        pick('theme:system', t('nav.palette.theme.system'), () => void updateMacSettings({ theme: 'system' }), { icon: Monitor, checked: theme === 'system', find: [keywords('auto os system')] }),
       ],
     },
     // the chat's model, and the bot's own from then on (as the side panel's model picker does)
     model: thread && bot && models.length > 1 ? {
-      title: 'Model', icon: Brain, placeholder: `Pick ${bot.name}’s model…`, nested: (x) => `Model: ${x}`,
+      title: t('nav.palette.model'), icon: Brain, placeholder: t('nav.palette.model.placeholder', { name: bot.name }), nested: (x) => t('nav.palette.model.nested', { value: x }),
       rows: models.map((m) => pick(`model:${m.id}`, m.name, () => {
         void setThreadModel(thread, m.id);
-        void updateBot(bot, { modelId: m.id }, { errorTitle: 'Could not save bot' });
+        void updateBot(bot, { modelId: m.id }, { errorTitle: t('nav.palette.saveBotFailed') });
       }, { icon: Brain, checked: thread.modelId === m.id, ...(m.description ? { sub: m.description } : {}) })),
     } : null,
     effort: thread && efforts.length > 1 ? {
-      title: 'Reasoning effort', icon: Zap, placeholder: 'Pick how hard it thinks…', nested: (x) => `Reasoning effort: ${x}`,
+      title: t('nav.palette.effort'), icon: Zap, placeholder: t('nav.palette.effort.placeholder'), nested: (x) => t('nav.palette.effort.nested', { value: x }),
       rows: efforts.map((e) => pick(`effort:${e.id}`, e.name, () => void setThreadEffort(thread, e.id), { icon: Zap, checked: thread.effortId === e.id })),
     } : null,
     // "New thread in…", in AppuBot's terms: with any bot
     'new-thread': s.bots.length > 1 ? {
-      title: 'New thread with', icon: SquarePen, placeholder: 'Pick a bot…', nested: (x) => `New thread with ${x}`,
+      title: t('nav.palette.newThreadWith'), icon: SquarePen, placeholder: t('nav.palette.newThreadWith.placeholder'), nested: (x) => t('nav.palette.newThreadWith.nested', { name: x }),
       rows: s.bots.map((b) => pick(`new-thread:${b.id}`, b.name, () => void startThread(b.id), { bot: b, sub: b.job, checked: b.id === botId })),
     } : null,
     settings: {
-      title: 'Settings', icon: Settings, placeholder: 'Pick a settings page…',
+      title: t('common.settings'), icon: Settings, placeholder: t('nav.palette.settings.placeholder'),
       rows: SETTINGS_PAGES.map((t) => pick(`tab:${t.id}`, t.label, () => ui.openSettings(t.id), { icon: t.icon, verb: 'Open' })),
     },
   };
@@ -138,37 +142,37 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     return p ? [{ key: `page:${id}`, icon: p.icon, label, page: id, verb: 'Open', ...(words ? { find: [keywords(words)] } : {}) }] : [];
   };
   return [
-    ...(botId ? [a('new-thread', SquarePen, 'New thread', () => void startThread(botId), shortcut('N'))] : []),
-    ...page('new-thread', 'New thread with…', 'chat start'),
-    a('new-bot', Plus, 'New bot', () => ui.openModal({ kind: 'new-bot' }), undefined, 'create add agent'),
-    ...(botId && voice ? [a('voice', AudioLines, 'Talk to this bot', () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
-    ...(s.selectedThreadId ? [a('find', Search, 'Find in chat', openFind, shortcut('F'), 'search')] : []),
-    ...page('model', 'Switch model…', 'agent llm'),
-    ...page('effort', 'Reasoning effort…', 'thinking think'),
-    a('apps', AppsAdd, 'Connect apps', () => ui.openApps(), undefined, 'integrations gmail slack'),
-    a('pair', QrCode, 'Pair a phone', () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices'),
+    ...(botId ? [a('new-thread', SquarePen, t('sidebar.newThread'), () => void startThread(botId), shortcut('N'))] : []),
+    ...page('new-thread', t('nav.palette.action.newThreadWith'), 'chat start'),
+    a('new-bot', Plus, t('sidebar.newBot'), () => ui.openModal({ kind: 'new-bot' }), undefined, 'create add agent'),
+    ...(botId && voice ? [a('voice', AudioLines, t('nav.palette.action.voice'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
+    ...(s.selectedThreadId ? [a('find', Search, t('nav.palette.action.find'), openFind, shortcut('F'), 'search')] : []),
+    ...page('model', t('nav.palette.action.model'), 'agent llm'),
+    ...page('effort', t('nav.palette.action.effort'), 'thinking think'),
+    a('apps', AppsAdd, t('nav.connectApps'), () => ui.openApps(), undefined, 'integrations gmail slack'),
+    a('pair', QrCode, t('nav.palette.action.pair'), () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices'),
     // teach mode records the user's clicks and keys: where computer use runs
-    ...(TEACH && !lacks.teach ? [a('teach', GraduationCap, 'Teach a task', () => ui.openModal({ kind: 'teach' }), undefined, 'record skill')] : []),
+    ...(TEACH && !lacks.teach ? [a('teach', GraduationCap, t('nav.palette.action.teach'), () => ui.openModal({ kind: 'teach' }), undefined, 'record skill')] : []),
     // a remote computer's screen is the bots' own: no background mode there
-    ...(COMPUTER_USE && s.settings && !lacks.background ? [a('background', MousePointerClick, background ? 'Work on screen' : 'Work in the background', () => {
+    ...(COMPUTER_USE && s.settings && !lacks.background ? [a('background', MousePointerClick, background ? t('nav.palette.action.onScreen') : t('nav.palette.action.background'), () => {
       const cur = getState().settings;
       if (cur) void updateSettings({ computer: { ...cur.computer, background: !cur.computer.background } });
     }, undefined, 'computer use mode')] : []),
-    ...page('theme', 'Theme…', 'appearance dark light mode colour color'),
+    ...page('theme', t('nav.palette.action.theme'), 'appearance dark light mode colour color'),
     // found by what people type when they need help, not only by the label
-    a('support', MessageCircle, 'Support: chat with Sarthak', () => openSupport(), undefined, 'help contact feedback bug problem question'),
-    a('email-support', Mail, 'Support: email sarthak@appubot.com', emailSupport, undefined, 'help contact feedback bug problem mail'),
-    a('whats-new', Sparkles, 'What’s new', openWhatsNew, undefined, 'changelog release notes'),
-    a('update', RefreshCw, 'Check for updates', () => void macCall('system.checkForUpdate', {}, { errorTitle: 'Could not check for updates' }), undefined, 'upgrade version'),
-    a('settings', Settings, 'Settings', () => ui.openSettings(), shortcut(','), 'preferences options'),
-    ...page('settings', 'Open a settings page…', 'preferences options'),
+    a('support', MessageCircle, t('nav.palette.action.supportChat'), () => openSupport(), undefined, 'help contact feedback bug problem question'),
+    a('email-support', Mail, t('nav.palette.action.supportEmail', { email: 'sarthak@appubot.com' }), emailSupport, undefined, 'help contact feedback bug problem mail'),
+    a('whats-new', Sparkles, t('settings.page.whats-new'), openWhatsNew, undefined, 'changelog release notes'),
+    a('update', RefreshCw, t('nav.palette.action.update'), () => void macCall('system.checkForUpdate', {}, { errorTitle: t('nav.palette.action.updateFailed') }), undefined, 'upgrade version'),
+    a('settings', Settings, t('common.settings'), () => ui.openSettings(), shortcut(','), 'preferences options'),
+    ...page('settings', t('nav.palette.action.settingsPage'), 'preferences options'),
   ];
 }
 
 /** Settings' pages and the settings on them, as rows the search finds (the list without a query shows none). */
 function settingRows(): Row[] {
   return settingSearchRows().map((r) => ({
-    key: r.key, icon: r.icon, label: r.label, sub: r.trail ? `Settings › ${r.trail}` : 'Settings',
+    key: r.key, icon: r.icon, label: r.label, sub: r.trail ? t('nav.palette.settingsTrail', { trail: r.trail }) : t('common.settings'),
     run: () => ui.openSettings(r.section, r.anchor), verb: 'Open', find: r.find,
   }));
 }
@@ -200,6 +204,8 @@ function threadRow(t: Thread, botName: string, withBot: boolean): Row {
  * palette (⌘1…⌘9 a bot, ⌘N, ⌘F, ⌘, as everywhere).
  */
 export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useT();
+  const locale = useLocale();
   const bots = useStore((s) => s.bots);
   const threads = useStore((s) => s.threads);
   const selectedBotId = useStore((s) => s.selectedBotId);
@@ -231,7 +237,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
 
   useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setPicks(loadPicks()); } }, [open]);
 
-  const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, open]);
+  const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, open, locale]);
   const page = pageId ? sub[pageId] : null;
 
   const view = useMemo<Group[]>(() => {
@@ -281,11 +287,11 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       const fresh = (rows: Row[]) => rows.filter((r) => !shown.has(r.key));
       const mine = selectedBotId ? botThreads(threads, selectedBotId).slice(0, RECENT_THREADS).map((t) => threadRow(t, botName(t.botId), false)) : [];
       return [
-        { id: 'recent', label: 'Recent', rows: recent },
-        { id: 'bots', label: 'Bots', rows: fresh(botRows) },
-        { id: 'groups', label: 'Groups', rows: fresh(groupRows) },
-        { id: 'threads', label: 'Threads', rows: fresh(mine) },
-        { id: 'actions', label: 'Actions', rows: fresh(actionRows) },
+        { id: 'recent', label: tr('nav.palette.group.recent'), rows: recent },
+        { id: 'bots', label: tr('nav.palette.group.bots'), rows: fresh(botRows) },
+        { id: 'groups', label: tr('nav.palette.group.groups'), rows: fresh(groupRows) },
+        { id: 'threads', label: tr('nav.palette.group.threads'), rows: fresh(mine) },
+        { id: 'actions', label: tr('nav.palette.group.actions'), rows: fresh(actionRows) },
       ].filter((g) => g.rows.length);
     }
 
@@ -293,11 +299,11 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     const threadRows = [...threads].sort((x, y) => (y.updatedAt ?? 0) - (x.updatedAt ?? 0)).map((t) => threadRow(t, botName(t.botId), t.botId !== selectedBotId));
     const ranked = rankGroups(
       [
-        { group: { id: 'bots', label: 'Bots', limit: Infinity }, items: botRows },
-        { group: { id: 'groups', label: 'Groups', limit: Infinity }, items: groupRows },
-        { group: { id: 'threads', label: 'Threads', limit: THREAD_LIMIT }, items: threadRows },
-        { group: { id: 'actions', label: 'Actions', limit: Infinity }, items: [...actionRows, ...nestedRows] },
-        { group: { id: 'settings', label: 'Settings', limit: SETTINGS_LIMIT }, items: settingRows() },
+        { group: { id: 'bots', label: tr('nav.palette.group.bots'), limit: Infinity }, items: botRows },
+        { group: { id: 'groups', label: tr('nav.palette.group.groups'), limit: Infinity }, items: groupRows },
+        { group: { id: 'threads', label: tr('nav.palette.group.threads'), limit: THREAD_LIMIT }, items: threadRows },
+        { group: { id: 'actions', label: tr('nav.palette.group.actions'), limit: Infinity }, items: [...actionRows, ...nestedRows] },
+        { group: { id: 'settings', label: tr('common.settings'), limit: SETTINGS_LIMIT }, items: settingRows() },
       ],
       (r, typos) => matchFields(n, [{ value: r.label, weight: 1, midWord: !!r.midWord }, ...(r.find ?? [])], { typos }),
       (r) => ({ pickedAt: pickedFor(picks, r.key, n), usedAt: r.time ?? 0 }),
@@ -322,7 +328,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
         if (!m) continue;
         const hit = matcher(messageRawText(m));
         if (hit && (!best || hit.quality > best.quality)) {
-          best = { t, who: m.role === 'user' ? 'You' : (m.from?.name ?? botName(t.botId)), quality: hit.quality, at: m.createdAt, text: hit.snippet, ranges: hit.ranges };
+          best = { t, who: m.role === 'user' ? tr('nav.palette.you') : (m.from?.name ?? botName(t.botId)), quality: hit.quality, at: m.createdAt, text: hit.snippet, ranges: hit.ranges };
           if (hit.quality === 1) break;
         }
       }
@@ -332,8 +338,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     const messageRows: Row[] = found.slice(0, MESSAGE_LIMIT).map((f) => ({
       ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
     }));
-    return messageRows.length ? [...out, { id: 'messages', label: 'In messages', rows: messageRows }] : out;
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open]);
+    return messageRows.length ? [...out, { id: 'messages', label: tr('nav.palette.group.messages'), rows: messageRows }] : out;
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open, locale]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
   // the list changes under the highlight as chats move: it stays in range
@@ -405,19 +411,19 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   };
 
   let index = -1;
-  const empty = page ? 'Nothing to pick matches that.' : 'No bots, chats, actions or settings match that.';
+  const empty = page ? tr('nav.palette.emptyPage') : tr('nav.palette.empty');
   return (
     <Dialog
       open={open}
       onClose={onClose}
       hideClose
-      label="Search AppuBot"
+      label={tr('nav.palette.label')}
       className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(576px,calc(100vw-48px))] self-start"
       bodyClassName="flex flex-col overflow-hidden p-0!"
     >
       <div className="hairline-b flex shrink-0 items-center gap-2.5 px-4">
         {page ? (
-          <button type="button" aria-label="Back" onClick={back} className="ab-pill squircle -ml-1 flex size-6 items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
+          <button type="button" aria-label={tr('common.back')} onClick={back} className="ab-pill squircle -ms-1 flex size-6 items-center justify-center rounded-control-sm text-muted outline-none hover:text-fg">
             <Icon icon={ArrowLeft} size={17} />
           </button>
         ) : (
@@ -431,8 +437,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKey}
-          placeholder={page ? page.placeholder : 'Search bots, chats, actions and settings…'}
-          aria-label="Search"
+          placeholder={page ? page.placeholder : tr('nav.palette.placeholder')}
+          aria-label={tr('common.search')}
           role="combobox"
           aria-expanded={rows.length > 0}
           aria-controls={listId}
@@ -441,7 +447,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
           className="h-12 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
         />
       </div>
-      <div ref={list} id={listId} role="listbox" aria-label="Results" aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+      <div ref={list} id={listId} role="listbox" aria-label={tr('settings.results')} aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {(slow ? [] : view).map((g) => (
           <Fragment key={g.id}>
             {g.label ? <div role="presentation" className="px-2 pt-1.5 pb-1 text-note font-medium text-muted/80 first:pt-0.5">{g.label}</div> : null}
@@ -483,7 +489,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
                   {r.time ? <span className="shrink-0 text-note tabular-nums text-muted">{timeAgo(r.time)}</span> : null}
                   {r.hint ? <Kbd>{r.hint}</Kbd> : null}
                   {r.checked ? <Icon icon={Check} size={16} className="shrink-0 text-fg-2" /> : null}
-                  {r.page ? <Icon icon={ChevronRight} size={16} className="-mr-0.5 shrink-0 text-muted/80" /> : null}
+                  {r.page ? <Icon icon={ChevronRight} size={16} className="-me-0.5 shrink-0 text-muted/80" /> : null}
                 </button>
               );
             })}
@@ -494,7 +500,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
         {!rows.length && !slow ? <div role="presentation" className="px-3 py-10 text-center text-copy text-muted">{empty}</div> : null}
       </div>
       {/* the footer: the keys the list answers to */}
-      <PaletteFooter verb={slow ? undefined : current?.verb} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? 'Back' : 'Close'} />
+      <PaletteFooter verb={slow || !current ? undefined : tr(VERB_KEY[current.verb])} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? tr('common.back') : tr('common.close')} />
     </Dialog>
   );
 }

@@ -9,7 +9,9 @@
  * No Electron imports, so it's tested as it is; ipc.ts wires it to `appubot:authRelay`.
  */
 import { createServer, type Server } from 'node:http';
+import { getLocale, isRtl } from '@appubot/chat-core';
 import { checkReturn, loopbackReturn } from '../core/services/authReturn';
+import { t } from '../core/i18n';
 
 /** what the window asks for: the sign-in link, and where it comes back to (port and path, from `DeviceLogin.relay`) */
 export interface AuthRelayRequest { url: string; port: number; path: string }
@@ -17,7 +19,9 @@ export interface AuthRelayRequest { url: string; port: number; path: string }
 /** a sign-in not finished in this long stops listening */
 export const AUTH_RELAY_TIMEOUT_MS = 10 * 60_000;
 
-const PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AppuBot</title><style>body{font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:380px;padding:32px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{line-height:1.6;opacity:.7;margin:0}</style></head><body><main><h1>Back to AppuBot</h1><p>Your sign-in reached AppuBot, which is finishing it on your AppuBot computer. You can close this tab.</p></main></body></html>`;
+const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const page = (): string => `<!doctype html><html lang="${getLocale()}" dir="${isRtl(getLocale()) ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>AppuBot</title><style>body{font-family:system-ui,-apple-system,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0}main{max-width:380px;padding:32px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{line-height:1.6;opacity:.7;margin:0}</style></head><body><main><h1>${esc(t('main.authRelay.title'))}</h1><p>${esc(t('main.authRelay.body'))}</p></main></body></html>`;
 
 const live = new Map<number, AbortController>();
 
@@ -33,8 +37,8 @@ export function cancelAuthRelay(port: number): void {
  */
 export async function catchAuthReturn(req: AuthRelayRequest, openBrowser: (url: string) => Promise<void>, timeoutMs = AUTH_RELAY_TIMEOUT_MS): Promise<string> {
   const back = loopbackReturn(String(req.url));
-  if (!back || back.port !== req.port || back.path !== req.path) throw new Error('This sign-in doesn’t come back to a computer.');
-  if (live.has(back.port)) throw new Error('This sign-in is already open in your browser.');
+  if (!back || back.port !== req.port || back.path !== req.path) throw new Error(t('main.authRelay.noReturn'));
+  if (live.has(back.port)) throw new Error(t('main.authRelay.alreadyOpen'));
   const abort = new AbortController();
   live.set(back.port, abort);
   let resolve!: (url: string) => void;
@@ -53,11 +57,11 @@ export async function catchAuthReturn(req: AuthRelayRequest, openBrowser: (url: 
       const host = new URL(new URL(String(req.url)).searchParams.get('redirect_uri') ?? '').host;
       const url = checkReturn(`http://${host}${incoming.url ?? '/'}`, back);
       res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGE);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page());
       got.resolve(url.toString());
     } catch {
       // a favicon, another tab, a stale return: not this sign-in
-      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not this sign-in.');
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end(t('main.authRelay.notThis'));
     }
   };
   const listen = (host: string) => new Promise<void>((resolve, reject) => {
@@ -65,11 +69,12 @@ export async function catchAuthReturn(req: AuthRelayRequest, openBrowser: (url: 
     server.once('error', reject);
     server.listen(back.port, host, () => { servers.push(server); resolve(); });
   });
-  const timer = setTimeout(() => got.reject(new Error('The sign-in took too long. Start it again.')), timeoutMs);
+  const timer = setTimeout(() => got.reject(new Error(t('main.authRelay.tooLong'))), timeoutMs);
   timer.unref?.();
+  // the window tells this one from a failure by its text (CloudAgentLogin): it stays as it is
   abort.signal.addEventListener('abort', () => got.reject(new Error('Cancelled.')), { once: true });
   try {
-    try { await listen('127.0.0.1'); } catch { throw new Error(`Port ${back.port} on this computer is busy (another sign-in or app), so the sign-in can’t come back here. Paste the address it ends on instead.`); }
+    try { await listen('127.0.0.1'); } catch { throw new Error(t('main.authRelay.portBusy', { port: back.port })); }
     // `localhost` may be looked up as ::1 first; that one is a bonus where the system has it
     await listen('::1').catch(() => undefined);
     await openBrowser(String(req.url));

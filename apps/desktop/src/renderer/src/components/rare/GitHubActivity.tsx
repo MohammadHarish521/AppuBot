@@ -18,6 +18,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Comp
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { cn } from '../ui/cn';
+import { t } from '../../lib/i18n';
 
 export type ActivityLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -208,7 +209,7 @@ const ActivityGrid = ({
         >
           {toMonthLabels(visible, names).map((month, index) => (
             <div key={index} className="relative h-3 shrink-0" style={{ width: cellSize }}>
-              {month && <span className="absolute top-0 left-0 text-[10px] leading-none whitespace-nowrap text-muted">{month}</span>}
+              {month && <span className="absolute top-0 start-0 text-[10px] leading-none whitespace-nowrap text-muted">{month}</span>}
             </div>
           ))}
         </motion.div>
@@ -312,11 +313,11 @@ const GitHubActivity = ({
   cellSize = DEFAULT_CELL_SIZE,
   months = DEFAULT_MONTHS,
   showMonths = false,
-  label = 'Top:',
+  label = t('ui.activity.top'),
   fill = false,
   locale,
-  showLabel = 'Show the list',
-  hideLabel = 'Hide the list',
+  showLabel = t('ui.activity.show'),
+  hideLabel = t('ui.activity.hide'),
   defaultOpen = false,
   open: openProp,
   onOpenChange,
@@ -373,7 +374,7 @@ const GitHubActivity = ({
               {!open && (
                 <div className="flex items-center">
                   {tops.slice(0, STACK_LIMIT).map((top, index) => (
-                    <Avatar key={index} top={top} layoutId={`${uid}-${index}`} transition={transition} className="-ml-2 first:ml-0" />
+                    <Avatar key={index} top={top} layoutId={`${uid}-${index}`} transition={transition} className="-ms-2 first:ms-0" />
                   ))}
                 </div>
               )}

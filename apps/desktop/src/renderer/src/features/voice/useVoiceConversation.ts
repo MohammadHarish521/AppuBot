@@ -39,6 +39,7 @@ import { joinSegments } from './segmenter';
 import { TurnDetector } from './turnDetector';
 import { VadFeed, VoiceActivity } from './vad';
 import { voiceLog } from './voiceLog';
+import { t } from '../../lib/i18n';
 
 /** how often the speech models' lease is renewed while voice mode is open (it runs out after `VOICE_WARM_MS`) */
 const WARM_EVERY_MS = 20_000;
@@ -190,7 +191,7 @@ class Session {
       error: (owner, message) => {
         if (!this.owners.has(owner)) return;
         voiceLog('reading error', { message });
-        this.speakError = `Couldn’t read part of the reply aloud: ${message}`;
+        this.speakError = t('voice.speech.partFailed', { message });
         set({ error: this.speakError });
       },
     });
@@ -208,7 +209,7 @@ class Session {
       // another computer on screen: this Mac hears (and reads, where that computer has no voice yet): voiceRoute.ts
       if (activeComputer() === 'cloud') await readMacVoice().catch(() => undefined);
       this.route = currentVoiceRoute();
-      if (!this.route.hear) throw new Error(useMacVoice.getState().voice?.reason ?? getState().voice?.reason ?? 'Speech can’t run on this computer.');
+      if (!this.route.hear) throw new Error(useMacVoice.getState().voice?.reason ?? getState().voice?.reason ?? t('voice.speech.unsupported'));
       setActiveVoiceRoute(this.route);
       await this.ensureModels();
       if (!this.alive) return;

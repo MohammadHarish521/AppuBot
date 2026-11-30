@@ -50,7 +50,7 @@
   background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
 .settings-sheet :is(select[data-slot="select"], .field-trigger):hover { background: var(--st-card-hover); }
-.settings-sheet select[data-slot="select"] + svg { right: 10px; width: 12px; height: 12px; color: var(--ab-fg); }
+.settings-sheet select[data-slot="select"] + svg { inset-inline-end: 10px; width: 12px; height: 12px; color: var(--ab-fg); }
 
 /* buttons on a page: 32px pills, a grey fill with a hairline, a 15px label */
 .settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="sm"], [data-size="md"], [data-size="lg"]) {

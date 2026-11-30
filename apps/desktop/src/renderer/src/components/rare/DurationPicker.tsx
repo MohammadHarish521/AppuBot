@@ -20,6 +20,7 @@ import { motion, useMotionValue, useReducedMotion, useSpring, useTransform, useV
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { cn } from '../ui/cn';
+import { t } from '../../lib/i18n';
 
 const PEN_PATH = 'M3.78181 16.3092L3 21L7.69086 20.2182C8.50544 20.0825 9.25725 19.6956 9.84119 19.1116L20.4198 8.53288C21.1934 7.75922 21.1934 6.5049 20.4197 5.73126L18.2687 3.58024C17.495 2.80658 16.2406 2.80659 15.4669 3.58027L4.88841 14.159C4.30447 14.7429 3.91757 15.4947 3.78181 16.3092Z';
 const TICK_PATH = 'M7.959 20.513L1.592 12.872L3.128 11.592L8.041 17.487L20.947 3.587L22.413 4.948L7.959 20.513Z';
@@ -225,8 +226,8 @@ export function SegmentPicker({
   defaultEditing = false,
   disabled = false,
   size = 'md',
-  editLabel = 'Edit',
-  saveLabel = 'Save',
+  editLabel = t('ui.picker.edit'),
+  saveLabel = t('ui.picker.save'),
   className,
   ...props
 }: SegmentPickerProps) {
@@ -350,7 +351,7 @@ export function SegmentPicker({
         if (isWord(seg)) {
           const at = clampTo(Number(texts[seg.id]), 0, seg.options.length - 1);
           return (
-            <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'flex items-center', i === 0 && 'pl-2')}>
+            <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'flex items-center', i === 0 && 'ps-2')}>
               <motion.button
                 type="button"
                 data-slot="duration-picker-word"
@@ -374,7 +375,7 @@ export function SegmentPicker({
           );
         }
         return (
-          <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'relative flex items-center gap-1', i === 0 && 'pl-2')}>
+          <SquircleSegment key={seg.id} leftRadius={left(i)} rightRadius={innerRadius} style={style} className={cn(SURFACE, scale.box, 'relative flex items-center gap-1', i === 0 && 'ps-2')}>
             <NumberField
               seg={seg}
               text={texts[seg.id] ?? ''}
@@ -425,19 +426,19 @@ export type DurationPickerProps = Omit<SegmentPickerProps, 'segments' | 'values'
 };
 
 /** Rare UI's own picker: hours and minutes. */
-export function DurationPicker({ value, onChange, onConfirm, maxHours = 24, maxMinutes = 60, hoursLabel = 'Hr.', minutesLabel = 'Min.', ...rest }: DurationPickerProps) {
+export function DurationPicker({ value, onChange, onConfirm, maxHours = 24, maxMinutes = 60, hoursLabel = t('ui.picker.hr'), minutesLabel = t('ui.picker.min'), ...rest }: DurationPickerProps) {
   const read = (v: PickerValues): DurationValue => ({ hours: v.hours ?? 0, minutes: v.minutes ?? 0 });
   return (
     <SegmentPicker
       segments={[
-        { id: 'hours', label: hoursLabel, max: maxHours, blankZero: true, name: 'Hours' },
-        { id: 'minutes', label: minutesLabel, max: maxMinutes, blankZero: true, name: 'Minutes' },
+        { id: 'hours', label: hoursLabel, max: maxHours, blankZero: true, name: t('ui.picker.hours') },
+        { id: 'minutes', label: minutesLabel, max: maxMinutes, blankZero: true, name: t('ui.picker.minutes') },
       ]}
       values={{ hours: value.hours, minutes: value.minutes }}
       onChange={onChange ? (v) => onChange(read(v)) : undefined}
       onConfirm={onConfirm ? (v) => onConfirm(read(v)) : undefined}
-      editLabel="Edit duration"
-      saveLabel="Save duration"
+      editLabel={t('ui.picker.editDuration')}
+      saveLabel={t('ui.picker.saveDuration')}
       {...rest}
     />
   );

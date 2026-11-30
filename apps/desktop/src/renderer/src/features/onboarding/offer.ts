@@ -6,6 +6,7 @@
  */
 import type { CloudCatalog } from '@appubot/protocol';
 import { cloudPromoFrom, trialFree } from '@appubot/chat-core';
+import { t } from '../../lib/i18n';
 
 /** the smallest plan's monthly price, said while the catalog hasn't come yet */
 export const FALLBACK_FROM = '$19';
@@ -19,12 +20,12 @@ export function cheapestMonthly(catalog: Pick<CloudCatalog, 'plans'> | null | un
 }
 
 /** This computer's tag, everywhere: it is free, and says so in one word. */
-export const FREE_TAG = 'Free';
+export const freeTag = (): string => t('onboarding.offer.free');
 
 /** Under the welcome's headline: "Free on this Mac · Cloud computer from $19/mo" (where no cloud is offered: the first half). */
 export function promiseLine(machine: string, cheapest: string, offered: boolean): string {
-  const free = `Free on this ${machine}`;
-  return offered ? `${free} · Cloud computer from ${cheapest}/mo` : free;
+  const free = t('onboarding.offer.freeHere', { machine });
+  return offered ? `${free} · ${t('onboarding.offer.cloudFrom', { price: cheapest })}` : free;
 }
 
 /**
@@ -32,6 +33,6 @@ export function promiseLine(machine: string, cheapest: string, offered: boolean)
  * `trialPrice`, else "From $19/mo". A trial with no price of its own gets chat-core's word for it.
  */
 export function cloudPriceLine(cheapest: string, trialDays: number, trialPrice?: string): string {
-  if (trialDays <= 0) return `From ${cheapest}/mo`;
-  return `${trialFree(trialDays, trialPrice)}, ${cloudPromoFrom(trialDays, cheapest)}`;
+  if (trialDays <= 0) return t('onboarding.offer.from', { price: cheapest });
+  return t('onboarding.offer.trial', { trial: trialFree(trialDays, trialPrice), from: cloudPromoFrom(trialDays, cheapest) });
 }

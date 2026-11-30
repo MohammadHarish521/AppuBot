@@ -10,6 +10,7 @@
  * upvotes or reward people for upvotes": change the words here if that risk stops being worth it). The X post
  * never asks for a vote. The model behind the gift is never named: it is "Claude".
  */
+import { t, tn } from './i18n';
 
 /** the launch's page, unless the backend names another (`PromoStatus.launchUrl`) */
 export const LAUNCH_URL = 'https://www.producthunt.com/products/appubot';
@@ -58,6 +59,7 @@ export function launchPostText(sent: string | undefined, pick: number): string {
 export type GiftStep = 'launch' | 'post' | 'gift';
 export const GIFT_STEPS: readonly GiftStep[] = ['launch', 'post', 'gift'];
 
+/** The launch gift card's words in English; `launchGift()` is the same in the interface's language. */
 export const LAUNCH_GIFT = {
   eyebrow: 'AppuBot Launch Gift',
   /** the tracker's three steps */
@@ -103,9 +105,17 @@ export const LAUNCH_GIFT = {
   back: 'Back',
 } as const;
 
+/** `LAUNCH_GIFT` in the interface's language: each string is `shared.gift.<its path>` ("shared.gift.launch.title"). */
+export function launchGift(): typeof LAUNCH_GIFT {
+  const words = (o: unknown, path: string): unknown => (typeof o === 'string'
+    ? t(`shared.gift.${path}`)
+    : Object.fromEntries(Object.entries(o as Record<string, unknown>).map(([k, v]) => [k, words(v, path ? `${path}.${k}` : k)])));
+  return words(LAUNCH_GIFT, '') as typeof LAUNCH_GIFT;
+}
+
 /** what the card says while Start runs (`PromoStatus.step`) */
 export function giftProgressText(step: 'account' | 'install' | undefined): string {
-  return step === 'install' ? 'Setting up Claude… this can take a minute' : 'Getting your gift…';
+  return step === 'install' ? t('shared.gift.progress.install') : t('shared.gift.progress.account');
 }
 
 /** the X compose page with the post written: the words, then the launch's link */
@@ -118,11 +128,11 @@ export function launchPostUrl(text: string | undefined, url: string | undefined)
 export function giftEndsText(endsAt: number | undefined, now: number): string {
   if (endsAt === undefined) return '';
   const left = endsAt - now;
-  if (left <= 60_000) return 'Ends soon';
+  if (left <= 60_000) return t('shared.gift.endsSoon');
   const hours = Math.floor(left / 3_600_000);
-  if (hours >= 1) return `Ends in ${hours} hour${hours === 1 ? '' : 's'}`;
+  if (hours >= 1) return tn('shared.gift.endsInHours', hours);
   const minutes = Math.max(1, Math.floor(left / 60_000));
-  return `Ends in ${minutes} minute${minutes === 1 ? '' : 's'}`;
+  return tn('shared.gift.endsInMinutes', minutes);
 }
 
 /** the step after one is done; the gift is the last */

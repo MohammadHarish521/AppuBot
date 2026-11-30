@@ -9,6 +9,7 @@ import type { LimitWindow, ProviderLimits } from '@appubot/protocol';
 import { backInText, limitLeftText, modelLimitText, planLine, resetText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
 import { RefreshCw } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 
 export const TONE_TEXT: Record<LimitTone, string> = { ok: 'text-muted', low: 'text-attention', out: 'text-danger', extra: 'text-attention' };
 const TONE_FILL: Record<LimitTone, string> = { ok: 'bg-[color-mix(in_srgb,var(--ab-fg)_42%,transparent)]', low: 'bg-attention', out: 'bg-danger', extra: 'bg-attention' };
@@ -19,7 +20,7 @@ export function LimitMeter({ left, tone, className, style }: { left: number; ton
   const pct = Math.max(0, Math.min(100, left));
   return (
     <span aria-hidden className={cn('relative inline-block h-1 w-6 shrink-0 overflow-hidden rounded-full', TRACK, className)} style={style}>
-      <span className={cn('absolute inset-y-0 left-0 rounded-full', TONE_FILL[tone])} style={{ width: `${pct}%`, minWidth: pct > 0 ? 2 : 0 }} />
+      <span className={cn('absolute inset-y-0 start-0 rounded-full', TONE_FILL[tone])} style={{ width: `${pct}%`, minWidth: pct > 0 ? 2 : 0 }} />
     </span>
   );
 }
@@ -33,13 +34,14 @@ export function ModelLimitBadge({ limits, now }: { limits: ModelLimits; now: num
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5" title={`${limitLeftText(limits.left)} of ${limits.binding.label}`}>
       <LimitMeter left={limits.left} tone={limits.tone} />
-      <span className={cn('w-7 text-right text-[11px] tabular-nums', TONE_TEXT[limits.tone])}>{text}</span>
+      <span className={cn('w-7 text-end text-[11px] tabular-nums', TONE_TEXT[limits.tone])}>{text}</span>
     </span>
   );
 }
 
 /** Under the picker's tabs: the plan, each shared window's meter and what's left, and the time to the soonest reset. */
 export function PlanLineRow({ limits, now, className }: { limits: ProviderLimits | undefined; now: number; className?: string }) {
+  const t = useT();
   const line = planLine(limits, now);
   if (!line) return null;
   return (
@@ -56,7 +58,7 @@ export function PlanLineRow({ limits, now, className }: { limits: ProviderLimits
         ))}
       </span>
       {line.resetIn ? (
-        <span className="inline-flex shrink-0 items-center gap-1 text-muted tabular-nums" title="Until the soonest reset">
+        <span className="inline-flex shrink-0 items-center gap-1 text-muted tabular-nums" title={t('agents.limits.untilReset')}>
           <Icon icon={RefreshCw} size={11} />{line.resetIn}
         </span>
       ) : null}
@@ -74,6 +76,7 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
   /** inside the picker's hover card (no row padding of its own) */
   card?: boolean;
 }) {
+  const t = useT();
   const left = windowLeft(w, now);
   const out = windowOut(w, now);
   const tone = limitTone(left, out, carriesOn(limits));
@@ -84,8 +87,8 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
       <div className={cn('flex flex-col gap-1 py-1.5', !card && 'px-4 py-2.5')}>
         <div className="flex items-center gap-2 text-note">
           <span className="min-w-0 flex-1 truncate text-fg">{w.label}</span>
-          {tight ? <span className="ab-pill shrink-0 rounded-[5px] bg-attention/15 px-1 text-[10px] text-attention">tightest</span> : null}
-          <span className={cn('shrink-0 tabular-nums', tone === 'ok' ? 'text-fg-2' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? 'Extra usage' : 'Used up') : limitLeftText(left)}</span>
+          {tight ? <span className="ab-pill shrink-0 rounded-[5px] bg-attention/15 px-1 text-[10px] text-attention">{t('agents.limits.tightest')}</span> : null}
+          <span className={cn('shrink-0 tabular-nums', tone === 'ok' ? 'text-fg-2' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? t('agents.limits.extra') : t('agents.limits.usedUp')) : limitLeftText(left)}</span>
         </div>
         <LimitMeter left={out ? 0 : left} tone={tone} className="h-[3px] w-full" />
         {reset ? <div className="text-[11px] text-muted">{reset}</div> : null}
@@ -97,14 +100,14 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
       <div className="min-w-0">
         <div className="flex items-center gap-2 text-copy font-medium text-fg">
           <span className="truncate">{w.label}</span>
-          {tone === 'low' ? <span className="ab-pill shrink-0 rounded-md bg-attention/15 px-1.5 text-[11px] font-normal text-attention">Low</span> : null}
-          {out ? <span className={cn('ab-pill shrink-0 rounded-md px-1.5 text-[11px] font-normal', tone === 'extra' ? 'bg-attention/15 text-attention' : 'bg-danger/15 text-danger')}>{tone === 'extra' ? 'Extra usage' : 'Used up'}</span> : null}
+          {tone === 'low' ? <span className="ab-pill shrink-0 rounded-md bg-attention/15 px-1.5 text-[11px] font-normal text-attention">{t('agents.limits.low')}</span> : null}
+          {out ? <span className={cn('ab-pill shrink-0 rounded-md px-1.5 text-[11px] font-normal', tone === 'extra' ? 'bg-attention/15 text-attention' : 'bg-danger/15 text-danger')}>{tone === 'extra' ? t('agents.limits.extra') : t('agents.limits.usedUp')}</span> : null}
         </div>
         {who ? <div className="truncate text-note text-muted">{who}</div> : null}
       </div>
       <LimitMeter left={out ? 0 : left} tone={tone} className="h-1.5 w-full" />
-      <span className={cn('text-right text-copy whitespace-nowrap tabular-nums', tone === 'ok' ? 'text-fg' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? 'Billed' : backInText(w.resetsAt, now)) : limitLeftText(left)}</span>
-      <span className="truncate text-right text-note text-muted tabular-nums">{out && tone !== 'extra' ? '' : reset}</span>
+      <span className={cn('text-end text-copy whitespace-nowrap tabular-nums', tone === 'ok' ? 'text-fg' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? t('agents.limits.billed') : backInText(w.resetsAt, now)) : limitLeftText(left)}</span>
+      <span className="truncate text-end text-note text-muted tabular-nums">{out && tone !== 'extra' ? '' : reset}</span>
     </div>
   );
 }

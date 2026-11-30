@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { getState, macSettingsOf, setState, useStore } from '../../lib/store';
 import { localGateway } from '../../lib/gateway';
 import { macCall } from '../../lib/thisMac';
+import { t } from '../../lib/i18n';
 
 /**
  * Reads afresh whether the OS shows AppuBot's notifications (the user may have just changed it in System Settings).
@@ -49,9 +50,9 @@ export function useNotificationsBlocked(): boolean {
 export async function turnOnNotifications(): Promise<void> {
   const access = getState().notificationAccess;
   if (access === 'not-asked') {
-    const r = await macCall('system.requestNotifications', {}, { errorTitle: 'Could not ask for notifications' });
+    const r = await macCall('system.requestNotifications', {}, { errorTitle: t('toast.notifications.askFailed') });
     if (r) setState({ notificationAccess: r.access });
     if (r?.access === 'on') return;
   }
-  await macCall('system.openNotificationSettings', {}, { errorTitle: 'Could not open notification settings' });
+  await macCall('system.openNotificationSettings', {}, { errorTitle: t('toast.notifications.openFailed') });
 }

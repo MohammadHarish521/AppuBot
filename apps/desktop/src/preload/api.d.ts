@@ -46,6 +46,8 @@ export interface AppuBotDesktopApi {
   /** a file's thumbnail as the system draws it (a data: URL), null where there is none */
   fileThumbnail(path: string): Promise<string | null>;
   setTheme(theme: 'system' | 'light' | 'dark'): Promise<void>;
+  /** The language the window applied (`chosen`: picked in Settings, not Automatic), for main's menus and notifications. */
+  setLanguage?(code: string, chosen: boolean): void;
   onNativeTheme(cb: (dark: boolean) => void): () => void;
   getNativeTheme(): Promise<boolean>;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;

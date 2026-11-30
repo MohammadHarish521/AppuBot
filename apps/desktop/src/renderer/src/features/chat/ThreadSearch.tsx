@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp, Search, X } from '../../components/ui/icons';
 import { Button, Icon, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { FIND_EVENT, type FindRequest } from './Transcript';
+import { useT } from '../../lib/i18n';
 
 const ALL = 'ab-find';
 const CURRENT = 'ab-find-current';
@@ -43,6 +44,7 @@ const OPEN_EVENT = 'appubot:open-find';
 export const openFind = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
 export function ThreadSearch({ threadId }: { threadId: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [count, setCount] = useState(0);
@@ -103,7 +105,7 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
   if (!open) return null;
   const step = (d: number) => { if (count) setAt((a) => (a + d + count) % count); };
   return (
-    <div role="search" className="glass-popover ab-pill squircle absolute top-2 right-5 z-20 flex h-9 items-center gap-1 rounded-control-lg pr-1 pl-3">
+    <div role="search" className="glass-popover ab-pill squircle absolute top-2 end-5 z-20 flex h-9 items-center gap-1 rounded-control-lg pe-1 ps-3">
       <Icon icon={Search} size={14} className="shrink-0 text-muted" />
       <input
         ref={input}
@@ -113,17 +115,17 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
           if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1); }
           else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
         }}
-        placeholder="Find in chat"
-        aria-label="Find in chat"
+        placeholder={t('chat.find.placeholder')}
+        aria-label={t('chat.find.placeholder')}
         spellCheck={false}
         className="w-48 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
       />
-      <span aria-live="polite" className="w-14 shrink-0 text-right text-note text-muted tabular-nums">
-        {query.trim() ? (count ? `${at + 1} of ${count}` : 'None') : ''}
+      <span aria-live="polite" className="w-14 shrink-0 text-end text-note text-muted tabular-nums">
+        {query.trim() ? (count ? t('chat.find.position', { at: at + 1, count }) : t('chat.find.none')) : ''}
       </span>
-      <Button size="icon-xs" variant="ghost" icon={ChevronUp} aria-label="Previous match" disabled={!count} onClick={() => step(-1)} />
-      <Button size="icon-xs" variant="ghost" icon={ChevronDown} aria-label="Next match" disabled={!count} onClick={() => step(1)} />
-      <Button size="icon-xs" variant="ghost" icon={X} aria-label="Close find" onClick={close} />
+      <Button size="icon-xs" variant="ghost" icon={ChevronUp} aria-label={t('chat.find.previous')} disabled={!count} onClick={() => step(-1)} />
+      <Button size="icon-xs" variant="ghost" icon={ChevronDown} aria-label={t('chat.find.next')} disabled={!count} onClick={() => step(1)} />
+      <Button size="icon-xs" variant="ghost" icon={X} aria-label={t('chat.find.close')} onClick={close} />
     </div>
   );
 }

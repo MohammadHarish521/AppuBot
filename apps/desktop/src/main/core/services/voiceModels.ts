@@ -14,6 +14,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { voiceModelInfo, type VoiceModelId, type VoiceModelPhase } from '@appubot/protocol';
 import { errMsg, silentLogger, type Logger } from '../util';
+import { t } from '../i18n';
 
 export interface ModelFile {
   /** its name in the model's folder (may be in a subfolder: `tokenizer/vocab.json`) */
@@ -323,7 +324,7 @@ export class ModelFilesStore<Id extends string> {
 
   /** deletes the model's folder; refuses while it downloads */
   remove(id: Id): void {
-    if (this.running.has(id)) throw new Error('It is downloading: cancel the download first.');
+    if (this.running.has(id)) throw new Error(t('main.voiceModels.downloading'));
     rmSync(this.dir(id), { recursive: true, force: true });
     this.errors.delete(id);
     this.changed(id);
@@ -425,9 +426,9 @@ async function hashFile(file: string, signal: AbortSignal): Promise<string> {
 /** what the user reads when a download fails */
 function downloadError(name: string, e: unknown): string {
   const code = (e as { code?: string } | null)?.code;
-  if (code === 'ENOSPC') return `There isn't enough free space on this computer for ${name}.`;
-  if (e instanceof ChecksumError) return `${name}'s download was damaged on the way. Try again.`;
+  if (code === 'ENOSPC') return t('main.voiceModels.noSpace', { name });
+  if (e instanceof ChecksumError) return t('main.voiceModels.damaged', { name });
   const msg = errMsg(e);
-  if (/fetch failed|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|network|socket/i.test(msg)) return `Could not download ${name}: check the internet connection and try again.`;
-  return `Could not download ${name}: ${msg}.`;
+  if (/fetch failed|ENOTFOUND|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|network|socket/i.test(msg)) return t('main.voiceModels.offline', { name });
+  return t('main.voiceModels.failed', { name, error: msg });
 }

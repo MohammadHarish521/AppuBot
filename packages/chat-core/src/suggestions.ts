@@ -15,6 +15,7 @@
  * aside (`pickPills`).
  */
 import { cleanFollowUps, followUpKey } from './followUps';
+import { t } from './i18n';
 
 export type SuggestionId =
   // asks
@@ -76,31 +77,31 @@ export function eligibleSuggestions(f: SuggestionFacts): Suggestion[] {
   const connected = f.connected ?? f.apps;
   const out: Suggestion[] = [];
   // asks
-  if (f.routines === 0) out.push(ask('morning', 'Check in with me every morning'));
-  if (f.bots < 4) out.push(ask('inbox-bot', 'Set up a bot for my inbox'));
-  if (f.memory) out.push(ask('remember', 'What do you remember about me?'));
-  out.push(ask('what-can-you-do', 'What can you do for me?'));
-  out.push(ask('plan-week', 'Help me plan my week'));
-  if (apps.has('gmail') || apps.has('outlook')) out.push(ask('inbox', 'What’s new in my inbox?'));
-  if (apps.has('googlecalendar') || apps.has('outlook')) out.push(ask('calendar', 'What’s on my calendar today?'));
-  if (apps.has('slack')) out.push(ask('slack', 'Catch me up on Slack'));
-  if (apps.has('github')) out.push(ask('github', 'What changed on GitHub today?'));
-  if (apps.has('notion')) out.push(ask('notion', 'Find my notes in Notion'));
+  if (f.routines === 0) out.push(ask('morning', t('shared.suggest.morning')));
+  if (f.bots < 4) out.push(ask('inbox-bot', t('shared.suggest.inboxBot')));
+  if (f.memory) out.push(ask('remember', t('shared.suggest.remember')));
+  out.push(ask('what-can-you-do', t('shared.suggest.whatCanYouDo')));
+  out.push(ask('plan-week', t('shared.suggest.planWeek')));
+  if (apps.has('gmail') || apps.has('outlook')) out.push(ask('inbox', t('shared.suggest.inbox')));
+  if (apps.has('googlecalendar') || apps.has('outlook')) out.push(ask('calendar', t('shared.suggest.calendar')));
+  if (apps.has('slack')) out.push(ask('slack', t('shared.suggest.slack')));
+  if (apps.has('github')) out.push(ask('github', t('shared.suggest.github')));
+  if (apps.has('notion')) out.push(ask('notion', t('shared.suggest.notion')));
   if (f.computerUse) {
-    out.push(ask('downloads', 'Tidy up my Downloads folder'));
-    out.push(ask('find-file', 'Find a file for me'));
+    out.push(ask('downloads', t('shared.suggest.downloads')));
+    out.push(ask('find-file', t('shared.suggest.findFile')));
   }
-  if (f.groups !== undefined && f.groups === 0 && f.bots >= 2) out.push(ask('team-ask', 'Put my bots in a group'));
+  if (f.groups !== undefined && f.groups === 0 && f.bots >= 2) out.push(ask('team-ask', t('shared.suggest.teamAsk')));
   // setups
   // not once mail or a calendar is connected, even when it is switched off for this bot
-  if (f.appsSignedIn === false || (f.appsSignedIn && connected !== undefined && !MAIL_OR_CALENDAR.some((slug) => connected.includes(slug)))) out.push(setup('apps', 'Connect email & calendar'));
-  if (f.phonePaired === false) out.push(setup('phone', 'Connect your phone'));
-  if (f.telegram === false) out.push(setup('telegram', `Talk to ${f.botName} on Telegram`));
-  if (f.voice) out.push(setup('voice', `Talk to ${f.botName} out loud`));
-  if (f.teach && f.computerUse) out.push(setup('teach', `Show ${f.botName} a task`));
-  if (f.groups !== undefined && f.groups === 0 && f.bots >= 2) out.push(setup('group', 'Make a group of bots'));
-  if (f.bots <= 2) out.push(setup('import', 'Bring in my bots'));
-  if (f.cloudOffer) out.push(setup('cloud', 'Keep my bots working 24/7'));
+  if (f.appsSignedIn === false || (f.appsSignedIn && connected !== undefined && !MAIL_OR_CALENDAR.some((slug) => connected.includes(slug)))) out.push(setup('apps', t('shared.suggest.apps')));
+  if (f.phonePaired === false) out.push(setup('phone', t('shared.suggest.phone')));
+  if (f.telegram === false) out.push(setup('telegram', t('shared.suggest.telegram', { bot: f.botName })));
+  if (f.voice) out.push(setup('voice', t('shared.suggest.voice', { bot: f.botName })));
+  if (f.teach && f.computerUse) out.push(setup('teach', t('shared.suggest.teach', { bot: f.botName })));
+  if (f.groups !== undefined && f.groups === 0 && f.bots >= 2) out.push(setup('group', t('shared.suggest.group')));
+  if (f.bots <= 2) out.push(setup('import', t('shared.suggest.import')));
+  if (f.cloudOffer) out.push(setup('cloud', t('shared.suggest.cloud')));
   // "Put my bots in a group" and "Make a group of bots" are one idea: only one of them is ever picked (pickSuggestions)
   return out;
 }

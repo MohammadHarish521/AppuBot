@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Spinner, cn } from '../../../components/ui';
+import { fileManagerName } from '@appubot/protocol';
+import { t } from '../../../lib/i18n';
+import { PLATFORM } from '../../../lib/platform';
 import { settingAnchorId } from '../nav';
 
 /** Change settings at once and persist them, in order, putting them back only if the computer refuses (lib/choices.ts). */
@@ -10,6 +13,9 @@ export {
   SETTINGS_CARD, ROW_DIVIDERS, SETTINGS_ROW, SETTINGS_ROW_TITLE, SETTINGS_ROW_DESCRIPTION, SETTINGS_SECTION_TITLE,
   SettingsCard, SettingsSegmented,
 } from '../../../components/ui';
+
+/** "Show in Finder", "Show in File Explorer", "Show in folder": in the current language */
+export const showInFolderLabel = (): string => (PLATFORM === 'linux' ? t('prefs.common.showInFolder') : t('prefs.common.showIn', { app: fileManagerName(PLATFORM) }));
 
 /** A labelled group of settings: section label (+ optional action and blurb) above a card. */
 export function SettingsGroup({ title, description, action, children, className, bare }: {
@@ -57,7 +63,7 @@ export function InfoRow({ label, children, mono }: { label: ReactNode; children:
   return (
     <div className={cn(SETTINGS_ROW, 'flex min-h-[45px] items-center justify-between gap-4')}>
       <div className={cn(SETTINGS_ROW_TITLE, 'shrink-0')}>{label}</div>
-      <div className={cn('selectable flex min-w-0 justify-end text-right text-copy leading-snug break-words text-muted', mono && 'font-mono text-note')}>
+      <div className={cn('selectable flex min-w-0 justify-end text-end text-copy leading-snug break-words text-muted', mono && 'font-mono text-note')}>
         {children}
       </div>
     </div>

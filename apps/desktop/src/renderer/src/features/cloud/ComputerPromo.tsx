@@ -8,10 +8,10 @@
  * purpose.
  */
 import { useState } from 'react';
-import { CLOUD_ONBOARDING, CLOUD_PROMO, cloudPromoCta, setupFrom, trialDaysOf, trialPriceOf, withMachine } from '@appubot/chat-core';
+import { cloudOnboarding, cloudPromo, cloudPromoCta, setupFrom, trialDaysOf, trialPriceOf, withMachine } from '@appubot/chat-core';
 import { ArrowRight, Clock, Cloud, Monitor, type IconComponent } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { ProviderLogo } from '../providers/providerLogos';
 import { useCloud } from './cloudAccount';
@@ -19,9 +19,11 @@ import { switchComputer } from './cloudClient';
 import { Scene } from './CloudPromoCard';
 import { cloudTargets } from './cloudView';
 
-const GIVE_ICONS: Partial<Record<(typeof CLOUD_ONBOARDING.points)[number]['id'], IconComponent>> = { always: Clock, screen: Monitor };
+const GIVE_ICONS: Partial<Record<ReturnType<typeof cloudOnboarding>['points'][number]['id'], IconComponent>> = { always: Clock, screen: Monitor };
 
 export function ComputerPromo() {
+  const t = useT();
+  const { machine } = machineParams();
   const view = useCloud((s) => s.view);
   const targets = cloudTargets(view);
   const cheapest = (view?.catalog?.plans ?? [])
@@ -37,9 +39,9 @@ export function ComputerPromo() {
     return (
       <div className="flex h-full flex-col items-center overflow-y-auto px-5 pt-6 pb-16 text-center">
         <span className="ab-pill squircle flex size-11 items-center justify-center rounded-[14px] bg-surface-2 text-fg-2"><Icon icon={Cloud} size={22} /></span>
-        <p className="mt-3 text-copy font-semibold text-fg">Your bots there have a screen of their own</p>
-        <p className="mt-1 max-w-[280px] text-ui leading-snug text-muted">Open {own.name} to watch its screen here, or take over.</p>
-        <Button variant="primary" size="md" className="mt-4" onClick={() => void switchComputer('cloud', own.team)}>Open {own.name}</Button>
+        <p className="mt-3 text-copy font-semibold text-fg">{t('cloud.promo.ownScreen')}</p>
+        <p className="mt-1 max-w-[280px] text-ui leading-snug text-muted">{t('cloud.promo.openToWatch', { name: own.name })}</p>
+        <Button variant="primary" size="md" className="mt-4" onClick={() => void switchComputer('cloud', own.team)}>{t('cloud.promo.open', { name: own.name })}</Button>
       </div>
     );
   }
@@ -52,10 +54,10 @@ export function ComputerPromo() {
       >
         <div className="px-6 pt-4"><Scene cheer={cheer} /></div>
         <div className="flex flex-col px-5 pt-1 pb-5">
-          <h2 className="text-lead leading-snug font-semibold tracking-ui text-fg">{CLOUD_PROMO.title}</h2>
-          <p className="mt-1 text-ui leading-snug text-muted">{withMachine(CLOUD_ONBOARDING.body, MACHINE)}</p>
+          <h2 className="text-lead leading-snug font-semibold tracking-ui text-fg">{cloudPromo().title}</h2>
+          <p className="mt-1 text-ui leading-snug text-muted">{withMachine(cloudOnboarding().body, machine)}</p>
           <ul className="mt-4 flex flex-col gap-3.5">
-            {CLOUD_ONBOARDING.points.map((p) => {
+            {cloudOnboarding().points.map((p) => {
               const icon = GIVE_ICONS[p.id];
               return (
                 <li key={p.id} className="flex gap-3">
@@ -64,7 +66,7 @@ export function ComputerPromo() {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-ui font-semibold text-fg">{p.title}</span>
-                    <span className="mt-0.5 block text-note leading-snug text-muted">{withMachine(p.line, MACHINE)}</span>
+                    <span className="mt-0.5 block text-note leading-snug text-muted">{withMachine(p.line, machine)}</span>
                   </span>
                 </li>
               );

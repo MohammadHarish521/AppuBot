@@ -8,6 +8,7 @@
  * uses, so an old CLI nobody here runs never nags. Closing the notice puts that version off for a few days.
  */
 import { providerBase, type Bot, type Provider, type Settings } from '@appubot/protocol';
+import { t } from './i18n';
 
 export interface AgentUpdateOffer {
   id: string;
@@ -84,9 +85,9 @@ export type AgentUpdateStage = 'offer' | 'updating' | 'done' | 'failed';
 /** The notice's words for each step of an agent's update. */
 export function agentUpdateNotice(offer: AgentUpdateOffer, stage: AgentUpdateStage, detail?: string): { title: string; body: string } {
   switch (stage) {
-    case 'offer': return { title: `${offer.name} has an update`, body: agentUpdateVersions(offer) };
-    case 'updating': return { title: `Updating ${offer.name}…`, body: `${agentUpdateVersions(offer)}. Your bots keep working.` };
-    case 'done': return { title: `${offer.name} is up to date`, body: detail?.trim() || `Now on ${v(offer.to)}. New chats use it.` };
-    case 'failed': return { title: `Couldn't update ${offer.name}`, body: detail?.trim() || 'Try again, or update it the way you installed it.' };
+    case 'offer': return { title: t('shared.agentUpdate.offer', { agent: offer.name }), body: agentUpdateVersions(offer) };
+    case 'updating': return { title: t('shared.agentUpdate.updating', { agent: offer.name }), body: t('shared.agentUpdate.updatingBody', { versions: agentUpdateVersions(offer) }) };
+    case 'done': return { title: t('shared.agentUpdate.done', { agent: offer.name }), body: detail?.trim() || t('shared.agentUpdate.doneBody', { version: v(offer.to) }) };
+    case 'failed': return { title: t('shared.agentUpdate.failed', { agent: offer.name }), body: detail?.trim() || t('shared.agentUpdate.failedBody') };
   }
 }

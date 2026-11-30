@@ -4,6 +4,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { Pause, Play } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { aspectOf, mediaShapes } from '../../lib/imageCache';
+import { useT } from '../../lib/i18n';
 
 const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
 
@@ -13,6 +14,7 @@ const clock = (s: number) => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${Stri
  * the browser's. A click on the picture plays or pauses it; ← and → on the track step 5 s.
  */
 export function ClipPlayer({ src, shapeKey, autoPlay, className }: { src: string; shapeKey?: string; autoPlay?: boolean; className?: string }) {
+  const t = useT();
   const [shape, setShape] = useState(() => (shapeKey ? mediaShapes.get(shapeKey) : undefined));
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -68,18 +70,18 @@ export function ClipPlayer({ src, shapeKey, autoPlay, className }: { src: string
         }}
         className="size-full cursor-pointer object-contain"
       />
-      <div className="absolute inset-x-0 bottom-0 flex h-10 items-center gap-2 bg-gradient-to-t from-black/70 to-transparent pt-2 pr-3 pl-1.5 text-white">
-        <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle} className="flex size-6 shrink-0 items-center justify-center rounded-[7px] hover:bg-white/15">
+      <div className="absolute inset-x-0 bottom-0 flex h-10 items-center gap-2 bg-gradient-to-t from-black/70 to-transparent pt-2 pe-3 ps-1.5 text-white">
+        <button type="button" aria-label={playing ? t('files.clip.pause') : t('files.clip.play')} onClick={toggle} className="flex size-6 shrink-0 items-center justify-center rounded-[7px] hover:bg-white/15">
           <Icon icon={playing ? Pause : Play} size={14} />
         </button>
         <div
           role="slider"
           tabIndex={0}
-          aria-label="Position"
+          aria-label={t('files.clip.position')}
           aria-valuemin={0}
           aria-valuemax={Math.round(length)}
           aria-valuenow={Math.round(at)}
-          aria-valuetext={`${clock(at)} of ${clock(length)}`}
+          aria-valuetext={t('files.clip.at', { at: clock(at), length: clock(length) })}
           onPointerDown={seek}
           onPointerMove={seek}
           onKeyDown={step}

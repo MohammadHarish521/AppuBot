@@ -3,7 +3,8 @@ import { motion } from 'motion/react';
 import { Check, RefreshCw, ShieldCheck, Smartphone } from '../../components/ui/icons';
 import { Button, Card, Icon, Spinner, cn } from '../../components/ui';
 import { PhoneAppCodes } from '../settings/PhoneApps';
-import { MACHINE } from '../../lib/platform';
+import { machineParams, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 import { useStore } from '../../lib/store';
 import { countdown, usePairingSession } from '../settings/PairingView';
 import { PairSignIn } from '../settings/PairSignIn';
@@ -20,21 +21,22 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
   const systemLoaded = useStore((s) => !!s.system);
   useEffect(() => { if (!systemLoaded) void loadSystemInfo(); }, [systemLoaded]);
   const code = pairing?.code ?? '';
+  const t = useT();
 
-  const reach = pairing?.connectId ? 'Encrypted end to end. Works at home and away.'
-    : tailscale?.running ? 'Works on the same Wi-Fi, and away through Tailscale.'
-      : `Works while your phone is on the same Wi-Fi as this ${MACHINE}.`;
+  const reach = pairing?.connectId ? t('onboarding.pair.reachEncrypted')
+    : tailscale?.running ? t('onboarding.pair.reachTailscale')
+      : t('onboarding.pair.reachWifi', machineParams());
 
   return (
     <StepShell
-      title="Take your bots with you"
-      body="Chat, approve and watch them work from your phone."
+      title={t('onboarding.pair.title')}
+      body={t('onboarding.pair.body')}
       onBack={onBack}
-      primary={connected ? { title: 'Continue', onClick: onNext, autoFocus: true } : undefined}
-      secondary={connected ? undefined : { title: 'Skip for now', onClick: onNext }}
-      footnote={connected ? undefined : 'Pair any time in Settings › Devices'}
+      primary={connected ? { title: t('onboarding.continue'), onClick: onNext, autoFocus: true } : undefined}
+      secondary={connected ? undefined : { title: t('onboarding.skipForNow'), onClick: onNext }}
+      footnote={connected ? undefined : t('onboarding.pair.later')}
     >
-      {needsSignIn ? <PairSignIn className="mx-auto max-w-[560px] text-left" /> : (
+      {needsSignIn ? <PairSignIn className="mx-auto max-w-[560px] text-start" /> : (
       <div className="mx-auto grid max-w-[680px] grid-cols-1 items-center gap-10 min-[760px]:grid-cols-[272px_minmax(0,1fr)]">
         {/* the code */}
         <Card className="!rounded-[22px] mx-auto flex w-[272px] flex-col items-center px-5 pt-5 pb-4">
@@ -45,49 +47,49 @@ export function PairStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
             >
               <span className="flex size-16 items-center justify-center rounded-full bg-success text-white"><Icon icon={Check} size={30} strokeWidth={2.4} /></span>
               <div>
-                <div className="text-lead font-medium text-fg">Paired</div>
+                <div className="text-lead font-medium text-fg">{t('onboarding.pair.paired')}</div>
                 <div className="mt-0.5 flex items-center justify-center gap-1.5 text-ui text-muted"><Icon icon={Smartphone} size={14} />{connected.name}</div>
               </div>
             </motion.div>
           ) : (
             <div className="relative flex size-[232px] items-center justify-center rounded-[14px] bg-white p-2 shadow-[0_0_0_.5px_rgba(0,0,0,.12)]">
               {qr && pairing ? (
-                <img src={qr} alt="Pairing QR code" width={216} height={216} draggable={false} className={cn('size-[216px] transition-[filter,opacity] duration-200', expired && 'opacity-20 blur-[3px]')} />
+                <img src={qr} alt={t('onboarding.pair.qrAlt')} width={216} height={216} draggable={false} className={cn('size-[216px] transition-[filter,opacity] duration-200', expired && 'opacity-20 blur-[3px]')} />
               ) : (
                 <Spinner size={20} className="text-[#999]" />
               )}
               {expired ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                  <span className="text-ui font-medium text-[#3d3d3d]">Code expired</span>
-                  <Button size="sm" variant="primary" icon={RefreshCw} loading={loading} onClick={() => void regenerate()} className="!bg-[#0d0d0d] !text-white">New code</Button>
+                  <span className="text-ui font-medium text-[#3d3d3d]">{t('onboarding.pair.expired')}</span>
+                  <Button size="sm" variant="primary" icon={RefreshCw} loading={loading} onClick={() => void regenerate()} className="!bg-[#0d0d0d] !text-white">{t('onboarding.pair.newCode')}</Button>
                 </div>
               ) : null}
             </div>
           )}
           <div className="mt-3.5 flex h-5 items-center gap-1.5 text-note text-muted">
-            {connected ? <span>Your phone can reach your bots now.</span>
+            {connected ? <span>{t('onboarding.pair.reach')}</span>
               : pairing && !expired ? (
                 <>
-                  <span className="selectable font-mono text-copy font-medium tracking-[.12em] text-fg" aria-label={`Pairing code ${code}`}>{code.slice(0, 3)} {code.slice(3)}</span>
+                  <span className="selectable font-mono text-copy font-medium tracking-[.12em] text-fg" aria-label={t('onboarding.pair.codeAria', { code })}>{code.slice(0, 3)} {code.slice(3)}</span>
                   <span aria-hidden>·</span>
                   <span className="tabular-nums">{countdown(remaining)}</span>
                 </>
               ) : !pairing && !loading ? (
-                <button type="button" onClick={() => void regenerate()} className="underline underline-offset-2 hover:text-fg">Make a code</button>
-              ) : expired ? <span>This code can’t be used anymore.</span> : <span>Making a code…</span>}
+                <button type="button" onClick={() => void regenerate()} className="underline underline-offset-2 hover:text-fg">{t('onboarding.pair.make')}</button>
+              ) : expired ? <span>{t('onboarding.pair.dead')}</span> : <span>{t('onboarding.pair.making')}</span>}
           </div>
         </Card>
 
         {/* how */}
         <div className="flex flex-col">
           <ol className="flex flex-col gap-5">
-            <Step n={1} done={!!connected} title="Get AppuBot on your phone">
-              <div className="mt-0.5 text-ui text-muted">Point your phone’s camera at one of these</div>
+            <Step n={1} done={!!connected} title={t('onboarding.pair.getApp')}>
+              <div className="mt-0.5 text-ui text-muted">{t('onboarding.pair.camera')}</div>
               <PhoneAppCodes size={72} className="mt-2 justify-start" />
             </Step>
-            <Step n={2} done={!!connected} title={<>Open it and tap <b className="font-semibold">Pair</b></>} />
-            <Step n={3} done={!!connected} title="Scan this code">
-              <div className="mt-0.5 text-ui text-muted">or type the six digits under it</div>
+            <Step n={2} done={!!connected} title={<Trans k="onboarding.pair.tap" params={{ pair: <b className="font-semibold">{t('onboarding.pair.pairButton')}</b> }} />} />
+            <Step n={3} done={!!connected} title={t('onboarding.pair.scan')}>
+              <div className="mt-0.5 text-ui text-muted">{t('onboarding.pair.digits')}</div>
             </Step>
           </ol>
           <div className="mt-7 flex items-start gap-2 text-note leading-snug text-muted">

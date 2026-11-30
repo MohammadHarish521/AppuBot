@@ -32,6 +32,7 @@ import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
 import { safeName } from './files';
 import { inside } from './macLink';
+import { t } from '../i18n';
 
 interface StoredLink { linkId: string; name: string; connectId: string; connectKey: string; token: string; since: number }
 interface LinkFile { link?: StoredLink }
@@ -60,7 +61,7 @@ export class MacFilesService {
   }
 
   link(p: MethodParams<'macFiles.link'>): MacFilesStatus {
-    if (fromBase64Url(p.connectKey)?.length !== 32) throw new RpcError('invalid_params', 'That link’s key can’t be read.');
+    if (fromBase64Url(p.connectKey)?.length !== 32) throw new RpcError('invalid_params', t('main.macFiles.badKey'));
     this.file.set({ link: { linkId: p.linkId, name: p.name, connectId: p.connectId, connectKey: p.connectKey, token: p.token, since: Date.now() } });
     this.file.flush();
     this.ctx.log.info(`mac files: linked to ${p.name}`);
@@ -84,7 +85,7 @@ export class MacFilesService {
   /** Asks the lending computer now: is it on, and which folders does it lend. */
   async check(): Promise<MethodResult<'macFiles.check'>> {
     const l = this.file.get().link;
-    if (!l) return { ok: false, error: 'No computer is linked.' };
+    if (!l) return { ok: false, error: t('main.macFiles.notLinked') };
     try {
       const roots = LinkRootsSchema.parse(await this.ask(LINK_ROOTS_PATH, {}));
       return { ok: true, name: roots.hostName || l.name, folders: roots.folders };

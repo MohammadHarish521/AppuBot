@@ -4,10 +4,11 @@ import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, statSync
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { machineName, newId, type Bot, type FileAttachment } from '@appubot/protocol';
+import { newId, type Bot, type FileAttachment } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import { mimeFromName, RpcError } from '../util';
+import { machineParams, t } from '../i18n';
 
 /** A name every OS can save: no characters Windows refuses (a Telegram song "What?.mp3"), no trailing dots or spaces. */
 export function safeName(name: string): string {
@@ -60,7 +61,7 @@ export class FilesService {
    */
   async open(id: string): Promise<{ ok: true }> {
     const rec = this.getRecord(id);
-    if (!rec || !existsSync(rec.storedPath)) throw new RpcError('not_found', `That file is no longer on this ${machineName(process.platform)}`);
+    if (!rec || !existsSync(rec.storedPath)) throw new RpcError('not_found', t('main.files.gone', machineParams()));
     const open = this.ctx.deps.openFile;
     if (open) await open(rec.storedPath);
     else await this.ctx.deps.openExternal(pathToFileURL(rec.storedPath).href);
@@ -122,7 +123,7 @@ export class FilesService {
       this.ctx.s.channels.fileSent(messageId, att);
       botName = this.ctx.s.bots.get(this.ctx.s.threads.get(threadId)!.botId)?.name ?? botName;
     }
-    this.ctx.s.notifications.notify({ title: `${botName} sent a file`, body: caption ? `${name} - ${caption}` : name, threadId, level: 'success' });
+    this.ctx.s.notifications.notify({ title: t('notify.files.sent', { name: botName }), body: caption ? `${name} - ${caption}` : name, threadId, level: 'success' });
     return att;
   }
 
@@ -152,7 +153,7 @@ export class FilesService {
   /** The gateway path a page loads from (`files.pageView`): only HTML pages AppuBot stored. */
   pageView(id: string): { path: string } {
     const rec = this.getRecord(id);
-    if (!rec || rec.mimeType !== 'text/html' || !existsSync(rec.storedPath)) throw new RpcError('not_found', 'Page not found');
+    if (!rec || rec.mimeType !== 'text/html' || !existsSync(rec.storedPath)) throw new RpcError('not_found', t('main.files.pageNotFound'));
     return { path: `/pages/${id}?v=${this.pageViewKey(id)}` };
   }
 

@@ -7,6 +7,7 @@ import {
   DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, VOICE_MODELS, findVoiceModel, sttLanguageFor, voiceFor, wrongWords,
   type Settings, type VoiceModelInfo, type VoiceModelStatus,
 } from '@appubot/protocol';
+import { t, tn } from './i18n';
 
 type VoiceSettings = Settings['voice'];
 export type VoiceKind = 'stt' | 'tts';
@@ -25,7 +26,7 @@ export interface VoiceModelRow {
 
 /** A size for people: 145 MB, 1.0 GB. */
 export function voiceModelSize(bytes: number): string {
-  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+  return bytes >= 1e9 ? t('shared.size.gb', { n: (bytes / 1e9).toFixed(1) }) : t('shared.size.mb', { n: Math.round(bytes / 1e6) });
 }
 
 /** The model this kind uses with these settings (a computer from before voice models: Supertonic). */
@@ -57,7 +58,7 @@ export function voiceModelRows(kind: VoiceKind, models: readonly VoiceModelStatu
 }
 
 /** "1 more that doesn't speak English", "3 more that don't speak English" */
-export const othersLabel = (n: number): string => `${n} more that ${n === 1 ? 'doesn’t' : 'don’t'} speak English`;
+export const othersLabel = (n: number): string => tn('shared.voice.othersLabel', n);
 
 /** The muted line under a row: "Under 1 s · 1 in 15 words wrong · 14 languages · 2.9 GB" (a voice: its voices). */
 export function voiceModelFacts(info: VoiceModelInfo, bytes = info.bytes): string {
@@ -67,7 +68,7 @@ export function voiceModelFacts(info: VoiceModelInfo, bytes = info.bytes): strin
     if (info.wer) parts.push(wrongWords(info.wer));
   }
   if (info.speaks) parts.push(info.speaks);
-  if (info.kind === 'tts' && info.voices?.length) parts.push(info.voices.length === 1 ? '1 voice' : `${info.voices.length} voices`);
+  if (info.kind === 'tts' && info.voices?.length) parts.push(tn('shared.voice.voices', info.voices.length));
   parts.push(voiceModelSize(bytes));
   return parts.join(' · ');
 }

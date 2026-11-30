@@ -3,6 +3,7 @@
  * Shared by the Mac (auto titles), the desktop's thread switcher and the phone's threads sheet.
  */
 import { currentChat, threadActiveAt, type Message, type Thread } from '@appubot/protocol';
+import { t as tr } from './i18n';
 
 /** What a thread is called before its first message names it. */
 export const NEW_THREAD_TITLE = 'New thread';
@@ -15,7 +16,7 @@ export function isDefaultThreadTitle(title: string): boolean {
 
 /** A thread's name in the apps: its title, or "New thread" while it has none of its own. */
 export function threadTitle(t: Pick<Thread, 'title'> | undefined): string {
-  return !t || isDefaultThreadTitle(t.title) ? NEW_THREAD_TITLE : t.title.trim();
+  return !t || isDefaultThreadTitle(t.title) ? tr('shared.thread.new') : t.title.trim();
 }
 
 /**

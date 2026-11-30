@@ -10,6 +10,7 @@
  */
 import type { FileAttachment } from '@appubot/protocol';
 import { cloudFilesDir } from '@appubot/chat-core';
+import { t } from '../../lib/i18n';
 
 export interface RemoteRef { computer: string; id: string; name: string; size?: number }
 
@@ -67,10 +68,10 @@ export function sniffImage(b: Uint8Array): string {
 /** The card's words while a file comes over: "Waking…", "Downloading 45%", "Downloading…", "Saving…". */
 export function progressLabel(p: RemoteProgress | null | undefined): string | null {
   if (!p) return null;
-  if (p.phase === 'waking') return 'Waking…';
-  if (p.phase === 'saving') return 'Saving…';
-  if (p.total && p.total > 0 && p.received !== undefined) return `Downloading ${Math.min(99, Math.floor((p.received / p.total) * 100))}%`;
-  return 'Downloading…';
+  if (p.phase === 'waking') return t('cloud.files.waking');
+  if (p.phase === 'saving') return t('cloud.files.saving');
+  if (p.total && p.total > 0 && p.received !== undefined) return t('cloud.files.downloadingPct', { percent: Math.min(99, Math.floor((p.received / p.total) * 100)) });
+  return t('cloud.files.downloading');
 }
 
 export interface RemoteFileDeps {
@@ -162,7 +163,7 @@ export class RemoteFileLoader {
     const path = disk ? await disk.cached(ref).catch(() => null) : null;
     if (path) return { path };
     if (!this.deps.connected()) {
-      if (!wake) throw new Error('Your AppuBot computer isn’t connected');
+      if (!wake) throw new Error(t('cloud.files.notConnected'));
       this.deps.onProgress(key, { phase: 'waking' });
       await this.deps.wake();
     }

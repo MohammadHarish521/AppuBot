@@ -3,6 +3,7 @@
 // to play; only a document is a row with a file's name. Pure: the kind, its words, and the list as runs (tiles side by
 // side, then rows).
 import type { FileAttachment } from '@appubot/protocol';
+import { t } from './i18n';
 
 export type FileKind = 'page' | 'image' | 'video' | 'audio' | 'file';
 type Named = Pick<FileAttachment, 'name' | 'mimeType' | 'caption'>;
@@ -33,25 +34,28 @@ const words = (stem: string): string => {
  */
 export function fileTitle(f: Named): string {
   if (fileKind(f) !== 'page') return f.name;
-  return f.caption?.trim() || words(f.name.replace(/\.html?$/i, '')) || 'Visual';
+  return f.caption?.trim() || words(f.name.replace(/\.html?$/i, '')) || t('shared.file.visual');
 }
 
+/** a document's kind by its extension: a name as it is, or a `shared.file.*` key's ending */
 const DOCS: Record<string, string> = {
-  pdf: 'PDF', md: 'Markdown', txt: 'Text', csv: 'Spreadsheet', tsv: 'Spreadsheet', xlsx: 'Spreadsheet', xls: 'Spreadsheet', numbers: 'Spreadsheet',
-  doc: 'Document', docx: 'Document', pages: 'Document', rtf: 'Document', ppt: 'Slides', pptx: 'Slides', key: 'Slides',
-  zip: 'Archive', gz: 'Archive', tar: 'Archive', tgz: 'Archive', '7z': 'Archive', rar: 'Archive', json: 'JSON', ics: 'Calendar', vcf: 'Contact',
+  pdf: '=PDF', md: '=Markdown', txt: 'text', csv: 'spreadsheet', tsv: 'spreadsheet', xlsx: 'spreadsheet', xls: 'spreadsheet', numbers: 'spreadsheet',
+  doc: 'document', docx: 'document', pages: 'document', rtf: 'document', ppt: 'slides', pptx: 'slides', key: 'slides',
+  zip: 'archive', gz: 'archive', tar: 'archive', tgz: 'archive', '7z': 'archive', rar: 'archive', json: '=JSON', ics: 'calendar', vcf: 'contact',
 };
 
 /** The kind in a word, for the line under a name ("Visual", "Picture", "Video", "Audio", "PDF", "Spreadsheet", "ZIP"). */
 export function fileKindLabel(f: Pick<FileAttachment, 'name' | 'mimeType'>): string {
   const kind = fileKind(f);
-  if (kind === 'page') return 'Visual';
-  if (kind === 'image') return 'Picture';
-  if (kind === 'video') return 'Video';
-  if (kind === 'audio') return 'Audio';
+  if (kind === 'page') return t('shared.file.visual');
+  if (kind === 'image') return t('shared.file.picture');
+  if (kind === 'video') return t('shared.file.video');
+  if (kind === 'audio') return t('shared.file.audio');
   if (f.mimeType === 'application/pdf') return 'PDF';
   const e = ext(f.name);
-  return DOCS[e] ?? (e ? e.toUpperCase() : 'File');
+  const doc = DOCS[e];
+  if (doc) return doc.startsWith('=') ? doc.slice(1) : t(`shared.file.${doc}`);
+  return e ? e.toUpperCase() : t('shared.file.file');
 }
 
 export type FileRun<T> = { tiles: true; items: T[] } | { tiles: false; items: T[] };

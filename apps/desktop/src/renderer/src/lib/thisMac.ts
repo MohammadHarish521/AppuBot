@@ -13,6 +13,7 @@ import { toastCallError } from './actions';
 import { updateSettings } from './choices';
 import { activeComputer, localGateway, onActiveComputer, type GatewayLike } from './gateway';
 import { getState, macSettingsOf, macSystemOf, setState, useStore } from './store';
+import { t } from './i18n';
 
 /** Follows this Mac's own settings and system info. Mount once, after the gateway is up. */
 export function watchThisMac(): () => void {
@@ -64,7 +65,7 @@ export async function updateMacSettings(patch: Partial<Settings>): Promise<Setti
     return next;
   } catch (e) {
     setState({ macSettings: was });
-    toastCallError(e, 'Could not save settings', 'local');
+    toastCallError(e, t('app.error.saveSettings'), 'local');
     return undefined;
   }
 }
@@ -81,7 +82,7 @@ export async function macCall<M extends MethodName>(method: M, params?: MethodPa
 
 /** Reads this Mac's system info afresh (after asking it to check for an update). */
 export async function refreshMacSystem(): Promise<void> {
-  const info = await macCall('system.info', {}, { errorTitle: 'Could not load system info' });
+  const info = await macCall('system.info', {}, { errorTitle: t('app.error.systemInfo') });
   if (!info) return;
   setState({ macSystem: info, ...(activeComputer() === 'local' ? { system: info } : {}) });
 }

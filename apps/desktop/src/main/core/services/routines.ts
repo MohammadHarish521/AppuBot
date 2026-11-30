@@ -10,6 +10,7 @@ import { RoutineSchema, newId, type MethodParams, type Routine, type Thread } fr
 import { skippedRoutinesText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
+import { t } from '../i18n';
 
 /** A run whose time passed this recently before the service started is run at once (a cold wake can miss its minute). */
 export const CATCH_UP_MS = 10 * 60_000;
@@ -115,7 +116,7 @@ export class RoutinesService {
 
   create(p: MethodParams<'routines.create'>): Routine {
     this.ctx.s.bots.require(p.botId);
-    if (!p.prompt.trim()) throw new RpcError('invalid_params', 'Prompt is required');
+    if (!p.prompt.trim()) throw new RpcError('invalid_params', t('main.routines.promptRequired'));
     validateCron(p.schedule);
     const now = Date.now();
     let r = RoutineSchema.parse({ ...p, schedule: p.schedule.trim(), id: newId('rtn'), createdAt: now, updatedAt: now });
@@ -218,7 +219,7 @@ export class RoutinesService {
       } catch (e) { this.ctx.log.warn(`listing ${botId}'s skipped routines failed`, errMsg(e)); }
     }
     this.skipped.clear();
-    this.ctx.s.notifications.notify({ title: 'Routines paused while AppuBot Cloud was paused', body: skippedRoutinesText(all), level: 'warning' });
+    this.ctx.s.notifications.notify({ title: t('notify.routines.skippedTitle'), body: skippedRoutinesText(all), level: 'warning' });
   }
 
   stop(): void {

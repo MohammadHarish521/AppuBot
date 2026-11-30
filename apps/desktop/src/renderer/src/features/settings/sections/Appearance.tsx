@@ -62,7 +62,7 @@ function BackgroundTiles({ value, dark }: { value: BackgroundId; dark: boolean }
             aria-checked={on}
             aria-label={name}
             onClick={() => appearance.setBackground(b.id)}
-            className="group flex flex-col gap-2 text-left outline-none"
+            className="group flex flex-col gap-2 text-start outline-none"
           >
             <span className={tileFrame(on)}><Wireframe dark={dark} background={b.id} /></span>
             <span className={cn('text-copy', on ? 'font-medium text-fg' : 'text-fg-2')}>{name}</span>
@@ -93,7 +93,7 @@ function SchemeTiles({ value, background }: { value: Theme; background: Backgrou
             aria-checked={on}
             aria-label={s.aria}
             onClick={() => void updateMacSettings({ theme: s.value })}
-            className="group flex flex-col gap-2 text-left outline-none"
+            className="group flex flex-col gap-2 text-start outline-none"
           >
             <span className={tileFrame(on)}>
               {s.value === 'system' ? (
@@ -157,7 +157,7 @@ export function AppearanceSection() {
                 label={t('appearance.translucency')} min={GLASS_MIN} max={GLASS_MAX} value={glass} disabled={prefs.reduceTransparency}
                 onChange={(v) => appearance.setOpacity(v)}
               />
-              <span className="w-9 text-right text-copy leading-snug tabular-nums text-muted">{glass}%</span>
+              <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{glass}%</span>
             </SettingRow>
             <SettingRow title={t('appearance.reduceTransparency')} description={t('appearance.reduceTransparency.desc')}>
               <Switch label={t('appearance.reduceTransparency')} checked={prefs.reduceTransparency} onChange={(v) => appearance.setReduceTransparency(v)} />
@@ -167,7 +167,7 @@ export function AppearanceSection() {
         <SettingRow title={glassOpacityTitle()} description={t('appearance.glassOpacity.desc')}>
           {prefs.solid !== null ? <Button size="xs" variant="ghost" className="text-muted" onClick={() => appearance.resetSolid()}>{t('common.reset')}</Button> : null}
           <Slider label={glassOpacityTitle()} min={0} max={100} value={solid} onChange={(v) => appearance.setSolid(v)} />
-          <span className="w-9 text-right text-copy leading-snug tabular-nums text-muted">{solid}%</span>
+          <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{solid}%</span>
         </SettingRow>
         <SettingRow title={shapeTitle()} description={t('appearance.shape.desc')}>
           <SettingsSegmented

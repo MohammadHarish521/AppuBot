@@ -7,6 +7,7 @@ import { errorMessage, rpc } from '../../lib/gateway';
 import { setState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { listenForAppsSignIn, onCloud, startCloudConnect, startCloudSignIn } from './cloudApps';
+import { t as tr } from '../../lib/i18n';
 
 /* Data for the Apps directory: a catalog cache (the gateway has the whole directory, shipped with the app; a query
    asked before shows at once when sections remount, and is asked again behind it after a few minutes), the Composio sign-in, the user's connections, the
@@ -138,7 +139,7 @@ const setStarting = (slug: string, on: boolean): void => useAppsUi.setState((s) 
 });
 
 export async function loadAppsStatus(): Promise<void> {
-  const s = await call('apps.status', undefined, { errorTitle: 'Could not load Apps' });
+  const s = await call('apps.status', undefined, { errorTitle: tr('apps.error.load') });
   if (s) setState({ apps: s });
 }
 
@@ -194,7 +195,7 @@ export function useConnectedApps(): { slugs: string[]; toolkits: AppToolkit[]; l
  * Shown at once; put back if the gateway refuses.
  */
 export async function setAppOn(bot: Bot, slug: string, on: boolean): Promise<void> {
-  await updateBot(bot, { appsOff: withAppOn(bot, slug, on) }, { errorTitle: `Couldn't change ${bot.name}'s apps` });
+  await updateBot(bot, { appsOff: withAppOn(bot, slug, on) }, { errorTitle: tr('apps.error.botApps', { name: bot.name }) });
 }
 
 /** Start connecting an app: Composio's page for it (sign-in, or the key it needs) in the browser. */
@@ -209,7 +210,7 @@ export async function startConnect(t: AppToolkit): Promise<boolean> {
   // the cloud's link page opens here, in this computer's browser; this Mac's in its own (the gateway opens it)
   const res = onCloud()
     ? await startCloudConnect(t)
-    : await call('apps.connect', { slug: t.slug }, { errorTitle: `Couldn't connect ${t.name}` });
+    : await call('apps.connect', { slug: t.slug }, { errorTitle: tr('apps.error.connect', { name: t.name }) });
   setStarting(t.slug, false);
   if (res) void loadConnections();
   return !!res;
@@ -217,40 +218,40 @@ export async function startConnect(t: AppToolkit): Promise<boolean> {
 
 /** What an account of an app is called where they are listed: who it is, else the name it was given, else its place. */
 export function accountName(c: Pick<AppConnection, 'label' | 'alias'>, index: number): string {
-  return c.label ?? c.alias ?? `Account ${index + 1}`;
+  return c.label ?? c.alias ?? tr('apps.account', { n: index + 1 });
 }
 
 /** Of an app with several accounts, make this one the one the bots use when they aren't told which. */
 export async function makeDefault(t: Pick<AppToolkit, 'name'>, c: AppConnection): Promise<void> {
-  if (await call('apps.setDefault', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't change ${t.name}'s default account` })) await loadConnections();
+  if (await call('apps.setDefault', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: tr('apps.error.default', { name: t.name }) })) await loadConnections();
 }
 
 /** Remove one account of an app that has several; the others stay. */
 export function removeAccount(t: Pick<AppToolkit, 'name'>, c: AppConnection, name: string): void {
   confirm({
-    title: `Remove ${name}?`,
-    body: `Your bots lose access to this ${t.name} account. ${t.name}'s other accounts stay connected.`,
-    confirmLabel: 'Remove',
+    title: tr('apps.removeAccount.title', { name }),
+    body: tr('apps.removeAccount.body', { app: t.name }),
+    confirmLabel: tr('apps.removeAccount.confirm'),
     danger: true,
     onConfirm: async () => {
-      await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't remove ${name}` });
+      await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: tr('apps.error.remove', { name }) });
       await loadConnections();
     },
   });
 }
 
 export function disconnect(t: Pick<AppToolkit, 'name'>, conns: AppConnection[]): void {
-  const several = conns.filter((c) => c.status === 'ACTIVE').length > 1 ? `${conns.length === 2 ? 'both' : `all ${conns.length}`} ${t.name} accounts` : t.name;
+  const several = conns.filter((c) => c.status === 'ACTIVE').length > 1 && !conns.every((c) => isDirectApp(c.slug));
   confirm({
-    title: `Disconnect ${t.name}?`,
-    body: conns.every((c) => isDirectApp(c.slug))
-      ? `Your bots lose access to ${t.name}. You can add it again any time.`
-      : `Your bots lose access to ${several}. You can add it again any time.`,
-    confirmLabel: 'Disconnect',
+    title: tr('apps.disconnect.title', { name: t.name }),
+    body: !several ? tr('apps.disconnect.body', { name: t.name })
+      : conns.length === 2 ? tr('apps.disconnect.bodyBoth', { name: t.name })
+        : tr('apps.disconnect.bodyAll', { name: t.name, count: conns.length }),
+    confirmLabel: tr('apps.disconnect'),
     danger: true,
     onConfirm: async () => {
       for (const c of conns) {
-        if (!(await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: `Couldn't disconnect ${t.name}` }))) break;
+        if (!(await call('apps.disconnect', { connectedAccountId: c.connectedAccountId, slug: c.slug }, { errorTitle: tr('apps.error.disconnect', { name: t.name }) }))) break;
       }
       await loadConnections();
     },
@@ -261,19 +262,19 @@ export function disconnect(t: Pick<AppToolkit, 'name'>, conns: AppConnection[]):
 export async function signIn(): Promise<void> {
   // the cloud computer's sign-in comes back to this app's own link (`appubot://apps/signed-in`)
   if (onCloud()) return startCloudSignIn();
-  const s = await call('apps.signIn', undefined, { errorTitle: "Couldn't start the sign-in" });
+  const s = await call('apps.signIn', undefined, { errorTitle: tr('apps.error.signIn') });
   if (s) setState({ apps: s });
 }
 
 /** Signs out of Composio on this computer, after a confirm (the connections stay in the account): "Disconnect all apps". */
 export function signOut(): void {
   confirm({
-    title: 'Disconnect all apps?',
-    body: 'Your bots lose access to every connected app until you connect one again.',
-    confirmLabel: 'Disconnect all',
+    title: tr('apps.signOut.title'),
+    body: tr('apps.signOut.body'),
+    confirmLabel: tr('apps.signOut.confirm'),
     danger: true,
     onConfirm: async () => {
-      const s = await call('apps.signOut', undefined, { errorTitle: "Couldn't sign out" });
+      const s = await call('apps.signOut', undefined, { errorTitle: tr('apps.error.signOut') });
       if (!s) return;
       setState({ apps: s });
       useAppsUi.setState({ connections: null, connectionsError: undefined });

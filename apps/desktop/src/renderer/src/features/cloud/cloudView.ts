@@ -14,7 +14,8 @@ import {
   cloudPhase, hasComputer, teamAsView, type CloudPhase,
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
-import { COMPUTER_NAME, SOLD_OUT_TEXT, YOUR_COMPUTER, YOUR_COMPUTER_CAP, exportOnlyText, onHoldText } from './names';
+import { t, tn } from '../../lib/i18n';
+import { exportOnlyText, onHoldText, soldOutText } from './names';
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudOnly.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, type CloudPhase } from '@appubot/chat-core';
@@ -26,31 +27,31 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
   const c = v?.computer;
   const sub = v?.account?.subscription;
   switch (p) {
-    case 'unknown': return { label: 'Checking…', tone: 'neutral', line: '' };
-    case 'signed-out': return { label: 'Signed out', tone: 'neutral', line: `Sign in to use ${YOUR_COMPUTER}.` };
-    case 'no-plan': return { label: 'No plan', tone: 'neutral', line: 'Your bots can keep working in the cloud 24/7, even while this computer is off.' };
-    case 'sold-out': return { label: 'Sold out for now', tone: 'warning', line: SOLD_OUT_TEXT };
-    case 'provisioning': return { label: 'Setting up', tone: 'accent', line: c?.progress ? `${c.progress}…` : `${YOUR_COMPUTER_CAP} is being set up. This takes a few minutes.` };
-    case 'running': return { label: 'Awake', tone: 'success', line: c?.computer?.resizing ? 'Awake, and being resized to your plan. A minute, at most a few.' : 'Awake and working. It goes back to sleep when nothing needs it.' };
-    case 'asleep': return { label: 'Asleep', tone: 'neutral', line: 'It wakes when you open one of its bots, a message comes in or a routine is due.' };
-    case 'waking': return { label: 'Waking', tone: 'accent', line: 'Waking up. This takes a few seconds.' };
-    case 'stopped': return { label: 'Stopped', tone: 'neutral', line: 'It starts when you open one of its bots or a message comes in.' };
+    case 'unknown': return { label: t('cloud.view.checking'), tone: 'neutral', line: '' };
+    case 'signed-out': return { label: t('cloud.view.signedOut'), tone: 'neutral', line: t('cloud.view.signedOut.line') };
+    case 'no-plan': return { label: t('cloud.view.noPlan'), tone: 'neutral', line: t('cloud.view.noPlan.line') };
+    case 'sold-out': return { label: t('cloud.view.soldOut'), tone: 'warning', line: soldOutText() };
+    case 'provisioning': return { label: t('cloud.view.settingUp'), tone: 'accent', line: c?.progress ? `${c.progress}…` : t('cloud.view.settingUp.line') };
+    case 'running': return { label: t('cloud.view.awake'), tone: 'success', line: c?.computer?.resizing ? t('cloud.view.awake.resizing') : t('cloud.view.awake.line') };
+    case 'asleep': return { label: t('cloud.view.asleep'), tone: 'neutral', line: t('cloud.view.asleep.line') };
+    case 'waking': return { label: t('cloud.view.waking'), tone: 'accent', line: t('cloud.view.waking.line') };
+    case 'stopped': return { label: t('cloud.view.stopped'), tone: 'neutral', line: t('cloud.view.stopped.line') };
     case 'past-due': return {
-      label: 'Payment failed', tone: 'warning',
-      line: `The last payment didn’t go through${sub?.pastDueEndsAt ? `. Update your card by ${shortDate(sub.pastDueEndsAt, now)} to keep it running` : '. Update your card in Manage billing to keep it running'}.`,
+      label: t('cloud.view.paymentFailed'), tone: 'warning',
+      line: sub?.pastDueEndsAt ? t('cloud.view.pastDue.by', { date: shortDate(sub.pastDueEndsAt, now) }) : t('cloud.view.pastDue'),
     };
-    case 'on-hold': return { label: 'Payment on hold', tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now) };
+    case 'on-hold': return { label: t('cloud.view.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now) };
     case 'ending': return {
-      label: 'Ending', tone: 'warning',
-      line: `Your plan ends${sub ? ` on ${shortDate(sub.periodEnd, now)}` : ''}. Your bots and files are kept for ${keepDaysText(CLOUD_ENDED_KEEP_DAYS)} after that, then deleted. Keep your plan in Manage billing.`,
+      label: t('cloud.view.ending'), tone: 'warning',
+      line: sub ? t('cloud.view.ending.on', { date: shortDate(sub.periodEnd, now), days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }) : t('cloud.view.ending.line', { days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }),
     };
     case 'export-only': {
       const until = c?.exportUntil ?? v?.account?.exportUntil;
-      return { label: 'Plan ended', tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
+      return { label: t('cloud.view.planEnded'), tone: 'neutral', line: exportOnlyText(c?.plan?.name, until, now) };
     }
-    case 'suspended': return { label: 'Suspended', tone: 'danger', line: c?.message ?? `${YOUR_COMPUTER_CAP} was stopped for a review. Write to sarthak@appubot.com and we’ll sort it out.` };
-    case 'failed': return { label: 'Setting up is taking longer', tone: 'warning', line: c?.message ?? 'Setting up is taking longer than usual. We’re on it and will email you when it’s ready.' };
-    case 'deleted': return { label: 'Deleted', tone: 'neutral', line: `${YOUR_COMPUTER_CAP} was deleted.` };
+    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger', line: c?.message ?? t('cloud.view.suspended.line') };
+    case 'failed': return { label: t('cloud.view.slow'), tone: 'warning', line: c?.message ?? t('cloud.view.slow.line') };
+    case 'deleted': return { label: t('cloud.view.deleted'), tone: 'neutral', line: t('cloud.view.deleted.line') };
   }
 }
 
@@ -92,10 +93,10 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
   const actual = v?.computer?.computer?.shape;
   const differs = !!actual && !!plan?.shape && (actual.cpu !== plan.shape.cpu || actual.memory !== plan.shape.memory || actual.disk !== plan.shape.disk);
   const attention = phase === 'on-hold' || phase === 'past-due';
-  const billing = phase === 'ending' ? `Ends on ${shortDate(sub.periodEnd, now)}`
-    : phase === 'past-due' ? 'The last payment didn’t go through'
-    : phase === 'on-hold' ? 'On hold until the payment goes through'
-    : `Renews on ${shortDate(sub.periodEnd, now)}`;
+  const billing = phase === 'ending' ? t('cloud.view.endsOn', { date: shortDate(sub.periodEnd, now) })
+    : phase === 'past-due' ? t('cloud.stateNotice.pastDue')
+    : phase === 'on-hold' ? t('cloud.view.onHoldUntilPaid')
+    : t('cloud.view.renewsOn', { date: shortDate(sub.periodEnd, now) });
   const sc = sub.scheduledChange;
   return {
     title: planTitle(name, sub.interval),
@@ -134,7 +135,7 @@ export function cloudLacks(system: Pick<SystemInfo, 'cloud'> | null | undefined)
 
 /** The paywall's cards come from chat-core (`paywall.ts`, the landing page's PlanCards); these read the Mac's view. */
 export type { PaywallKind, PlanRow, PaywallCard, PlanMove } from '@appubot/chat-core';
-export { BEST_VALUE, planMove, planMoveLabel } from '@appubot/chat-core';
+export { paywallBadge, planMove, planMoveLabel } from '@appubot/chat-core';
 
 /** The personal plans the catalog sells at an interval, as the website's cards (Pro is the popular one). */
 export const personalPaywall = (v: CloudAccountView | null | undefined, interval: CloudInterval): PaywallCard[] => cardsPersonal(v?.catalog, interval);
@@ -145,10 +146,11 @@ export const workPaywall = (v: CloudAccountView | null | undefined, interval: Cl
 export const paywallIntervals = (v: CloudAccountView | null | undefined, kind: PaywallKind): CloudInterval[] => intervalsOf(v?.catalog, kind);
 /** The line under the cards (the website's words, with the catalog's per-member price). */
 export function paywallNote(v: CloudAccountView | null | undefined, kind: PaywallKind): string {
-  if (kind === 'personal') return `Paid plans run your bots in the cloud 24/7 on an ${COMPUTER_NAME} of your own, even when your laptop is closed.`;
+  if (kind === 'personal') return t('cloud.view.note.personal');
   const w = v?.catalog?.work;
   const per = w?.plans.find((p) => p.perMember.monthly)?.perMember.monthly;
-  return `One ${COMPUTER_NAME} your team shares. The plan’s price includes the first member, plus ${per ? `${per.display} for each extra member each month` : 'a price per extra member'}, for ${w?.members.min ?? 2} to ${w?.members.max ?? 30} members.`;
+  const range = { min: w?.members.min ?? 2, max: w?.members.max ?? 30 };
+  return per ? t('cloud.view.note.work', { per: per.display, ...range }) : t('cloud.view.note.workNoPrice', range);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -212,19 +214,22 @@ export function memberRows(team: CloudTeam, now = Date.now()): MemberRow[] {
     const expired = invited && !!m.expiresAt && m.expiresAt < now;
     return {
       id: m.id, email: m.email, role: teamRoleText(m.role), invited, you: !!m.you, expired,
-      line: invited ? (m.expiresAt ? inviteStatusText(m.expiresAt, now) : 'Invited') + (m.invitedBy ? ` · by ${m.invitedBy}` : '') : `Joined ${shortDate(m.since, now)}`,
+      line: invited ? invitedLine(m.expiresAt ? inviteStatusText(m.expiresAt, now) : t('cloud.view.invited'), m.invitedBy) : t('cloud.view.joined', { date: shortDate(m.since, now) }),
     };
   });
 }
 
+const invitedLine = (status: string, by?: string): string => (by ? t('cloud.view.invitedBy', { status, name: by }) : status);
+
 /** Whether a seat count can be asked for, and why not: never below the people on the team, never past the plan. */
 export function seatCheck(team: CloudTeam, seats: number, plans: readonly CloudWorkCatalogPlan[] = []): { ok: boolean; reason: string } {
-  if (seats < team.minMembers) return { ok: false, reason: `A team has at least ${team.minMembers} seats.` };
-  if (seats < team.used) return { ok: false, reason: `${team.used} people are on the team or invited: remove someone or take an invite back first.` };
+  if (seats < team.minMembers) return { ok: false, reason: tn('cloud.view.minSeats', team.minMembers) };
+  if (seats < team.used) return { ok: false, reason: tn('cloud.view.tooFewSeats', team.used) };
   if (seats > team.maxMembers) {
     const next = plans.find((p) => p.maxMembers >= seats);
     const plan = plans.find((p) => p.id === team.plan);
-    return { ok: false, reason: `${plan?.name ?? 'This plan'} takes up to ${team.maxMembers} members.${next ? ` Move up to ${next.name} for ${seats}.` : ''}` };
+    const max = plan ? t('cloud.view.maxMembers', { plan: plan.name, count: team.maxMembers }) : t('cloud.view.maxMembers.this', { count: team.maxMembers });
+    return { ok: false, reason: next ? `${max} ${t('cloud.view.moveUp', { plan: next.name, count: seats })}` : max };
   }
   return { ok: true, reason: '' };
 }
@@ -277,21 +282,21 @@ export function targetName(v: CloudAccountView | null | undefined, team: string 
 /** The status badge on a plan card ("Active", "Payment failed", "Ending"…). */
 export function planStatus(p: CloudPhase, trial = false, trialCost?: string): { label: string; tone: BadgeTone } {
   switch (p) {
-    case 'past-due': return { label: 'Payment failed', tone: 'danger' };
-    case 'on-hold': return { label: 'On hold', tone: 'danger' };
-    case 'ending': return { label: 'Ending', tone: 'warning' };
-    case 'export-only': return { label: 'Ended', tone: 'neutral' };
-    case 'suspended': return { label: 'Suspended', tone: 'danger' };
-    case 'provisioning': return { label: 'Setting up', tone: 'accent' };
-    case 'failed': return { label: 'Setup failed', tone: 'danger' };
+    case 'past-due': return { label: t('cloud.view.paymentFailed'), tone: 'danger' };
+    case 'on-hold': return { label: t('cloud.view.status.onHold'), tone: 'danger' };
+    case 'ending': return { label: t('cloud.view.ending'), tone: 'warning' };
+    case 'export-only': return { label: t('cloud.view.status.ended'), tone: 'neutral' };
+    case 'suspended': return { label: t('cloud.view.suspended'), tone: 'danger' };
+    case 'provisioning': return { label: t('cloud.view.settingUp'), tone: 'accent' };
+    case 'failed': return { label: t('cloud.view.status.setupFailed'), tone: 'danger' };
     // on its trial (`CloudSubscription.trialEndsAt`): "Trial" where its days cost `trialCost`, "Free trial" where they don't
-    default: return trial ? { label: trialBadge(trialCost), tone: 'accent' } : { label: 'Active', tone: 'success' };
+    default: return trial ? { label: trialBadge(trialCost), tone: 'accent' } : { label: t('cloud.view.status.active'), tone: 'success' };
   }
 }
 
 /** "$49 / month" from a catalog price ("$49 a month" → the card's short form). */
 export function perText(p: CloudPrice): string {
-  return `${p.display} / ${p.interval === 'year' ? 'year' : p.interval === 'month' ? 'month' : p.interval}`;
+  return p.interval === 'year' ? t('cloud.view.perYear', { price: p.display }) : p.interval === 'month' ? t('cloud.view.perMonth', { price: p.display }) : `${p.display} / ${p.interval}`;
 }
 
 /** What a personal plan saves a year on yearly billing ("$98"), from the catalog; '' when it doesn't. */
@@ -309,7 +314,7 @@ export function seatsBreakdown(v: CloudAccountView | null | undefined, team: Pic
   const base = work?.base[interval], per = work?.perMember[interval];
   if (!base || !per || !team.seats) return '';
   const extra = Math.max(0, team.seats - 1);
-  return extra ? `${base.display} + ${extra} extra seat${extra === 1 ? '' : 's'} × ${per.display}` : `${base.display}, one seat`;
+  return extra ? tn('cloud.view.seatsBreakdown', extra, { base: base.display, per: per.display }) : t('cloud.view.oneSeat', { base: base.display });
 }
 
 /** The launch bonus as a plan card's fact: "$7 of $12 used", how full, and when it comes back. */
@@ -317,10 +322,10 @@ export function creditFact(c: CloudCredit, now = Date.now()): { value: string; f
   const budget = Math.round(c.budgetCents / 100);
   const used = Math.min(budget, Math.floor(c.usedCents / 100));
   const money = (n: number) => moneyText(n * 100, c.currency);
-  if (c.ended) return { value: 'Ended', fraction: 0, sub: 'The launch bonus has ended' };
-  const value = c.exhausted || used >= budget ? `All ${money(budget)} used` : `${money(used)} of ${money(budget)} used`;
-  const resets = `Resets ${shortDate(c.resetsAt, now)}`;
-  return { value, fraction: budget > 0 ? Math.min(1, used / budget) : 1, sub: c.shared ? `Shared by the team · ${resets.toLowerCase()}` : resets };
+  if (c.ended) return { value: t('cloud.view.bonus.ended'), fraction: 0, sub: t('cloud.view.bonus.endedLine') };
+  const value = c.exhausted || used >= budget ? t('cloud.view.bonus.allUsed', { amount: money(budget) }) : t('cloud.view.bonus.used', { used: money(used), budget: money(budget) });
+  const date = shortDate(c.resetsAt, now);
+  return { value, fraction: budget > 0 ? Math.min(1, used / budget) : 1, sub: c.shared ? t('cloud.view.bonus.sharedResets', { date }) : t('cloud.view.bonus.resets', { date }) };
 }
 
 /** Emails typed into the invite field: split on commas, spaces and new lines, lower-cased, each once; `bad` keeps the rest. */

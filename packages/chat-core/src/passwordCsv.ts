@@ -9,6 +9,7 @@
  * and Dashlane. A row with no password (a secure note, a card) is left out; one-time-code secrets are never read.
  */
 import type { VaultItem } from '@appubot/protocol';
+import { intlLocale, t, tn } from './i18n';
 
 /** a login as the Vault takes it */
 export interface ImportedLogin { name: string; site: string; username: string; password: string; notes?: string }
@@ -118,10 +119,10 @@ export function readPasswordFile(text: string): PasswordFile {
   };
   const at = { url: col('url'), username: col('username'), password: col('password'), name: col('name'), notes: col('notes') };
   if (at.password < 0 || (at.url < 0 && at.name < 0)) {
-    throw new PasswordFileError('This doesn’t look like a passwords file. Export your passwords as a CSV file from your browser or password manager, then choose that file.');
+    throw new PasswordFileError(t('shared.passwords.notPasswords'));
   }
   const body = table.slice(1);
-  if (body.length > PASSWORD_ROWS_MAX) throw new PasswordFileError(`This file has ${body.length.toLocaleString('en-US')} rows, more than AppuBot brings in at once (${PASSWORD_ROWS_MAX.toLocaleString('en-US')}).`);
+  if (body.length > PASSWORD_ROWS_MAX) throw new PasswordFileError(t('shared.passwords.tooMany', { rows: body.length.toLocaleString(intlLocale()), max: PASSWORD_ROWS_MAX.toLocaleString(intlLocale()) }));
 
   const logins: ImportedLogin[] = [];
   const seen = new Set<string>();
@@ -175,16 +176,16 @@ export function planLoginImport(logins: readonly ImportedLogin[], vault: readonl
 }
 
 /** "214 logins" / "1 login" */
-export const loginsCount = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'login' : 'logins'}`;
+export const loginsCount = (n: number): string => tn('shared.passwords.logins', n, { count: n.toLocaleString(intlLocale()) });
 
 /** What a file held, in a line: "214 logins · 3 already in the Vault · 12 rows without a password left out". */
 export function passwordFileSummary(file: PasswordFile, plan: readonly LoginPlanRow[]): string {
   const there = plan.filter((r) => r.existing).length;
   return [
     loginsCount(file.logins.length),
-    there ? `${there.toLocaleString('en-US')} already in the Vault` : '',
-    file.empty ? `${file.empty.toLocaleString('en-US')} ${file.empty === 1 ? 'row' : 'rows'} without a password left out` : '',
-    file.repeated ? `${file.repeated.toLocaleString('en-US')} repeated` : '',
+    there ? tn('shared.passwords.alreadyThere', there, { count: there.toLocaleString(intlLocale()) }) : '',
+    file.empty ? tn('shared.passwords.noPassword', file.empty, { count: file.empty.toLocaleString(intlLocale()) }) : '',
+    file.repeated ? tn('shared.passwords.repeated', file.repeated, { count: file.repeated.toLocaleString(intlLocale()) }) : '',
   ].filter(Boolean).join(' · ');
 }
 
@@ -195,3 +196,6 @@ export const PASSWORD_EXPORT_STEPS: { app: string; steps: string }[] = [
   { app: 'Firefox', steps: 'Passwords › ⋯ › Export Passwords…' },
   { app: '1Password, Bitwarden, others', steps: 'Export › CSV' },
 ];
+/** `PASSWORD_EXPORT_STEPS` in the interface's language */
+export const passwordExportSteps = (): { app: string; steps: string }[] =>
+  (['chrome', 'safari', 'firefox', 'others'] as const).map((k) => ({ app: t(`shared.passwords.export.${k}.app`), steps: t(`shared.passwords.export.${k}.steps`) }));

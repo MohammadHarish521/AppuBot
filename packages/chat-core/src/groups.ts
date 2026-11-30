@@ -4,6 +4,7 @@
  * a bot's reply is read back. The computer (`GroupsService`, `AgentBridgeService`) and both apps use these.
  */
 import { GROUP_HOPS_MAX, type Group, type GroupAuthor, type GroupMessage, type Message } from '@appubot/protocol';
+import { t } from './i18n';
 
 export { GROUP_HOPS_MAX };
 
@@ -114,16 +115,16 @@ export function groupRecipients<B extends GroupBot>(o: { from: GroupAuthor; ment
 export const groupPaused = (hop: number): boolean => hop >= GROUP_HOPS_MAX;
 
 /** How a room message's author is named ("You", the bot's name, "AppuBot"). */
-export function groupAuthorName(from: GroupAuthor, you = 'You'): string {
+export function groupAuthorName(from: GroupAuthor, you = t('shared.group.you')): string {
   if (from.kind === 'user') return you;
   if (from.kind === 'system') return 'AppuBot';
-  return from.name ?? 'A bot';
+  return from.name ?? t('shared.group.aBot');
 }
 
 /** The room's last line for lists ("Ada: On it."). */
 export function groupPreview(msg: Pick<GroupMessage, 'from' | 'text'>): string {
-  const who = msg.from.kind === 'user' ? 'You' : groupAuthorName(msg.from);
-  return `${who}: ${msg.text.replace(/\s+/g, ' ').trim()}`.slice(0, 200);
+  const who = msg.from.kind === 'user' ? t('shared.group.you') : groupAuthorName(msg.from);
+  return t('shared.group.preview', { who, text: msg.text.replace(/\s+/g, ' ').trim() }).slice(0, 200);
 }
 
 /**

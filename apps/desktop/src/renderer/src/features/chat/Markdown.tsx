@@ -19,8 +19,11 @@ import { remarkAlerts, type AlertKind } from './remarkAlerts';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
+import { useT } from '../../lib/i18n';
 
-export function CopyButton({ text, className, label = 'Copy', iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
+export function CopyButton({ text, className, label: own, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
+  const t = useT();
+  const label = own ?? t('chat.markdown.copy');
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -35,12 +38,12 @@ export function CopyButton({ text, className, label = 'Copy', iconOnly }: { text
     <button
       type="button"
       onClick={copy}
-      aria-label={done ? 'Copied' : label}
-      title={done ? 'Copied' : label}
+      aria-label={done ? t('chat.markdown.copied') : label}
+      title={done ? t('chat.markdown.copied') : label}
       className={cn('ab-pill inline-flex items-center gap-1 rounded-md text-muted hover:text-fg', iconOnly ? 'size-6 justify-center' : 'px-1.5 py-1 text-note', className)}
     >
       <Icon icon={done ? Check : Copy} size={iconOnly ? 12 : 14} />
-      {iconOnly ? null : done ? 'Copied' : label}
+      {iconOnly ? null : done ? t('chat.markdown.copied') : label}
     </button>
   );
 }
@@ -79,6 +82,7 @@ function CodeBlock({ node }: { node?: HastNode }) {
   const cls = Array.isArray(classes) ? classes.map(String) : typeof classes === 'string' ? [classes] : [];
   const fence = cls.find((c) => c.startsWith('language-'))?.slice('language-'.length);
   const code = hastText(codeEl ?? node).replace(/\n$/, '');
+  const t = useT();
   const [wrap, setWrap] = useState(false);
   // ```mermaid draws as a diagram once the reply stops streaming; until then, or if it can't be drawn, it's code
   const streaming = useContext(StreamingCtx);
@@ -96,39 +100,40 @@ function CodeBlock({ node }: { node?: HastNode }) {
       actions={(
         <>
           {diagram?.ok ? (
-            <CodeHeaderButton pressed={source} onClick={() => setSource((s) => !s)} aria-label={source ? 'Show diagram' : 'Show source'}>
+            <CodeHeaderButton pressed={source} onClick={() => setSource((s) => !s)} aria-label={source ? t('chat.markdown.showDiagram') : t('chat.markdown.showSource')}>
               <Icon icon={Code} size={14} />
             </CodeHeaderButton>
           ) : null}
           {drawn ? null : (
-            <CodeHeaderButton pressed={wrap} onClick={() => setWrap((w) => !w)} aria-label={wrap ? 'Disable soft wrap' : 'Enable soft wrap'}>
+            <CodeHeaderButton pressed={wrap} onClick={() => setWrap((w) => !w)} aria-label={wrap ? t('chat.markdown.wrapOff') : t('chat.markdown.wrapOn')}>
               <Icon icon={WrapText} size={14} />
             </CodeHeaderButton>
           )}
         </>
       )}
-      footer={diagram && !diagram.ok ? <p className="chat-markdown-codeblock__note" title={diagram.error}>Couldn’t draw this diagram</p> : null}
+      footer={diagram && !diagram.ok ? <p className="chat-markdown-codeblock__note" title={diagram.error}>{t('chat.markdown.diagramFailed')}</p> : null}
     >
       {drawn ? <MermaidSvg svg={drawn} /> : <ShikiCode code={code} lang={resolveLang(fence)} />}
     </CodeFrame>
   );
 }
 
-const ALERTS: Record<AlertKind, { label: string; icon: IconComponent }> = {
-  note: { label: 'Note', icon: Info },
-  tip: { label: 'Tip', icon: Lightbulb },
-  important: { label: 'Important', icon: AlertCircle },
-  warning: { label: 'Warning', icon: AlertTriangle },
-  caution: { label: 'Caution', icon: ShieldAlert },
+const ALERTS: Record<AlertKind, { label: 'chat.markdown.note' | 'chat.markdown.tip' | 'chat.markdown.important' | 'chat.markdown.warning' | 'chat.markdown.caution'; icon: IconComponent }> = {
+  note: { label: 'chat.markdown.note', icon: Info },
+  tip: { label: 'chat.markdown.tip', icon: Lightbulb },
+  important: { label: 'chat.markdown.important', icon: AlertCircle },
+  warning: { label: 'chat.markdown.warning', icon: AlertTriangle },
+  caution: { label: 'chat.markdown.caution', icon: ShieldAlert },
 };
 
 function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: ReactNode } & Record<string, unknown>) {
+  const t = useT();
   const kind = (rest['data-github-alert'] ?? node?.properties?.['data-github-alert'] ?? node?.properties?.dataGithubAlert) as AlertKind | undefined;
   const alert = kind ? ALERTS[kind] : undefined;
   if (!alert) return <blockquote>{children}</blockquote>;
   return (
     <blockquote data-github-alert={kind}>
-      <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{alert.label}</p>
+      <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{t(alert.label)}</p>
       {children}
     </blockquote>
   );
@@ -235,7 +240,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
   // a finished text's tree is parsed once a run (`markdownTree`)
   const tree = useMemo(() => (isStreaming ? null : markdownTree(normalized, math)), [isStreaming, normalized, math, mathLoaded]);
   return (
-    <div className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
+    <div dir="auto" className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
       <StreamingCtx.Provider value={isStreaming}>
         {isStreaming ? (
           typeset && mathPlugins ? (

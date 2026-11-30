@@ -10,6 +10,8 @@ import { optimisticCall } from '../../lib/optimistic';
 import { useHotkey } from '../../lib/hooks';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { DiffBlock } from './ToolDetails';
+import { useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 
 const MONO = 'selectable max-h-32 overflow-auto rounded-card bg-code-bg px-3 py-2 font-mono text-note leading-[1.55] break-words whitespace-pre-wrap text-fg-2';
 
@@ -36,6 +38,7 @@ function Preview({ req }: { req: PermissionRequest }) {
 }
 
 export function ApprovalBar({ requests, botName }: { requests: PermissionRequest[]; botName: string }) {
+  const t = useT();
   const req = requests[0]!;
   const allowOnce = req.options.find((o) => o.kind === 'allow_once') ?? req.options.find((o) => o.kind.startsWith('allow'));
   const allowAlways = req.options.find((o) => o.kind === 'allow_always');
@@ -43,7 +46,7 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
 
   // the bar moves on the moment you answer (the next request, or away); a refused answer brings it back with an error
   const respond = (optionId: string) => {
-    void optimisticCall('permissions.respond', { id: req.id, optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: req.id }], { errorTitle: 'Could not send your answer' });
+    void optimisticCall('permissions.respond', { id: req.id, optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: req.id }], { errorTitle: t('chat.approval.sendFailed') });
   };
 
   useHotkey((e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isDialogOpen(), () => { if (allowOnce) void respond(allowOnce.optionId); }, !!allowOnce);
@@ -53,29 +56,29 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
     <motion.section
       key={req.id}
       role="alertdialog"
-      aria-label="Approval needed"
+      aria-label={t('chat.approval.label')}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.16, ease: 'easeOut' }}
       className="chat-approval squircle mb-1 w-full rounded-t-card rounded-b-md border border-b-transparent border-[color:var(--ab-surface-border)] bg-[var(--ab-composer)] px-4 pt-3 pb-2.5"
     >
       <div className="flex min-w-0 items-center gap-2 text-ui">
         <Icon icon={ShieldQuestion} size={15} className="text-muted" />
-        <p className="min-w-0 flex-1 truncate text-fg-2"><span className="font-medium text-fg">{botName}</span> wants to {wantsTo(req)}</p>
-        {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">1 of {requests.length}</span> : null}
+        <p className="min-w-0 flex-1 truncate text-fg-2"><Trans k="chat.approval.wantsTo" params={{ name: <span className="font-medium text-fg">{botName}</span>, action: wantsTo(req) }} /></p>
+        {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">{t('chat.approval.position', { count: requests.length })}</span> : null}
       </div>
       <div className="mt-2"><Preview req={req} /></div>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {allowOnce ? (
           <Button size="sm" variant="primary" onClick={() => void respond(allowOnce.optionId)}>
-            Allow once<Kbd className="ml-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
+            {t('chat.approval.allowOnce')}<Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
           </Button>
         ) : null}
         {allowAlways ? (
-          <Button size="sm" variant="secondary" onClick={() => void respond(allowAlways.optionId)}>Always allow</Button>
+          <Button size="sm" variant="secondary" onClick={() => void respond(allowAlways.optionId)}>{t('chat.approval.alwaysAllow')}</Button>
         ) : null}
         {reject ? (
           <Button size="sm" variant="danger" onClick={() => void respond(reject.optionId)}>
-            Reject<Kbd className="ml-0.5 h-4 bg-transparent text-[11px] text-danger/80">Esc</Kbd>
+            {t('chat.approval.reject')}<Kbd className="ms-0.5 h-4 bg-transparent text-[11px] text-danger/80">Esc</Kbd>
           </Button>
         ) : null}
       </div>

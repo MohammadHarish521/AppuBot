@@ -15,6 +15,7 @@ import { LEVEL_INTERVAL_MS } from './levels';
 import { analyserLevel, fromBase64 } from './audio';
 import { DUCK_GAIN } from './bargeIn';
 import { voiceLog } from './voiceLog';
+import { t } from '../../lib/i18n';
 
 /** times a part is asked for before it is skipped */
 export const SPEAK_TRIES = 2;
@@ -273,7 +274,7 @@ export class Speaker {
       playedMs += LEVEL_INTERVAL_MS;
       if (playedMs > lengthMs + STALL_MS && gen === this.gen && this.source === src) {
         voiceLog('reading stalled, part let go', { owner: job.owner, ms: Math.round(lengthMs), output: ac.state });
-        this.emit('error', job.owner, 'The voice stopped playing.');
+        this.emit('error', job.owner, t('voice.speech.stopped'));
         this.halt();
       }
     }, LEVEL_INTERVAL_MS);

@@ -4,17 +4,20 @@
 // from before the ask, or none, leaves "This Mac". Sentences keep "this Mac" (`THIS_MACHINE`).
 import { create } from 'zustand';
 import { macDisplayName } from '@appubot/chat-core';
-import { MACHINE } from './platform';
+import { PLATFORM } from './platform';
 import { native } from './native';
+import { t, useLocale } from './i18n';
 
-const FALLBACK = `This ${MACHINE}`;
+/** "This Mac", in the interface's language */
+const fallback = (): string => t(PLATFORM === 'darwin' ? 'app.thisMac' : PLATFORM === 'win32' ? 'app.thisPc' : 'app.thisComputer');
 
-const useMacNameStore = create<{ name: string }>(() => ({ name: FALLBACK }));
+/** the name main read; null until it answers (or with none) */
+const useMacNameStore = create<{ name: string | null }>(() => ({ name: null }));
 
 async function read(): Promise<void> {
   try {
     const name = await native().computerName?.();
-    if (typeof name === 'string') useMacNameStore.setState({ name: macDisplayName(name, FALLBACK) });
+    if (typeof name === 'string') useMacNameStore.setState({ name });
   } catch { /* a main without the handler (the dev app before its restart): keep what we have */ }
 }
 
@@ -29,11 +32,13 @@ function start(): void {
 /** This Mac's name now, outside React (what a cloud computer's device list calls it). */
 export function macName(): string {
   start();
-  return useMacNameStore.getState().name;
+  return macDisplayName(useMacNameStore.getState().name ?? '', fallback());
 }
 
 /** This Mac's name ("Sarthak’s MacBook Pro"), else "This Mac". */
 export function useMacName(): string {
   start();
-  return useMacNameStore((s) => s.name);
+  useLocale();
+  const name = useMacNameStore((s) => s.name);
+  return macDisplayName(name ?? '', fallback());
 }

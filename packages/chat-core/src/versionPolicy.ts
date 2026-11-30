@@ -6,6 +6,7 @@
  * the phones that connect to it (the gateway's hello and `/api/pair`), so a phone from before it read the policy is
  * stopped too. Versions compare with `compareVersions` (dates: 2026.1107.2).
  */
+import { t } from './i18n';
 import { compareVersions } from './whatsNew';
 
 export interface VersionRules {
@@ -25,11 +26,12 @@ export interface VersionPolicy extends VersionRules {
 export const VERSION_POLICY_URL = 'https://raw.githubusercontent.com/sarthakguptadev/appubot/main/version-policy.json';
 
 export const STOPPED_MESSAGE = 'This version of AppuBot has stopped working. Update to keep using it.';
+/** `STOPPED_MESSAGE` in the interface's language */
+export const stoppedMessage = (): string => t('shared.version.stopped');
 
 /** `os`: where the phone gets its update; unknown names both stores */
 export function phoneStoppedMessage(os?: 'ios' | 'android' | string): string {
-  const store = os === 'ios' ? 'the App Store' : os === 'android' ? 'Google Play' : 'the App Store or Google Play';
-  return `This version of the AppuBot app has stopped working. Update it from ${store} to keep using it.`;
+  return t(os === 'ios' ? 'shared.version.phoneStoppedIos' : os === 'android' ? 'shared.version.phoneStoppedAndroid' : 'shared.version.phoneStopped');
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);

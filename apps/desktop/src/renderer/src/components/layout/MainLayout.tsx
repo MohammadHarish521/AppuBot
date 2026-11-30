@@ -113,7 +113,7 @@ export function MainLayout() {
   }, [conn, hydrated, computer]);
 
   return (
-    <div className="flex h-full">
+    <div className="app-shell flex h-full">
       <Sidebar />
       <main className="app-main flex min-w-0 flex-1 py-[3px] pr-[3px]">
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden">

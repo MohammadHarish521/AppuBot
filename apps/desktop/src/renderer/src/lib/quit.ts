@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { native } from './native';
-import { THIS_MACHINE } from './platform';
+import { machineParams, t, tn } from './i18n';
 import { getState, setState, useStore } from './store';
 
 const overlayUp = (conn: string): boolean => conn === 'closed' || conn === 'unauthorized';
@@ -34,6 +34,6 @@ export function answerQuit(ok: boolean): void {
 }
 
 export function quitBody(working: number): string {
-  const now = working ? `${working} bot${working === 1 ? ' is' : 's are'} working right now and will stop. ` : '';
-  return `${now}Your bots and routines stop, your phone can’t reach ${THIS_MACHINE}, and Telegram goes quiet until you open AppuBot again.`;
+  const body = t('app.quit.body', { thisMachine: machineParams().thisMachine });
+  return working ? `${tn('app.quit.working', working)} ${body}` : body;
 }

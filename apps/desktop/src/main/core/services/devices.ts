@@ -1,8 +1,9 @@
 /** Devices & pairing: 6-digit codes → device tokens (hash stored), online flags, revoke/rename. */
-import { addressKey, buildPairUrl, machineName, newId, PAIRED_DEVICES_MAX, PairRequestSchema, type ControlDevicesSnapshot, type Device, type NetRoute, type PairingInfo, type PairResponse, type PushRegistration } from '@appubot/protocol';
+import { addressKey, buildPairUrl, newId, PAIRED_DEVICES_MAX, PairRequestSchema, type ControlDevicesSnapshot, type Device, type NetRoute, type PairingInfo, type PairResponse, type PushRegistration } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { StoredDevice } from '../store';
 import { notFound, RpcError } from '../util';
+import { machineParams, t, tn } from '../i18n';
 
 /** What a device record says on the wire: never its token hash or its push token, only whether pushes reach it. */
 export function publicDevice(d: StoredDevice, online: boolean): Device {
@@ -54,13 +55,13 @@ export class DevicesService {
   async startPairing(ttlSec = 300, o: PairingOptions = {}): Promise<PairingInfo> {
     // an owner pairing exists only on an AppuBot Cloud computer (the backend's control API asks for it, for the phone
     // or computer that owns the account); on a Mac the window is the owner and every paired device is full or limited
-    if (o.role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer pairs an owner device.');
+    if (o.role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', t('main.devices.ownerCloudOnly'));
     // a phone pairs only with a computer signed in to AppuBot (the phone checks its own sign-in)
     if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) {
-      throw new RpcError('sign_in_required', `Sign in to AppuBot on this ${machineName(process.platform)} first (Settings › Account), then pair your phone.`);
+      throw new RpcError('sign_in_required', t('main.devices.signInFirst', machineParams()));
     }
     const p = this.ctx.auth.startPairing(ttlSec);
-    if (o.member && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer pairs a team member.');
+    if (o.member && !this.ctx.deps.cloud) throw new RpcError('forbidden', t('main.devices.memberCloudOnly'));
     this.pairingRole = o.role ?? 'full';
     this.pairingMember = o.member ?? null;
     // the QR carries every address the gateway admits, Tailscale's and the local network's, whichever the phone
@@ -113,7 +114,7 @@ export class DevicesService {
    */
   async pair(body: unknown, remoteIp: string, tailscaleUser?: string, route?: NetRoute, source = addressKey(remoteIp) || remoteIp): Promise<[number, PairResponse | { error: string }]> {
     const parsed = PairRequestSchema.safeParse(body);
-    if (!parsed.success) return [400, { error: 'Invalid pairing request' }];
+    if (!parsed.success) return [400, { error: t('main.devices.invalidRequest') }];
     // a phone app the version policy stopped: told before any code is spent (409: the phone shows the words as they are)
     const stoppedPhone = this.ctx.s.appUpdate.phoneStopped(parsed.data.device);
     if (stoppedPhone) return [409, { error: stoppedPhone }];
@@ -121,10 +122,10 @@ export class DevicesService {
     const r = this.ctx.auth.consumeCode(parsed.data.code, source);
     if (r !== 'ok') {
       if (!this.ctx.auth.pairing) this.clearPairing();
-      const msg = r === 'expired' ? `The pairing code expired. Start pairing again on your ${machineName(process.platform)}.`
-        : r === 'none' ? `No pairing in progress. Open AppuBot on your ${machineName(process.platform)} → Devices → Pair a phone.`
-        : r === 'blocked' ? `Too many wrong codes from this device. Make a new code on your ${machineName(process.platform)} and try again.`
-        : 'Wrong pairing code.';
+      const msg = r === 'expired' ? t('main.devices.codeExpired', machineParams())
+        : r === 'none' ? t('main.devices.noPairing', machineParams())
+        : r === 'blocked' ? t('main.devices.blocked', machineParams())
+        : t('main.devices.wrongCode');
       return [403, { error: msg }];
     }
     const role = this.pairingRole;
@@ -166,7 +167,7 @@ export class DevicesService {
     this.clearPairing();
     void this.ctx.s.connect.start('paired');
     this.ctx.bus.emit('device.updated', publicDevice(dev, false));
-    this.ctx.s.notifications.notify({ title: 'Device paired', body: `${dev.name} can now control AppuBot.`, level: 'success' });
+    this.ctx.s.notifications.notify({ title: t('notify.devices.pairedTitle'), body: t('notify.devices.pairedBody', { name: dev.name }), level: 'success' });
     return [200, { token, deviceId: dev.id, role, hostName: this.ctx.deps.hostName, serverVersion: this.ctx.deps.version }];
   }
 
@@ -269,18 +270,18 @@ export class DevicesService {
    * connected device is dropped so it reconnects with the new role (roles are read at sign-in). Answers how many.
    */
   setMemberRole(memberId: string, role: 'owner' | 'full'): number {
-    if (role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer has owner devices.');
+    if (role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', t('main.devices.ownerDevicesCloudOnly'));
     const changed: StoredDevice[] = [];
     this.ctx.store.devices.update((f) => ({ ...f, devices: f.devices.map((d) => (d.memberId === memberId && d.role !== role ? (changed.push({ ...d, role }), { ...d, role }) : d)) }));
     for (const d of changed) {
-      this.ctx.gateway.reconnectDevice(d.id, 'Your role on this team changed.');
+      this.ctx.gateway.reconnectDevice(d.id, t('main.devices.roleChanged'));
       this.ctx.bus.emit('device.updated', publicDevice(d, (this.online.get(d.id) ?? 0) > 0));
     }
     return changed.length;
   }
 
   rename(id: string, name: string): Device {
-    if (!name.trim()) throw new RpcError('invalid_params', 'Name is required');
+    if (!name.trim()) throw new RpcError('invalid_params', t('main.devices.nameRequired'));
     let out: StoredDevice | undefined;
     this.ctx.store.devices.update((f) => ({ ...f, devices: f.devices.map((d) => (d.id === id ? (out = { ...d, name: name.trim() }) : d)) }));
     if (!out) throw notFound('Device', id);
@@ -351,7 +352,7 @@ export function lanAdmitted(g: { bind: string; allowLan: boolean }): boolean {
 /** Why a new device can't pair: the computer already keeps the most it allows (`PAIRED_DEVICES_MAX`). */
 export function deviceLimitText(where: 'mac' | 'cloud' | 'member'): string {
   const n = PAIRED_DEVICES_MAX;
-  if (where === 'member') return `You already have ${n} devices on this team’s computer, the most each person can. Remove one in Settings › Devices, then try again.`;
-  if (where === 'cloud') return `Your AppuBot computer already has ${n} devices paired, the most it allows. Remove one in Settings › Devices, then try again.`;
-  return `This ${machineName(process.platform)} already has ${n} devices paired, the most it allows. Remove one in AppuBot › Settings › Devices on it, then pair again.`;
+  if (where === 'member') return tn('main.devices.memberLimit', n);
+  if (where === 'cloud') return tn('main.devices.cloudLimit', n);
+  return tn('main.devices.machineLimit', n, machineParams());
 }

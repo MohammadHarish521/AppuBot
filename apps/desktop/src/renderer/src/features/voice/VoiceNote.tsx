@@ -8,6 +8,7 @@ import { cn } from '../../components/ui';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { useFileSrc } from '../cloud/remoteFiles';
+import { useT } from '../../lib/i18n';
 
 export type VoicePart = Extract<Part, { type: 'voice' }>;
 
@@ -26,6 +27,7 @@ export function VoiceNote({ part, color, className }: {
 }) {
   // a cloud computer's files come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
+  const t = useT();
   const [failed, setFailed] = useState(false);
   const seed = useMemo(() => seedOf(part.file.id), [part.file.id]);
   // a remote computer's recording comes over its channel into this Mac's cache first (as a file tile's does)
@@ -45,8 +47,8 @@ export function VoiceNote({ part, color, className }: {
       size="sm"
       accent={color}
       onError={() => setFailed(true)}
-      aria-label={part.kind === 'reply' ? 'Voice reply' : 'Voice message'}
-      title={failed ? 'This recording can’t be played' : part.transcript}
+      aria-label={part.kind === 'reply' ? t('voice.note.reply') : t('voice.note.message')}
+      title={failed ? t('voice.note.cantPlay') : part.transcript}
       className={cn('w-[264px] max-w-full', className)}
     />
   );

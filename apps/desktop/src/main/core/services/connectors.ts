@@ -29,6 +29,7 @@ import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { pkce } from './composioConnect';
 import { remoteMcp, type RemoteClient, type RemoteMcp, type RemoteSignIn } from './mcpRemote';
+import { t } from '../i18n';
 
 const FILE = 'connectors.json';
 /** a local server started with npx may first download its package */
@@ -128,22 +129,22 @@ export function plainReason(e: unknown, c: Pick<StoredConnector, 'transport' | '
   const lastSaid = stderr.trim().split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0];
   if (c.transport === 'stdio') {
     // Windows starts a command through cmd.exe, which says so itself instead of failing with ENOENT
-    if (/ENOENT/.test(all) || /is not recognized as an internal or external command/i.test(stderr)) return `Couldn't start “${c.command}”: there's no such command on this computer.`;
-    if (/EACCES/.test(all)) return `Couldn't start “${c.command}”: it isn't allowed to run.`;
-    if (/timed out|timeout/i.test(all)) return 'It started but didn’t answer within a minute.';
-    if (/closed|exited|EPIPE/i.test(all)) return lastSaid ? `It stopped before answering: ${lastSaid.slice(0, 200)}` : 'It stopped before answering.';
+    if (/ENOENT/.test(all) || /is not recognized as an internal or external command/i.test(stderr)) return t('main.connectors.noCommand', { command: c.command ?? '' });
+    if (/EACCES/.test(all)) return t('main.connectors.notAllowed', { command: c.command ?? '' });
+    if (/timed out|timeout/i.test(all)) return t('main.connectors.noAnswerMinute');
+    if (/closed|exited|EPIPE/i.test(all)) return lastSaid ? t('main.connectors.stoppedWhy', { said: lastSaid.slice(0, 200) }) : t('main.connectors.stopped');
     return lastSaid ? `${msg.slice(0, 160)} (${lastSaid.slice(0, 160)})` : msg.slice(0, 300);
   }
   const status = typeof code === 'number' ? code : Number(/HTTP (\d{3})/.exec(all)?.[1] ?? /\b(40[0-9]|50[0-9])\b/.exec(all)?.[1] ?? NaN);
-  if (/Unauthorized/i.test(all) || status === 401) return 'It refused the request (HTTP 401): it needs a sign-in, or a token in its headers.';
-  if (status === 403) return 'It refused the request (HTTP 403): the token or account isn’t allowed to use it.';
-  if (status === 404 || status === 405) return `Nothing at that address speaks MCP (HTTP ${status}). Check the address, or try ${c.transport === 'http' ? 'SSE' : 'streamable HTTP'}.`;
-  if (status >= 500) return `The server had a problem (HTTP ${status}). Try again later.`;
-  if (/ECONNREFUSED|ECONNRESET/.test(all)) return `Nothing answered at ${where}.`;
-  if (/ENOTFOUND|EAI_AGAIN/.test(all)) return `Couldn't find ${where}: check the address and your connection.`;
-  if (/CERT|certificate|self.signed/i.test(all)) return `${where}'s certificate isn't trusted.`;
-  if (/timed out|timeout|aborted/i.test(all)) return `${where} didn’t answer in time.`;
-  if (/fetch failed/i.test(all)) return `Couldn't reach ${where}.`;
+  if (/Unauthorized/i.test(all) || status === 401) return t('main.connectors.refused401');
+  if (status === 403) return t('main.connectors.refused403');
+  if (status === 404 || status === 405) return t('main.connectors.notMcp', { status, other: c.transport === 'http' ? 'SSE' : 'streamable HTTP' });
+  if (status >= 500) return t('main.connectors.serverProblem', { status });
+  if (/ECONNREFUSED|ECONNRESET/.test(all)) return t('main.connectors.nothingAnswered', { where });
+  if (/ENOTFOUND|EAI_AGAIN/.test(all)) return t('main.connectors.notFound', { where });
+  if (/CERT|certificate|self.signed/i.test(all)) return t('main.connectors.certificate', { where });
+  if (/timed out|timeout|aborted/i.test(all)) return t('main.connectors.timeout', { where });
+  if (/fetch failed/i.test(all)) return t('main.connectors.unreachable', { where });
   return msg.slice(0, 300);
 }
 
@@ -174,8 +175,8 @@ export function answerContent(res: { content?: unknown; structuredContent?: unkn
 /** `http(s)://…` or an error worded for people. */
 function cleanUrl(raw: string | undefined): string {
   let u: URL;
-  try { u = new URL((raw ?? '').trim()); } catch { throw new RpcError('invalid_params', 'Enter the server’s address, like https://example.com/mcp.'); }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new RpcError('invalid_params', 'The address should start with https:// or http://.');
+  try { u = new URL((raw ?? '').trim()); } catch { throw new RpcError('invalid_params', t('main.connectors.enterAddress', { example: 'https://example.com/mcp' })); }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new RpcError('invalid_params', t('main.connectors.scheme'));
   u.hash = '';
   return u.toString();
 }
@@ -297,11 +298,11 @@ export class ConnectorsService {
     const remote = p.transport !== 'stdio';
     const url = remote ? cleanUrl(p.url) : undefined;
     const command = remote ? undefined : (p.command ?? '').trim();
-    if (!remote && !command) throw new RpcError('invalid_params', 'Enter the command that starts the server, like npx.');
+    if (!remote && !command) throw new RpcError('invalid_params', t('main.connectors.enterCommand'));
     const keep = <T extends { name: string; value?: Sealed }>(list: T[] | undefined, name: string) => list?.find((x) => x.name === name)?.value;
     const dupe = (names: string[], what: string) => {
       const seen = new Set<string>();
-      for (const n of names) { const k = what === 'header' ? n.toLowerCase() : n; if (seen.has(k)) throw new RpcError('invalid_params', `The ${what} ${n} is there twice.`); seen.add(k); }
+      for (const n of names) { const k = what === 'header' ? n.toLowerCase() : n; if (seen.has(k)) throw new RpcError('invalid_params', what === 'header' ? t('main.connectors.headerTwice', { name: n }) : t('main.connectors.variableTwice', { name: n })); seen.add(k); }
     };
     dupe(inHeaders.map((h) => h.name), 'header');
     dupe(inEnv.map((v) => v.name), 'variable');
@@ -353,7 +354,7 @@ export class ConnectorsService {
 
   setTool(id: string, tool: string, on: boolean): Connector {
     const c = this.stored(id);
-    if (!c.tools.some((t) => t.name === tool)) throw new RpcError('not_found', `${c.name} has no tool called ${tool}.`);
+    if (!c.tools.some((t) => t.name === tool)) throw new RpcError('not_found', t('main.connectors.noTool', { name: c.name, tool }));
     this.put({ ...c, off: on ? c.off.filter((t) => t !== tool) : [...new Set([...c.off, tool])] });
     this.emit();
     return this.get(id);
@@ -373,19 +374,19 @@ export class ConnectorsService {
   /** Opens the server's own sign-in page in this computer's browser; it comes back to `/connectors/signed-in`. */
   async signIn(id: string): Promise<{ redirectUrl: string }> {
     const c = this.stored(id);
-    if (c.transport === 'stdio' || !c.url) throw new RpcError('invalid_params', 'A local server has no sign-in: give it what it needs in its environment.');
+    if (c.transport === 'stdio' || !c.url) throw new RpcError('invalid_params', t('main.connectors.localNoSignIn'));
     // an AppuBot Cloud computer has no browser of the person's for the sign-in to come back to
-    if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to this connector from AppuBot on your own computer: the sign-in page comes back to the computer it runs on.');
+    if (this.ctx.deps.cloud) throw new RpcError('unsupported', t('main.connectors.signInOnComputer'));
     let at: RemoteSignIn | null;
     try { at = await this.api.signIn(c.url); }
-    catch (e) { throw new RpcError('unavailable', `Couldn't start the sign-in: ${plainReason(e, c)}`); }
-    if (!at) throw new RpcError('invalid_params', `${c.name} doesn't ask for a sign-in. If it wants a token, add it as a header.`);
+    catch (e) { throw new RpcError('unavailable', t('main.connectors.signInNotStarted', { error: plainReason(e, c) })); }
+    if (!at) throw new RpcError('invalid_params', t('main.connectors.noSignIn', { name: c.name }));
     const redirectUri = this.redirectUri();
     let client = c.oauth?.client.redirectUri === redirectUri && c.oauth.at.tokenUrl === at.tokenUrl ? c.oauth.client : undefined;
     if (!client) {
       let made: RemoteClient;
       try { made = await this.api.register(at, redirectUri); }
-      catch (e) { throw new RpcError('unavailable', `${c.name} didn't let AppuBot sign in: ${errMsg(e)}`); }
+      catch (e) { throw new RpcError('unavailable', t('main.connectors.signInRefused', { name: c.name, error: errMsg(e) })); }
       client = { clientId: made.clientId, authMethod: made.authMethod, redirectUri, ...(made.clientSecret ? { clientSecret: this.seal(made.clientSecret) } : {}) };
       this.put({ ...this.stored(id), oauth: { at, client } });
     }
@@ -425,7 +426,7 @@ export class ConnectorsService {
       this.ctx.log.warn(`connectors: the ${c.name} sign-in did not finish`, errMsg(e));
       const l = this.liveOf(c.id);
       l.status = 'signIn';
-      l.error = `The sign-in didn't finish: ${errMsg(e)}`.slice(0, 300);
+      l.error = t('main.connectors.signInFailed', { error: errMsg(e) }).slice(0, 300);
       this.emit();
       return false;
     }
@@ -595,7 +596,7 @@ export class ConnectorsService {
         const at = await this.api.signIn(now.url!).catch(() => null);
         if (at) {
           live.status = 'signIn';
-          live.error = now.oauth?.tokens ? 'Its sign-in ended. Sign in again.' : undefined;
+          live.error = now.oauth?.tokens ? t('main.connectors.signInEnded') : undefined;
           if (now.oauth?.tokens) this.put({ ...now, oauth: { at: now.oauth.at, client: now.oauth.client } });
           else if (!now.oauth) this.put({ ...now, oauth: { at, client: { clientId: '', authMethod: 'none', redirectUri: '' } } });
           this.emit();

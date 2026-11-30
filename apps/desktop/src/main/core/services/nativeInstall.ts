@@ -23,6 +23,7 @@ import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readl
 import { spawn } from 'node:child_process';
 import { join, win32 } from 'node:path';
 import { quietInstall } from './cloudInstall';
+import { t } from '../i18n';
 
 const REGISTRY = 'https://registry.npmjs.org';
 /** nothing this big is a CLI: a wrong link or a hostile answer stops here */
@@ -141,13 +142,13 @@ export async function installNativeAgent(agent: NativeAgent, o: NativeInstallOpt
   const arch = o.arch ?? process.arch;
   const say = o.log ?? (() => undefined);
   const build = agentBuild(agent, platform, arch);
-  if (!build) return { ok: false, output: `${agent} has no build for this computer (${platform} ${arch}).` };
+  if (!build) return { ok: false, output: t('main.nativeInstall.noBuild', { name: agent, platform: `${platform} ${arch}` }) };
   const fetchFn = o.fetch ?? fetch;
   try {
     const meta = await fetchFn(packageUrl(build.pkg, build.tag), { signal: AbortSignal.timeout(META_TIMEOUT_MS) });
-    if (!meta.ok) return { ok: false, output: `Couldn’t read ${build.name}’s latest version (${meta.status}).` };
+    if (!meta.ok) return { ok: false, output: t('main.nativeInstall.noVersion', { name: build.name, status: meta.status }) };
     const record = readPackageRecord(await meta.json());
-    if (!record) return { ok: false, output: `${build.name}’s package record couldn’t be read.` };
+    if (!record) return { ok: false, output: t('main.nativeInstall.noRecord', { name: build.name }) };
     const versionDir = join(o.dir, record.version);
     const bin = programIn(versionDir, build);
     if (!(existsSync(join(versionDir, INSTALLED_MARK)) && existsSync(bin))) {
@@ -157,7 +158,7 @@ export async function installNativeAgent(agent: NativeAgent, o: NativeInstallOpt
       const sum = await download(fetchFn, record.tarball, archive, build.name);
       if (`sha512-${sum}` !== record.integrity) {
         rmSync(archive, { force: true });
-        return { ok: false, output: `The ${build.name} download didn’t match its checksum; nothing was installed.` };
+        return { ok: false, output: t('main.nativeInstall.checksum', { name: build.name }) };
       }
       const staging = `${versionDir}.part`;
       rmSync(staging, { recursive: true, force: true });
@@ -166,7 +167,7 @@ export async function installNativeAgent(agent: NativeAgent, o: NativeInstallOpt
       rmSync(archive, { force: true });
       if (!unpacked.ok || !existsSync(programIn(staging, build))) {
         rmSync(staging, { recursive: true, force: true });
-        return { ok: false, output: unpacked.output || `The ${build.name} download couldn’t be unpacked.` };
+        return { ok: false, output: unpacked.output || t('main.nativeInstall.unpack', { name: build.name }) };
       }
       if (platform !== 'win32') chmodSync(programIn(staging, build), 0o755);
       writeFileSync(join(staging, INSTALLED_MARK), `${record.version}\n`);
@@ -174,13 +175,13 @@ export async function installNativeAgent(agent: NativeAgent, o: NativeInstallOpt
       renameSync(staging, versionDir);
     }
     const linked = link(bin, linkFor(o.home, build.command, platform), o.dir, platform);
-    if (!linked.ok) return { ok: false, output: `${build.name} was downloaded but couldn’t be linked: ${linked.output}`, version: record.version };
+    if (!linked.ok) return { ok: false, output: t('main.nativeInstall.link', { name: build.name, error: linked.output }), version: record.version };
     // older versions go, best effort (a session still running one keeps its open file)
     for (const name of safeList(o.dir)) {
       if (name === record.version) continue;
       try { rmSync(join(o.dir, name), { recursive: true, force: true }); } catch { /* next time */ }
     }
-    return { ok: true, output: `${build.name} ${record.version} is installed.`, version: record.version, bin };
+    return { ok: true, output: t('main.nativeInstall.installed', { name: build.name, version: record.version }), version: record.version, bin };
   } catch (e) {
     return { ok: false, output: e instanceof Error ? e.message : String(e) };
   }
@@ -193,8 +194,8 @@ function safeList(dir: string): string[] {
 /** stream the tarball to `file`, answering its sha512 in base64 */
 async function download(fetchFn: typeof fetch, url: string, file: string, name: string): Promise<string> {
   const res = await fetchFn(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-  if (!res.ok || !res.body) throw new Error(`The ${name} download failed (${res.status}).`);
-  const tooBig = `The ${name} download is larger than expected; nothing was installed.`;
+  if (!res.ok || !res.body) throw new Error(t('main.nativeInstall.downloadFailed', { name, status: res.status }));
+  const tooBig = t('main.nativeInstall.tooBig', { name });
   if (Number(res.headers.get('content-length') ?? 0) > TARBALL_MAX) throw new Error(tooBig);
   const hash = createHash('sha512');
   const out = createWriteStream(file);

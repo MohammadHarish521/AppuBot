@@ -6,7 +6,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import {
-  PASSWORD_EXPORT_STEPS, PasswordFileError, loginsCount, passwordFileSummary, planLoginImport, readPasswordFile,
+  PasswordFileError, passwordExportSteps, loginsCount, passwordFileSummary, planLoginImport, readPasswordFile,
   type LoginPlanRow, type PasswordFile,
 } from '@appubot/chat-core';
 import type { VaultItem } from '@appubot/protocol';
@@ -15,6 +15,7 @@ import { Button, Checkbox, Dialog, Icon, Input, Spinner, Switch, cn } from '../.
 import { pushToast } from '../../lib/store';
 import { errorMessage, gateway } from '../../lib/gateway';
 import { saveVaultItems, type VaultSave } from './vaultCarry';
+import { useT } from '../../lib/i18n';
 
 /** a file bigger than any passwords export isn't one */
 const FILE_MAX = 8 * 1024 * 1024;
@@ -29,6 +30,7 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
   onClose: () => void;
   onDone: () => void;
 }) {
+  const tr = useT();
   const [file, setFile] = useState<PasswordFile | null>(null);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
@@ -49,15 +51,15 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
   const read = async (f: File | undefined | null) => {
     if (!f) return;
     setError('');
-    if (f.size > FILE_MAX) return setError('That file is too large to be a passwords export.');
+    if (f.size > FILE_MAX) return setError(tr('vault.import.tooLarge'));
     try {
       const parsed = readPasswordFile(await f.text());
-      if (!parsed.logins.length) return setError('That file has no logins with a password in it.');
+      if (!parsed.logins.length) return setError(tr('vault.import.noLogins'));
       setFile(parsed);
       setFileName(f.name);
       setOff(new Set());
     } catch (e) {
-      setError(e instanceof PasswordFileError ? e.message : `Couldn’t read that file: ${errorMessage(e)}`);
+      setError(e instanceof PasswordFileError ? e.message : tr('vault.import.readFailed', { error: errorMessage(e) }));
     }
   };
 
@@ -74,10 +76,10 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
     setBusy({ done: 0, total: saves.length });
     try {
       await saveVaultItems(gateway(), saves, (done, total) => setBusy({ done, total }));
-      pushToast({ title: `Added ${loginsCount(saves.length)} to the Vault`, body: 'Delete the exported file now: it holds your passwords unprotected.', level: 'success' });
+      pushToast({ title: tr('vault.import.added', { logins: loginsCount(saves.length) }), body: tr('vault.import.deleteFile'), level: 'success' });
       onDone();
     } catch (e) {
-      setError(`Couldn’t add them: ${errorMessage(e)}`);
+      setError(tr('vault.import.addFailed', { error: errorMessage(e) }));
       setBusy(null);
     }
   };
@@ -90,18 +92,18 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
       title={(
         <span className="flex items-center gap-3">
           <span className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-control-lg bg-accent-soft text-accent-strong"><Icon icon={LockKeyhole} size={18} /></span>
-          Import passwords
+          {tr('vault.import.title')}
         </span>
       )}
-      description={`Bring the passwords saved in your browser or password manager into the Vault on ${where}. The file is read here and goes nowhere else. Bots never see a password: AppuBot types it for them, after your Allow.`}
+      description={tr('vault.import.desc', { where })}
       footer={file ? (
         <>
-          <Button variant="ghost" disabled={!!busy} onClick={() => { setFile(null); setError(''); }}>Choose another file</Button>
+          <Button variant="ghost" disabled={!!busy} onClick={() => { setFile(null); setError(''); }}>{tr('vault.import.another')}</Button>
           <Button variant="primary" loading={!!busy} disabled={!picked.length} onClick={() => void run()}>
-            {busy ? `Adding ${busy.done} of ${busy.total}…` : `Add ${loginsCount(picked.length)}`}
+            {busy ? tr('vault.import.adding', { done: busy.done, total: busy.total }) : tr('vault.import.add', { logins: loginsCount(picked.length) })}
           </Button>
         </>
-      ) : <Button variant="ghost" onClick={onClose}>Cancel</Button>}
+      ) : <Button variant="ghost" onClick={onClose}>{tr('common.cancel')}</Button>}
     >
       <input ref={input} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => { void read(e.target.files?.[0]); e.target.value = ''; }} />
       {!file ? (
@@ -118,13 +120,13 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
             )}
           >
             <Icon icon={Upload} size={20} className="text-muted" />
-            <span className="text-copy font-medium text-fg">Choose the exported file</span>
-            <span className="text-ui text-muted">or drop it here · a .csv file</span>
+            <span className="text-copy font-medium text-fg">{tr('vault.import.choose')}</span>
+            <span className="text-ui text-muted">{tr('vault.import.drop')}</span>
           </button>
           <div className="flex flex-col gap-2">
-            <div className="text-ui font-medium text-fg">Where to export it</div>
+            <div className="text-ui font-medium text-fg">{tr('vault.import.where')}</div>
             <ul className="flex flex-col gap-1.5">
-              {PASSWORD_EXPORT_STEPS.map((s) => (
+              {passwordExportSteps().map((s) => (
                 <li key={s.app} className="text-ui leading-snug text-muted"><span className="text-fg">{s.app}:</span> {s.steps}</li>
               ))}
             </ul>
@@ -137,12 +139,12 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
               <div className="truncate text-copy font-medium text-fg">{fileName}</div>
               <div className="text-ui text-muted">{passwordFileSummary(file, plan)}</div>
             </div>
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" className="h-8 w-44 shrink-0 text-copy" spellCheck={false} />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr('common.search')} className="h-8 w-44 shrink-0 text-copy" spellCheck={false} />
           </div>
           {there ? (
             <label className="ab-pill flex cursor-pointer items-center justify-between gap-3 rounded-control-lg border border-[var(--ab-hairline)] px-3.5 py-2.5">
-              <span className="text-copy text-fg">Replace the passwords of the {there.toLocaleString('en-US')} already in the Vault</span>
-              <Switch checked={replace} disabled={!!busy} onChange={setReplace} label="Replace the passwords already in the Vault" />
+              <span className="text-copy text-fg">{tr('vault.import.replaceN', { count: there.toLocaleString() })}</span>
+              <Switch checked={replace} disabled={!!busy} onChange={setReplace} label={tr('vault.import.replace')} />
             </label>
           ) : null}
           <div className="max-h-[320px] overflow-y-auto rounded-card border border-[var(--ab-hairline)]">
@@ -156,19 +158,19 @@ export function ImportPasswordsDialog({ items, where, onClose, onDone }: {
                   />
                   <span className={cn('min-w-0 flex-1', skipped && 'opacity-55')}>
                     <span className="block truncate text-copy text-fg">{r.login.name}</span>
-                    <span className="block truncate text-note text-muted">{[r.login.site, r.login.username].filter(Boolean).join(' · ') || 'No site or username'}</span>
+                    <span className="block truncate text-note text-muted">{[r.login.site, r.login.username].filter(Boolean).join(' · ') || tr('vault.import.noSite')}</span>
                   </span>
-                  {r.existing ? <span className="shrink-0 text-note text-muted">{replace ? 'Password replaced' : 'Already saved'}</span> : null}
+                  {r.existing ? <span className="shrink-0 text-note text-muted">{replace ? tr('vault.import.replaced') : tr('vault.import.already')}</span> : null}
                 </label>
               );
-            }) : <div className="px-3.5 py-6 text-center text-copy text-muted">Nothing matches “{query.trim()}”.</div>}
+            }) : <div className="px-3.5 py-6 text-center text-copy text-muted">{tr('vault.import.noMatch', { query: query.trim() })}</div>}
           </div>
           <div className="flex items-center justify-between gap-3 text-ui text-muted">
-            <span>{busy ? <span className="flex items-center gap-2"><Spinner size={13} />Sealing them in the Vault…</span> : `${loginsCount(picked.length)} picked`}</span>
+            <span>{busy ? <span className="flex items-center gap-2"><Spinner size={13} />{tr('vault.import.sealing')}</span> : tr('vault.import.picked', { logins: loginsCount(picked.length) })}</span>
             {!busy ? (
               <span className="flex gap-3">
-                <button type="button" className="hover:text-fg" onClick={() => setOff(new Set())}>Select all</button>
-                <button type="button" className="hover:text-fg" onClick={() => setOff(new Set(rows.map((x) => x.key)))}>Select none</button>
+                <button type="button" className="hover:text-fg" onClick={() => setOff(new Set())}>{tr('vault.import.selectAll')}</button>
+                <button type="button" className="hover:text-fg" onClick={() => setOff(new Set(rows.map((x) => x.key)))}>{tr('vault.import.selectNone')}</button>
               </span>
             ) : null}
           </div>

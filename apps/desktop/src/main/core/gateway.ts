@@ -41,6 +41,8 @@ import { ACTIVITY_METHODS } from './services/updateRestart';
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
+import { getLocale, isRtl } from '@appubot/chat-core';
+import { t } from './i18n';
 import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
 import { isLoopback, isTailscaleIp, normalizeIp } from './services/tailscale';
 import { FRAME_TIERS, addRtt, newLink, nextTier, type LinkState } from './liveFrames';
@@ -140,8 +142,6 @@ export function peerPolicy(rawIp: string | undefined, g: Settings['gateway'], cl
   return { ok: false, reason: g.allowLan ? 'only Tailscale and local-network peers are allowed' : 'only Tailscale peers are allowed' };
 }
 
-/** What a local-network peer that skipped the channel is told (an AppuBot from before it, or someone else on the Wi-Fi). */
-const SECURE_REQUIRED = 'On the same Wi-Fi AppuBot only talks over its encrypted connection. Update the AppuBot app on your phone, or connect over Tailscale.';
 
 /** A peer on the local network that didn't come through the channel: it may reach /api/health and SECURE_PATH only. */
 export function plainLan(peer: { route?: NetRoute; secure?: boolean }): boolean {
@@ -170,8 +170,6 @@ export function connectionRole(a: { kind: 'owner' | 'agent' | 'device'; role: Ro
   return a.kind === 'device' && a.role === 'owner' && !cloud ? 'full' : a.role;
 }
 
-/** What a cloud peer that skipped the channel is told. */
-const CLOUD_SECURE_REQUIRED = 'AppuBot Cloud only talks over its encrypted connection. Update the AppuBot app.';
 
 /** The paths a plain cloud peer may reach besides /api/health. */
 function cloudOpenPath(path: string): boolean {
@@ -255,12 +253,14 @@ function setMaxPayload(ws: WebSocket, bytes: number): void {
   if (r && typeof r._maxPayload === 'number') r._maxPayload = bytes;
 }
 
+const esc = (s: string): string => s.replace(/[<>&"]/g, '');
+
 /** Where an app sign-in lands when it ran in a browser (the Mac's in-app window closes before reaching it). */
 /** `app`: an app's own sign-in came back (its name, from AppuBot's own list); else Composio's. */
-const SIGNED_IN_PAGE = (ok: boolean, app?: string) => `<!doctype html><meta charset="utf-8"><title>AppuBot</title><meta name="color-scheme" content="light dark">
+const SIGNED_IN_PAGE = (ok: boolean, app?: string) => `<!doctype html><html lang="${getLocale()}" dir="${isRtl(getLocale()) ? 'rtl' : 'ltr'}"><meta charset="utf-8"><title>AppuBot</title><meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <body style="font:15px -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:90vh;margin:0"><div style="text-align:center;padding:0 24px">
-<h2 style="font-weight:500">${ok ? (app ? `${app.replace(/[<>&"]/g, '')} is connected` : 'Apps are ready') : app ? `${app.replace(/[<>&"]/g, '')} isn’t connected` : 'Not signed in'}</h2><p style="opacity:.65">${ok ? (app ? 'You can close this tab and go back to AppuBot.' : 'You can close this tab and go back to AppuBot to connect your apps.') : 'The sign-in did not finish. Try again from Apps in AppuBot.'}</p></div>`;
+<h2 style="font-weight:500">${esc(ok ? (app ? t('main.gateway.signedIn.connected', { app }) : t('main.gateway.signedIn.ready')) : app ? t('main.gateway.signedIn.notConnected', { app }) : t('main.gateway.signedIn.notSignedIn'))}</h2><p style="opacity:.65">${esc(ok ? (app ? t('main.gateway.signedIn.close') : t('main.gateway.signedIn.closeConnect')) : t('main.gateway.signedIn.retry'))}</p></div>`;
 
 export class Gateway {
   readonly app: Hono<Env>;
@@ -390,9 +390,9 @@ export class Gateway {
       const r = await this.checkPeer(c.env?.incoming?.socket?.remoteAddress, headers);
       if (!r.ok) return c.json({ error: `Forbidden: ${r.reason}` }, 403);
       // on the Wi-Fi a token, a pairing code or a file never goes in the clear: only through the channel
-      if (plainLan(r) && c.req.path !== '/api/health') return c.json({ error: SECURE_REQUIRED, code: 'secure_required' }, 403);
+      if (plainLan(r) && c.req.path !== '/api/health') return c.json({ error: t('main.gateway.secureRequired'), code: 'secure_required' }, 403);
       // the cloud's public port likewise, plus Telegram's webhook (checked by its own secret)
-      if (plainCloud(r) && !cloudOpenPath(c.req.path)) return c.json({ error: CLOUD_SECURE_REQUIRED, code: 'secure_required' }, 403);
+      if (plainCloud(r) && !cloudOpenPath(c.req.path)) return c.json({ error: t('main.gateway.cloudSecureRequired'), code: 'secure_required' }, 403);
       const ip = r.ip ?? (this.cloud && r.route === 'cloud' ? forwardedAddress(headers, c.env?.incoming?.socket?.remoteAddress) : normalizeIp(c.env?.incoming?.socket?.remoteAddress));
       c.set('ip', ip);
       c.set('pairKey', r.pairKey ?? (addressKey(ip) || ip));
@@ -435,13 +435,13 @@ export class Gateway {
     app.get('/connectors/signed-in', async (c) => {
       const name = this.ctx.s.connectors.signingIn(c.req.query('state'));
       const ok = await this.ctx.s.connectors.finish({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
-      return c.html(SIGNED_IN_PAGE(!!ok, name ?? 'The connector'));
+      return c.html(SIGNED_IN_PAGE(!!ok, name ?? t('main.gateway.signedIn.theConnector')));
     });
 
     // no token yet here: a few KB at most (a longer one is refused by its declared length, or as soon as it passes it)
     app.post('/api/pair', bodyLimit({ maxSize: PAIR_BODY_MAX, onError: (c) => c.json({ error: 'Pairing request too large' }, 413) }), async (c) => {
       // AppuBot Connect puts this route on the internet: a few tries per address, on top of the code's own five
-      if (!this.pairAllowed(c.get('pairKey'))) return c.json({ error: 'Too many pairing attempts from this address. Try again in a few minutes.' }, 429);
+      if (!this.pairAllowed(c.get('pairKey'))) return c.json({ error: t('main.gateway.pairTooMany') }, 429);
       const body = await c.req.json().catch(() => null);
       const [status, out] = await this.ctx.s.devices.pair(body, c.get('ip'), c.get('tsUser'), c.get('route'), c.get('pairKey'));
       if (status === 200) c.set('authed', true);
@@ -460,14 +460,14 @@ export class Gateway {
       const a = this.ctx.auth.verify(tokenOf(c), c.get('route'));
       if (a.kind === 'invalid' || a.kind === 'revoked') return c.json({ error: 'Unauthorized' }, 401);
       const declared = Number(c.req.header('content-length') ?? NaN);
-      if (declared > UPLOAD_MAX) return c.json({ error: 'File too large' }, 413);
+      if (declared > UPLOAD_MAX) return c.json({ error: t('main.gateway.fileTooLarge') }, 413);
       const files = this.ctx.s.files;
       const filePath = files.incomingPath();
       let form: UploadedForm;
       try {
         form = await readUploadForm(c.req.raw.body, c.req.header('content-type'), { filePath, maxSize: UPLOAD_MAX });
       } catch (e) {
-        if (e instanceof UploadError) return c.json({ error: e.status === 413 ? 'File too large' : e.message }, e.status);
+        if (e instanceof UploadError) return c.json({ error: e.status === 413 ? t('main.gateway.fileTooLarge') : e.message }, e.status);
         throw e;
       }
       const drop = () => rm(filePath, { force: true }).catch(() => undefined);
@@ -556,7 +556,7 @@ export class Gateway {
       const code = e instanceof RpcError ? e.code : 'internal';
       const status = code === 'forbidden' ? 403 : code === 'not_found' ? 404 : code === 'invalid_params' ? 400 : code === 'too_large' ? 413 : code === 'unavailable' ? 503 : 500;
       if (status >= 500) this.ctx.log.warn('mac link: a request failed', errMsg(e));
-      return c.json({ error: e instanceof RpcError ? e.message : 'That couldn’t be read.', code }, status);
+      return c.json({ error: e instanceof RpcError ? e.message : t('main.gateway.unreadable'), code }, status);
     };
     app.get(LINK_ROOTS_PATH, (c) => {
       if (!linked(c)) return c.json({ error: 'Unauthorized' }, 401);
@@ -776,7 +776,7 @@ export class Gateway {
     // each side must speak at least the other's oldest; a client that predates the range speaks only its own
     const match = protocolMatch({ version: f.protocolVersion, min: f.minProtocolVersion ?? f.protocolVersion }, { version: PROTOCOL_VERSION, min: MIN_PROTOCOL_VERSION });
     if (!match.ok) {
-      return this.helloError(conn, 'protocol_mismatch', match.update === 'client' ? 'This app is too old for AppuBot on this computer. Update the app.' : 'AppuBot on this computer is too old for this app. Update AppuBot.', {
+      return this.helloError(conn, 'protocol_mismatch', t(match.update === 'client' ? 'main.gateway.appTooOld' : 'main.gateway.computerTooOld'), {
         update: match.update, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, serverVersion: this.ctx.deps.version,
       });
     }
@@ -788,8 +788,8 @@ export class Gateway {
       });
     }
     const a = this.ctx.auth.verify(f.token || queryToken, conn.route);
-    if (a.kind === 'revoked') return this.helloError(conn, 'revoked', 'This device was removed from AppuBot. Pair again.');
-    if (a.kind === 'invalid') return this.helloError(conn, 'unauthorized', 'Invalid or expired token');
+    if (a.kind === 'revoked') return this.helloError(conn, 'revoked', t('main.gateway.removedPairAgain'));
+    if (a.kind === 'invalid') return this.helloError(conn, 'unauthorized', t('main.gateway.badToken'));
     conn.authed = true;
     setMaxPayload(conn.ws, MAX_PAYLOAD);
     conn.role = connectionRole(a, this.cloud);
@@ -1060,7 +1060,7 @@ export class Gateway {
   }
 
   disconnectDevice(deviceId: string): void {
-    for (const c of this.conns) if (c.deviceId === deviceId) { this.helloError(c, 'revoked', 'This device was removed from AppuBot.'); this.dropOutbox(c); this.conns.delete(c); }
+    for (const c of this.conns) if (c.deviceId === deviceId) { this.helloError(c, 'revoked', t('main.gateway.removed')); this.dropOutbox(c); this.conns.delete(c); }
   }
 
   /**

@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useTransform, type Transition } from 'motion/react';
 import { cn } from '../ui/cn';
+import { t, useLocale } from '../../lib/i18n';
 
 const HINGE = '3px 6px';
 const LID_OPEN = -35;
@@ -87,7 +88,8 @@ export type DeleteButtonProps = Omit<ComponentProps<'div'>, 'onAnimationStart' |
   busy?: boolean;
 };
 
-export function DeleteButton({ className, onConfirm, onCancel, size = 32, label = 'Delete', busy = false, ...props }: DeleteButtonProps) {
+export function DeleteButton({ className, onConfirm, onCancel, size = 32, label = t('common.delete'), busy = false, ...props }: DeleteButtonProps) {
+  useLocale();
   const reduced = useReducedMotion() ?? false;
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
@@ -194,22 +196,22 @@ export function DeleteButton({ className, onConfirm, onCancel, size = 32, label 
         </AnimatePresence>
       </motion.button>
 
-      <span role="status" aria-live="polite" className="sr-only">{status === 'deleted' ? 'Deleted' : status === 'kept' ? 'Kept' : ''}</span>
+      <span role="status" aria-live="polite" className="sr-only">{status === 'deleted' ? t('ui.delete.deleted') : status === 'kept' ? t('ui.delete.kept') : ''}</span>
 
       <AnimatePresence>
         {open && (
           <motion.div
             key="panel"
             style={{ width: panel, borderRadius: radius }}
-            className={cn('squircle absolute inset-y-0 right-0 flex items-center justify-center gap-1.5', RECESS)}
+            className={cn('squircle absolute inset-y-0 end-0 flex items-center justify-center gap-1.5', RECESS)}
             variants={reduced ? undefined : panelMotion}
             initial="hidden" animate="shown" exit="hidden"
           >
-            <span aria-hidden className={cn('absolute -left-1 top-1/2 z-20 h-2 w-1 -translate-y-1/2 [clip-path:polygon(100%_0,0_50%,100%_100%)]', RECESS)} />
-            <Circle label={`${label}: yes`} edge={circle} onClick={() => resolve('deleted')}>
+            <span aria-hidden className={cn('absolute -start-1 top-1/2 z-20 h-2 w-1 -translate-y-1/2 [clip-path:polygon(100%_0,0_50%,100%_100%)]', RECESS)} />
+            <Circle label={t('ui.delete.yes', { label })} edge={circle} onClick={() => resolve('deleted')}>
               <path d="M4 12.5 9.5 18 20 7" stroke={ACCENT} />
             </Circle>
-            <Circle label="Cancel" edge={circle} onClick={() => resolve('kept')}>
+            <Circle label={t('common.cancel')} edge={circle} onClick={() => resolve('kept')}>
               <path d="M6 6 18 18M18 6 6 18" />
             </Circle>
           </motion.div>

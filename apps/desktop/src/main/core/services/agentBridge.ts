@@ -10,13 +10,16 @@ import type { CoreCtx } from '../context';
 import { mimeFromName, notFound, RpcError } from '../util';
 import { cleanBotName } from './bots';
 import { validateCron } from './routines';
+import { machineParams, t } from '../i18n';
 
 /** Images a page may build in: each, and all together. */
 const PAGE_IMAGE_MAX = 8 * 1024 * 1024;
 const PAGE_IMAGES_TOTAL = 24 * 1024 * 1024;
 
-const ALLOW = 'Allow';
-const DONT_ALLOW = "Don't allow";
+const ALLOW = (): string => t('main.vault.allow');
+const DONT_ALLOW = (): string => t('main.vault.dontAllow');
+/** An answer in words that allows: the card's own button, or "Allow" from a device in English. */
+const allows = (answer: string | null | undefined): boolean => !!answer && [ALLOW(), 'Allow'].some((w) => w.toLowerCase() === answer.trim().toLowerCase());
 /** the longest job / instructions a bot may propose for another bot: the user reviews all of it, so it must fit on screen */
 const STEER_MAX = { job: 300, instructions: 4000 } as const;
 /** the biggest file `transcribe_audio` reads (a video's sound included) */
@@ -106,12 +109,13 @@ export class AgentBridgeService {
     const questionId = newId('q');
     const part: QuestionPart = { type: 'question', questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) };
     const { messageId, partIndex } = this.ctx.s.chat.appendPart(a.threadId, part);
-    const what = q.form?.kind === 'vault' ? 'needs something from your Vault'
-      : q.form?.kind === 'app' ? `needs ${q.form.app?.name ?? 'an app'}`
-        : q.form?.kind === 'telegram' ? 'wants to connect Telegram'
-          : q.form?.kind === 'routine' ? (q.form.routine?.action === 'update' ? 'proposes a change to a routine' : 'proposes a routine')
-            : q.form?.kind === 'bot' ? (q.form.bot?.action === 'create' ? 'wants to make a new bot' : 'wants to change a bot')
-              : q.form ? 'needs a few details' : 'has a question';
+    const who = { name: bot.name };
+    const title = q.form?.kind === 'vault' ? t('notify.question.vault', who)
+      : q.form?.kind === 'app' ? (q.form.app?.name ? t('notify.question.app', { ...who, app: q.form.app.name }) : t('notify.question.anApp', who))
+        : q.form?.kind === 'telegram' ? t('notify.question.telegram', who)
+          : q.form?.kind === 'routine' ? t(q.form.routine?.action === 'update' ? 'notify.question.routineChange' : 'notify.question.routine', who)
+            : q.form?.kind === 'bot' ? t(q.form.bot?.action === 'create' ? 'notify.question.newBot' : 'notify.question.changeBot', who)
+              : t(q.form ? 'notify.question.form' : 'notify.question.question', who);
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.finish(questionId, null), Math.max(5, Math.min(timeoutSec, 3600)) * 1000);
       this.questions.set(questionId, { threadId: a.threadId, messageId, partIndex, part, resolve, timer, onSubmit });
@@ -119,7 +123,7 @@ export class AgentBridgeService {
       this.ctx.s.chat.setWaiting(a.threadId, true);
       this.ctx.bus.emit('question.asked', { threadId: a.threadId, messageId, questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) });
       this.ctx.s.notifications.notify({
-        title: `${bot.name} ${what}`, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question',
+        title, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question',
         push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: q.question },
       });
     });
@@ -136,10 +140,10 @@ export class AgentBridgeService {
     const q = this.questions.get(questionId);
     if (!q) throw notFound('Question', questionId);
     if (q.part.form?.kind === 'vault') {
-      throw new RpcError('form_required', 'Fill this in on its card in the chat: what you type there goes straight into your Vault, never to the bot. Update AppuBot if the card has no fields.');
+      throw new RpcError('form_required', t('main.agentBridge.vaultOnCard'));
     }
     if (q.part.form?.kind === 'telegram') {
-      throw new RpcError('form_required', 'Paste the token on its card in AppuBot on your computer: it stays there, never in the chat. Update AppuBot if the card has no field.');
+      throw new RpcError('form_required', t('main.agentBridge.tokenOnCard'));
     }
     this.finish(questionId, { answer });
     return { ok: true };
@@ -183,10 +187,10 @@ export class AgentBridgeService {
       const id = fileValueId(v);
       if (id) {
         const rec = this.ctx.s.files.record(id);
-        if (!rec) throw new RpcError('invalid_params', `${f.label}: that file is no longer here. Pick it again.`, { problems: { [f.id]: 'Pick it again' } });
+        if (!rec) throw new RpcError('invalid_params', t('main.agentBridge.fileGone', { label: f.label }), { problems: { [f.id]: t('main.agentBridge.pickAgain') } });
         out[f.id] = rec.path ?? rec.storedPath;
       } else if (role !== 'owner') {
-        throw new RpcError('forbidden', `${f.label}: pick the file on this device (a path is only taken from the computer itself).`, { problems: { [f.id]: 'Pick a file' } });
+        throw new RpcError('forbidden', t('main.agentBridge.pickHere', { label: f.label }), { problems: { [f.id]: t('main.agentBridge.pickFile') } });
       }
     }
     return out;
@@ -440,9 +444,9 @@ export class AgentBridgeService {
     const me = this.bot(a);
     const members = [...new Set(p.botIds)].map((id) => this.ctx.s.bots.require(id));
     const lead = p.leadId ? this.ctx.s.bots.require(p.leadId) : members.find((b) => b.chief);
-    const lines = [`${me.name} wants to make a group, ${p.name.trim()}:`, '', `Members: ${members.map((b) => b.name).join(', ')}`, lead ? `Lead: ${lead.name}` : 'No lead: the user\'s messages go to every member'];
-    const { answer } = await this.ask(a, lines.join('\n'), [ALLOW, DONT_ALLOW], 600);
-    if (answer?.trim().toLowerCase() !== ALLOW.toLowerCase()) throw new RpcError('forbidden', `${answer === null ? "The user didn't answer" : "The user didn't allow it"}, so the group was not made`);
+    const lines = [t('main.agentBridge.makeGroup', { name: me.name, group: p.name.trim() }), '', t('main.agentBridge.members', { names: members.map((b) => b.name).join(', ') }), lead ? t('main.agentBridge.lead', { name: lead.name }) : t('main.agentBridge.noLead')];
+    const { answer } = await this.ask(a, lines.join('\n'), [ALLOW(), DONT_ALLOW()], 600);
+    if (!allows(answer)) throw new RpcError('forbidden', `${answer === null ? "The user didn't answer" : "The user didn't allow it"}, so the group was not made`);
     return this.ctx.s.groups.create({ name: p.name, botIds: members.map((b) => b.id), ...(p.leadId ? { leadId: p.leadId } : {}) });
   }
 
@@ -487,7 +491,7 @@ export class AgentBridgeService {
    */
   private async allowCard<T>(a: AgentContext, question: string, form: QuestionForm, what: string, read: (values: FormValues) => T, done: (r: T) => string): Promise<T | null> {
     let got: { value: T } | undefined;
-    const o = await this.open(a, { question, options: [ALLOW, DONT_ALLOW], form }, 600, (sub) => {
+    const o = await this.open(a, { question, options: [ALLOW(), DONT_ALLOW()], form }, 600, (sub) => {
       const values = cleanFormValues(form.fields, sub.values);
       const problems = formProblems(form, values);
       const first = Object.keys(problems)[0];
@@ -497,7 +501,7 @@ export class AgentBridgeService {
       return { answer: done(value), values };
     });
     if (got) return got.value;
-    if (o?.answer?.trim().toLowerCase() === ALLOW.toLowerCase() && !o.declined) return null;
+    if (o && allows(o.answer) && !o.declined) return null;
     throw new RpcError('forbidden', `${o === null ? "The user didn't answer" : "The user didn't allow it"}, so ${what} was not saved`);
   }
 
@@ -515,12 +519,12 @@ export class AgentBridgeService {
     const form: QuestionForm = { kind: 'goal', fields: goalCardFields(p.objective, maxTurns), goal: { objective: p.objective, maxTurns, ...(p.hours ? { hours: p.hours } : {}) } };
     const read = (v: FormValues) => {
       const objective = String(v.objective ?? '').trim();
-      if (!objective) throw new RpcError('invalid_params', 'The goal needs a few words', { problems: { objective: 'Say what it should get done' } });
+      if (!objective) throw new RpcError('invalid_params', t('main.agentBridge.goalWords'), { problems: { objective: t('main.agentBridge.goalSay') } });
       const n = Math.round(Number(v.turns));
-      if (!Number.isFinite(n) || n < 1 || n > GOAL_TURNS_MAX) throw new RpcError('invalid_params', `Turns: 1 to ${GOAL_TURNS_MAX}`, { problems: { turns: `1 to ${GOAL_TURNS_MAX}` } });
+      if (!Number.isFinite(n) || n < 1 || n > GOAL_TURNS_MAX) throw new RpcError('invalid_params', t('main.agentBridge.turnsRange', { max: GOAL_TURNS_MAX }), { problems: { turns: t('main.agentBridge.range', { max: GOAL_TURNS_MAX }) } });
       return { objective, maxTurns: n };
     };
-    const picked = await this.allowCard(a, 'Work on this until it’s done?', form, 'the goal', read, (r) => `Allowed: up to ${r.maxTurns} turns`);
+    const picked = await this.allowCard(a, t('main.agentBridge.goalQuestion'), form, 'the goal', read, (r) => `Allowed: up to ${r.maxTurns} turns`);
     const goal = this.ctx.s.goals.start(a.threadId, picked?.objective ?? p.objective, picked?.maxTurns ?? maxTurns, p.hours);
     return { goal };
   }
@@ -539,12 +543,12 @@ export class AgentBridgeService {
     const form: QuestionForm = { kind: 'goal', fields: goalCardFields(p.objective, maxTurns, 'messages'), goal: { objective: p.objective, maxTurns, ...(p.hours ? { hours: p.hours } : {}) } };
     const read = (v: FormValues) => {
       const objective = String(v.objective ?? '').trim();
-      if (!objective) throw new RpcError('invalid_params', 'The goal needs a few words', { problems: { objective: 'Say what the group should get done' } });
+      if (!objective) throw new RpcError('invalid_params', t('main.agentBridge.goalWords'), { problems: { objective: t('main.agentBridge.groupGoalSay') } });
       const n = Math.round(Number(v.turns));
-      if (!Number.isFinite(n) || n < 1 || n > GOAL_TURNS_MAX) throw new RpcError('invalid_params', `Messages: 1 to ${GOAL_TURNS_MAX}`, { problems: { turns: `1 to ${GOAL_TURNS_MAX}` } });
+      if (!Number.isFinite(n) || n < 1 || n > GOAL_TURNS_MAX) throw new RpcError('invalid_params', t('main.agentBridge.messagesRange', { max: GOAL_TURNS_MAX }), { problems: { turns: t('main.agentBridge.range', { max: GOAL_TURNS_MAX }) } });
       return { objective, maxTurns: n };
     };
-    const picked = await this.allowCard(a, `Let ${g.name} work on this until it’s done?`, form, 'the goal', read, (r) => `Allowed: up to ${r.maxTurns} messages`);
+    const picked = await this.allowCard(a, t('main.agentBridge.groupGoalQuestion', { name: g.name }), form, 'the goal', read, (r) => `Allowed: up to ${r.maxTurns} messages`);
     return { goal: groups.startGoal(groupId, chatId, picked?.objective ?? p.objective, picked?.maxTurns ?? maxTurns, p.hours) };
   }
 
@@ -617,31 +621,30 @@ export class AgentBridgeService {
 
     const other = bot.id !== a.botId;
     const changes: FormChange[] = [];
-    const none = (t: string | undefined) => t?.trim() || '(none)';
-    if (other && p.name !== undefined && p.name !== bot.name) changes.push({ label: 'Name', value: p.name, was: bot.name, grants: false });
-    if (other && p.job !== undefined && p.job !== bot.job) changes.push({ label: 'Job', value: none(p.job), was: none(bot.job), grants: false });
-    if (other && p.instructions !== undefined && p.instructions !== bot.instructions) changes.push({ label: 'Instructions', value: none(p.instructions), was: none(bot.instructions), grants: false });
-    if (p.computerUse === true && !bot.computerUse) changes.push({ label: 'Computer use', value: `On: this ${machineName(process.platform)}'s apps, mouse and keyboard`, was: 'Off', grants: true });
+    const none = (s: string | undefined) => s?.trim() || t('main.agentBridge.none');
+    if (other && p.name !== undefined && p.name !== bot.name) changes.push({ label: t('main.agentBridge.label.name'), value: p.name, was: bot.name, grants: false });
+    if (other && p.job !== undefined && p.job !== bot.job) changes.push({ label: t('main.agentBridge.label.job'), value: none(p.job), was: none(bot.job), grants: false });
+    if (other && p.instructions !== undefined && p.instructions !== bot.instructions) changes.push({ label: t('main.agentBridge.label.instructions'), value: none(p.instructions), was: none(bot.instructions), grants: false });
+    if (p.computerUse === true && !bot.computerUse) changes.push({ label: t('main.agentBridge.label.computerUse'), value: t('main.agentBridge.computerUseOn', machineParams()), was: t('main.agentBridge.off'), grants: true });
     const appsOn = appsTurnOn.filter((slug) => !appOn(bot, slug));
-    if (appsOn.length) changes.push({ label: 'Apps', value: appsOn.map((slug) => this.ctx.s.composio.appName(slug)).join(', '), grants: true });
+    if (appsOn.length) changes.push({ label: t('main.agentBridge.label.apps'), value: appsOn.map((slug) => this.ctx.s.composio.appName(slug)).join(', '), grants: true });
     if (p.modeId !== undefined && permissionChoice(bot.providerId, p.modeId) === 'bypassPermissions' && permissionChoice(bot.providerId, bot.modeId) !== 'bypassPermissions') {
-      changes.push({ label: 'Permissions', value: 'Full access: runs everything without asking', was: 'Approve for me', grants: true });
+      changes.push({ label: t('main.agentBridge.label.permissions'), value: t('main.agentBridge.fullAccess'), was: t('main.agentBridge.approveForMe'), grants: true });
     }
-    if (p.providerId !== undefined && p.providerId !== bot.providerId) changes.push({ label: 'Runs on', value: this.agentName(p.providerId), was: this.agentName(bot.providerId), grants: true });
-    if (p.chief === true && !bot.chief) changes.push({ label: 'Chief', value: 'Yes: messages every bot at once and leads its groups', was: 'No', grants: true });
+    if (p.providerId !== undefined && p.providerId !== bot.providerId) changes.push({ label: t('main.agentBridge.label.runsOn'), value: this.agentName(p.providerId), was: this.agentName(bot.providerId), grants: true });
+    if (p.chief === true && !bot.chief) changes.push({ label: t('main.agentBridge.label.chief'), value: t('main.agentBridge.chiefYes'), was: t('main.agentBridge.no'), grants: true });
     if (changes.length) {
       if ((p.job?.trim().length ?? 0) > STEER_MAX.job || (p.instructions?.trim().length ?? 0) > STEER_MAX.instructions) {
         throw new RpcError('invalid_params', `Too long for the user to review: keep a job under ${STEER_MAX.job} characters and instructions under ${STEER_MAX.instructions}`);
       }
-      const who = other ? `${bot.name}` : 'itself';
       // a card with each change as a row (what it was, what it becomes, a shield on what grants power); the words say
       // the same for notifications, Telegram and older apps
-      const lines = changes.map((c) => `• ${c.label}: ${c.value}${c.was ? ` (was ${c.was})` : ''}`);
+      const lines = changes.map((c) => `• ${c.label}: ${c.value}${c.was ? ` ${t('main.agentBridge.was', { was: c.was })}` : ''}`);
       const form: QuestionForm = {
         kind: 'bot', fields: [],
         bot: { action: 'update', name: p.name ?? bot.name, color: p.color ?? bot.color, shape: p.shape ?? bot.shape, ...(bot.characterId ? { characterId: p.characterId ?? bot.characterId } : {}), self: !other, changes },
       };
-      await this.allowCard(a, [`${this.bot(a).name} wants to change ${who}:`, '', ...lines].join('\n'), form, `this update to ${bot.name}`, () => undefined, () => 'Allowed');
+      await this.allowCard(a, [other ? t('main.agentBridge.changeBot', { name: this.bot(a).name, bot: bot.name }) : t('main.agentBridge.changeItself', { name: this.bot(a).name }), '', ...lines].join('\n'), form, `this update to ${bot.name}`, () => undefined, () => 'Allowed');
     }
     return this.detail(a, this.ctx.s.bots.update(bot.id, p));
   }
@@ -659,11 +662,11 @@ export class AgentBridgeService {
     if (p.computerUse === true) noComputerUseHere();
     const computerUse = p.computerUse ?? false;
     const lines = [
-      `${this.bot(a).name} wants to make a new bot, ${name}.`, '',
-      `Runs on: ${this.agentName(providerId)}`,
-      `Computer use: ${computerUse ? 'on' : 'off'}`,
-      ...(p.job?.trim() ? ['', `Job: ${p.job.trim()}`] : []),
-      ...(p.instructions?.trim() ? ['', 'Instructions:', p.instructions.trim()] : []),
+      t('main.agentBridge.newBot', { name: this.bot(a).name, bot: name }), '',
+      t('main.agentBridge.runsOnLine', { agent: this.agentName(providerId) }),
+      t(computerUse ? 'main.agentBridge.computerUseOnLine' : 'main.agentBridge.computerUseOffLine'),
+      ...(p.job?.trim() ? ['', t('main.agentBridge.jobLine', { job: p.job.trim() })] : []),
+      ...(p.instructions?.trim() ? ['', t('main.agentBridge.instructionsLine'), p.instructions.trim()] : []),
     ];
     // a card: the bot as it would look, its setup as rows, and its name a field the user may change before allowing it
     const look = p.color && p.shape ? { color: p.color, shape: p.shape } : {};
@@ -676,7 +679,7 @@ export class AgentBridgeService {
     };
     const picked = await this.allowCard(a, lines.join('\n'), form, `the new bot ${name}`, (values) => {
       const n = cleanBotName(typeof values.name === 'string' ? values.name : '');
-      if (!n) throw new RpcError('invalid_params', 'Name: a bot needs a name', { problems: { name: 'Required' } });
+      if (!n) throw new RpcError('invalid_params', t('main.agentBridge.nameNeeded'), { problems: { name: t('main.agentBridge.required') } });
       return n;
     }, (n) => `Allowed: ${n}`);
     const bot = this.ctx.s.bots.create({ ...p, name: picked ?? name, providerId, computerUse }, { ...(this.bot(a).memberId ? { memberId: this.bot(a).memberId } : {}) });
@@ -715,13 +718,14 @@ export class AgentBridgeService {
       fields: routineFormFields({ name: p.name.trim(), schedule: p.schedule, deliverTo }),
       routine: { prompt, schedule: p.schedule, action: 'create', changes: [], ...(bot.id === a.botId ? {} : { forBot: bot.name }) },
     };
-    const question = `${this.bot(a).name} wants to set up a routine${bot.id === a.botId ? '' : ` for ${bot.name}`}: ${p.name.trim()} (${cronToHuman(p.schedule)})`;
+    const routine = { name: this.bot(a).name, routine: p.name.trim(), when: cronToHuman(p.schedule) };
+    const question = bot.id === a.botId ? t('main.agentBridge.newRoutine', routine) : t('main.agentBridge.newRoutineFor', { ...routine, bot: bot.name });
     let made: ReturnType<typeof this.ctx.s.routines.create> | undefined;
     const create = (o: { name: string; schedule: string; deliverTo: 'notify' | 'thread' }) => {
       made = this.ctx.s.routines.create({ botId: bot.id, name: o.name, prompt, schedule: o.schedule, deliverTo: o.deliverTo, ...(p.enabled !== undefined ? { enabled: p.enabled } : {}) });
       return made;
     };
-    const o = await this.open(a, { question, options: [ALLOW, DONT_ALLOW], form }, 600, (sub) => {
+    const o = await this.open(a, { question, options: [ALLOW(), DONT_ALLOW()], form }, 600, (sub) => {
       const values = cleanFormValues(form.fields, sub.values);
       const read = routineFormSpec(values);
       if ('problems' in read) {
@@ -729,13 +733,13 @@ export class AgentBridgeService {
         throw new RpcError('invalid_params', `${form.fields.find((f) => f.id === first)?.label ?? first}: ${read.problems[first]}`, { problems: read.problems });
       }
       const schedule = routineFormCron(read.spec);
-      if (!validateCron(schedule)) throw new RpcError('invalid_params', 'Schedule: this never runs', { problems: { cron: 'Never runs' } });
+      if (!validateCron(schedule)) throw new RpcError('invalid_params', t('main.agentBridge.neverRuns'), { problems: { cron: t('main.agentBridge.neverRunsShort') } });
       const r = create({ name: read.name, schedule, deliverTo: read.deliverTo });
       return { answer: `Allowed: ${r.name}, ${cronToHuman(r.schedule)}`, values };
     });
     if (!made) {
       // in words (Telegram's buttons, an older app): "Allow" takes the routine as proposed
-      if (o?.answer?.trim().toLowerCase() === ALLOW.toLowerCase() && !o.declined) create({ name: p.name.trim(), schedule: p.schedule, deliverTo });
+      if (o && allows(o.answer) && !o.declined) create({ name: p.name.trim(), schedule: p.schedule, deliverTo });
       else throw new RpcError('forbidden', `${o === null ? "The user didn't answer" : "The user didn't allow it"}, so the routine ${p.name.trim()} was not set up. Don't set it up another way.`);
     }
     return this.withWhen(made!);
@@ -751,9 +755,9 @@ export class AgentBridgeService {
     if (patch.prompt !== undefined && patch.prompt.length > STEER_MAX.instructions) throw new RpcError('invalid_params', `Keep the prompt under ${STEER_MAX.instructions} characters so the user can review it`);
     const prompt = patch.prompt?.trim();
     const changes: FormChange[] = [];
-    if (prompt !== undefined && prompt !== r.prompt) changes.push({ label: 'It will send', value: prompt, was: r.prompt, grants: false });
-    if (patch.schedule !== undefined && patch.schedule.trim() !== r.schedule) changes.push({ label: 'When', value: cronToHuman(patch.schedule), was: cronToHuman(r.schedule), grants: false });
-    if (patch.enabled === true && !r.enabled) changes.push({ label: 'Turned on', value: 'On', was: 'Off', grants: false });
+    if (prompt !== undefined && prompt !== r.prompt) changes.push({ label: t('main.agentBridge.label.willSend'), value: prompt, was: r.prompt, grants: false });
+    if (patch.schedule !== undefined && patch.schedule.trim() !== r.schedule) changes.push({ label: t('main.agentBridge.label.when'), value: cronToHuman(patch.schedule), was: cronToHuman(r.schedule), grants: false });
+    if (patch.enabled === true && !r.enabled) changes.push({ label: t('main.agentBridge.label.turnedOn'), value: t('main.agentBridge.on'), was: t('main.agentBridge.off'), grants: false });
     let adjusted: Partial<typeof patch> = {};
     if (changes.length) {
       // the same card as a new routine's, with the change's rows: the user may adjust the new schedule before allowing
@@ -765,15 +769,15 @@ export class AgentBridgeService {
         fields: routineFormFields({ name: patch.name ?? r.name, schedule, deliverTo: patch.deliverTo ?? r.deliverTo }),
         routine: { prompt: prompt ?? r.prompt, schedule, action: 'update', changes, ...(bot && bot.id !== a.botId ? { forBot: bot.name } : {}) },
       };
-      const lines = changes.map((c) => `• ${c.label}: ${c.value}${c.was ? ` (was ${c.was})` : ''}`);
-      const got = await this.allowCard(a, [`${this.bot(a).name} wants to change the routine ${r.name}:`, '', ...lines].join('\n'), form, `this change to ${r.name}`, (values) => {
+      const lines = changes.map((c) => `• ${c.label}: ${c.value}${c.was ? ` ${t('main.agentBridge.was', { was: c.was })}` : ''}`);
+      const got = await this.allowCard(a, [t('main.agentBridge.changeRoutine', { name: this.bot(a).name, routine: r.name }), '', ...lines].join('\n'), form, `this change to ${r.name}`, (values) => {
         const read = routineFormSpec(values);
         if ('problems' in read) {
           const first = Object.keys(read.problems)[0]!;
           throw new RpcError('invalid_params', `${form.fields.find((f) => f.id === first)?.label ?? first}: ${read.problems[first]}`, { problems: read.problems });
         }
         const cron = routineFormCron(read.spec);
-        if (!validateCron(cron)) throw new RpcError('invalid_params', 'Schedule: this never runs', { problems: { cron: 'Never runs' } });
+        if (!validateCron(cron)) throw new RpcError('invalid_params', t('main.agentBridge.neverRuns'), { problems: { cron: t('main.agentBridge.neverRunsShort') } });
         return { name: read.name, schedule: cron, deliverTo: read.deliverTo };
       }, (o) => `Allowed: ${o.name}, ${cronToHuman(o.schedule)}`);
       if (got) adjusted = got;

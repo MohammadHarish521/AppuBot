@@ -7,6 +7,7 @@
  * is found first and nothing here runs (`FreeAgentService` only installs where none is found).
  */
 import { agentBuild, installNativeAgent, linkFor, programIn, type NativeInstallOptions, type NativeInstallResult } from './nativeInstall';
+import { t } from '../i18n';
 
 export { openCodePackage, packageUrl, readPackageRecord, type PackageRecord } from './nativeInstall';
 
@@ -22,7 +23,7 @@ export const linkPath = (home: string, platform: NodeJS.Platform = process.platf
 /** Download, check, unpack and link OpenCode. Never throws: a failure says why in `output`. */
 export async function installFreeAgent(o: FreeAgentInstallOptions): Promise<FreeAgentInstallResult> {
   if (!agentBuild('opencode', o.platform ?? process.platform, o.arch ?? process.arch)) {
-    return { ok: false, output: `OpenCode has no build for this computer (${o.platform ?? process.platform} ${o.arch ?? process.arch}).` };
+    return { ok: false, output: t('main.nativeInstall.noBuild', { name: 'OpenCode', platform: `${o.platform ?? process.platform} ${o.arch ?? process.arch}` }) };
   }
   return installNativeAgent('opencode', o);
 }

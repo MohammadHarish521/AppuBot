@@ -25,6 +25,7 @@ import {
   type CodexState, type PiState, type UsageRecord,
 } from './usageLogs';
 import { loadSqlite, openCodeDatabases, readCopilotDb, readOpenCodeDb, readOpenCodeLegacy } from './usageSqlite';
+import { t } from '../i18n';
 
 /** agents whose logs are files of lines, read as they grow */
 type LogKind = 'claude' | 'codex' | 'grok' | 'pi' | 'gemini';
@@ -181,7 +182,7 @@ export class UsageService {
       const p = providers.find((x) => x.id === b.id);
       const name = p?.name ?? b.name;
       const hasProfiles = providers.some((x) => x.profile?.of === b.id);
-      all.push({ id: b.id, kind: b.kind, dir: b.dir, name: hasProfiles ? `${name} · ${p?.profileName ?? 'Main'}` : name });
+      all.push({ id: b.id, kind: b.kind, dir: b.dir, name: hasProfiles ? `${name} · ${p?.profileName ?? t('main.usage.mainProfile')}` : name });
       for (const x of providers) {
         if (x.profile?.of !== b.id) continue;
         all.push({ id: x.id, kind: b.kind, name: x.name, dir: join(x.profile.home, b.kind === 'claude' ? 'projects' : 'sessions') });

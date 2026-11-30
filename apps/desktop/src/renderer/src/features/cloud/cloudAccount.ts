@@ -11,7 +11,8 @@ import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
 import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
-import { YOUR_COMPUTER_CAP, teamComputerLong } from './names';
+import { t } from '../../lib/i18n';
+import { teamComputerLong, yourComputerCap } from './names';
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
 
 export type CloudMethod = keyof typeof CloudGatewayMethods;
@@ -101,11 +102,11 @@ async function act<T>(key: string, errorTitle: string, fn: () => Promise<T>): Pr
 
 /** The browser sign-in (PKCE): the Mac opens the page; main finishes it when the browser comes back (`appubot://cloud/signed-in`, electron/cloudLinks.ts). */
 export function signInToCloud(): Promise<unknown> {
-  return act('signIn', 'Couldn’t start signing in', () => cloudCall('cloudAccount.signIn', {}));
+  return act('signIn', t('cloud.account.err.signIn'), () => cloudCall('cloudAccount.signIn', {}));
 }
 
 export async function signOutOfCloud(): Promise<void> {
-  const ok = await act('signOut', 'Couldn’t sign out', () => cloudCall('cloudAccount.signOut', {}));
+  const ok = await act('signOut', t('cloud.account.err.signOut'), () => cloudCall('cloudAccount.signOut', {}));
   if (ok) await loadCloud();
 }
 
@@ -122,7 +123,7 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
     await signInToCloud();
     return;
   }
-  const r = await act('checkout', 'Couldn’t open the checkout', () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}), ...(discount ? { code: discount } : {}) }));
+  const r = await act('checkout', t('cloud.account.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}), ...(discount ? { code: discount } : {}) }));
   if (r) await native().openExternal(r.checkoutUrl);
 }
 
@@ -141,26 +142,26 @@ useCloud.subscribe((st, before) => {
 
 /** What a plan change would do (the charge now, when it applies, the computer's size; a team's seats). */
 export function previewPlanChange(plan: CloudPlanId, interval: CloudInterval, team?: string, seats?: number): Promise<CloudPlanChangePreview | undefined> {
-  return act(busyKey('previewPlanChange', team), 'Couldn’t read the plan change', () => cloudCall('cloudAccount.previewPlanChange', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }));
+  return act(busyKey('previewPlanChange', team), t('cloud.account.err.preview'), () => cloudCall('cloudAccount.previewPlanChange', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }));
 }
 
 /** Change the plan: an upgrade (or more seats) applies now, a downgrade (or fewer seats) at the period's end. */
 export async function changePlan(plan: CloudPlanId, interval: CloudInterval, team?: string, seats?: number): Promise<CloudPlanChangeResponse | undefined> {
-  const r = await act(busyKey('changePlan', team), team && seats ? 'Couldn’t change the seats' : 'Couldn’t change the plan', () => cloudCall('cloudAccount.changePlan', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }, { timeoutMs: 60_000 }));
+  const r = await act(busyKey('changePlan', team), team && seats ? t('cloud.account.err.seats') : t('cloud.account.err.plan'), () => cloudCall('cloudAccount.changePlan', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }, { timeoutMs: 60_000 }));
   if (r) await loadCloud();
   return r;
 }
 
 /** Call a scheduled downgrade off. */
 export async function cancelPlanChange(team?: string): Promise<boolean> {
-  const r = await act(busyKey('cancelPlanChange', team), 'Couldn’t keep the plan', () => cloudCall('cloudAccount.cancelPlanChange', target(team)));
+  const r = await act(busyKey('cancelPlanChange', team), t('cloud.account.err.keepPlan'), () => cloudCall('cloudAccount.cancelPlanChange', target(team)));
   if (r) await loadCloud();
   return !!r;
 }
 
 /** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
 export async function openBilling(team?: string): Promise<void> {
-  const r = await act(busyKey('portal', team), 'Couldn’t open billing', () => cloudCall('cloudAccount.portal', target(team)));
+  const r = await act(busyKey('portal', team), t('cloud.account.err.billing'), () => cloudCall('cloudAccount.portal', target(team)));
   if (r) await native().openExternal(r.url);
 }
 
@@ -176,16 +177,16 @@ function takeComputer(computer: CloudAccountView['computer'], team?: string): vo
 
 /** Wakes the computer now (refused on hold or after the plan ended: the toast says why). */
 export async function startCloud(team?: string): Promise<void> {
-  takeComputer(await act(busyKey('start', team), 'Couldn’t start your AppuBot computer', () => cloudCall('cloudAccount.start', target(team))), team);
+  takeComputer(await act(busyKey('start', team), t('cloud.account.err.start'), () => cloudCall('cloudAccount.start', target(team))), team);
 }
 
 /** A 60 s signed link to the cloud's desktop (Open desktop). */
 export function desktopLink(team?: string): Promise<CloudDesktopLink | undefined> {
-  return act(busyKey('desktop', team), 'Couldn’t open its desktop', () => cloudCall('cloudAccount.desktopLink', target(team)));
+  return act(busyKey('desktop', team), t('cloud.account.err.desktop'), () => cloudCall('cloudAccount.desktopLink', target(team)));
 }
 
 export function accessLog(team?: string): Promise<CloudAccessLog | undefined> {
-  return act(busyKey('accessLog', team), 'Couldn’t read the access log', () => cloudCall('cloudAccount.accessLog', target(team)));
+  return act(busyKey('accessLog', team), t('cloud.account.err.accessLog'), () => cloudCall('cloudAccount.accessLog', target(team)));
 }
 
 /** Pairs this Mac with a cloud computer (the core does it through the backend; a team's as this person). */
@@ -206,7 +207,7 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
     }
-    pushToast({ title: team ? 'Couldn’t connect to your team’s AppuBot computer' : 'Couldn’t connect to your AppuBot computer', body: errorMessage(e), level: 'error' });
+    pushToast({ title: team ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
     return false;
   } finally {
     setBusy(key, false);
@@ -214,7 +215,7 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
   // the computer was full and made room: the device unused longest went, and its owner is told which
   if (replaced.length) {
     const teamName = team ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
-    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, team ? teamComputerLong(teamName) : YOUR_COMPUTER_CAP, Date.now()), level: 'info' });
+    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, team ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info' });
   }
   await loadCloud();
   return true;
@@ -222,7 +223,7 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
 
 /** Fix your computer: the saved copies Reset can go back to, newest first. */
 export function loadBackups(team?: string): Promise<CloudBackupList | undefined> {
-  return act(busyKey('backups', team), 'Couldn’t read the saved copies', () => cloudCall('cloudAccount.backups', target(team), { timeoutMs: 30_000 }));
+  return act(busyKey('backups', team), t('cloud.account.err.backups'), () => cloudCall('cloudAccount.backups', target(team), { timeoutMs: 30_000 }));
 }
 
 /**
@@ -231,8 +232,8 @@ export function loadBackups(team?: string): Promise<CloudBackupList | undefined>
  * otherwise the view is read again so the progress shows at once.
  */
 export async function repairComputer(req: { kind: CloudRepairKind; backupId?: string; confirm?: 'reset'; requestId: string }, team?: string): Promise<CloudRepairResponse | undefined> {
-  const r = await act(busyKey('repair', team), 'Couldn’t start fixing your computer', () => cloudCall('cloudAccount.repair', { ...req, ...target(team) }, { timeoutMs: 60_000 }));
-  if (r && !r.repair && r.message) pushToast({ title: 'Nothing to update', body: r.message, level: 'info' });
+  const r = await act(busyKey('repair', team), t('cloud.account.err.repair'), () => cloudCall('cloudAccount.repair', { ...req, ...target(team) }, { timeoutMs: 60_000 }));
+  if (r && !r.repair && r.message) pushToast({ title: t('cloud.account.nothingToUpdate'), body: r.message, level: 'info' });
   if (r?.repair) await loadCloud();
   return r;
 }
@@ -252,73 +253,73 @@ function takeTeam(team: CloudTeam | undefined): void {
 
 /** A team, fresh from the backend. */
 export async function loadTeam(team: string): Promise<CloudTeam | undefined> {
-  const t = await act(busyKey('team', team), 'Couldn’t read the team', () => cloudCall('cloudAccount.team', { team }));
-  takeTeam(t);
-  return t;
+  const r = await act(busyKey('team', team), t('cloud.account.err.team'), () => cloudCall('cloudAccount.team', { team }));
+  takeTeam(r);
+  return r;
 }
 
 /** Admins: invite someone by email (a free seat is needed). */
 export async function inviteToTeam(team: string, email: string, role: CloudTeamRole = 'member'): Promise<boolean> {
-  const t = await act(busyKey('invite', team), 'Couldn’t send the invite', () => cloudCall('cloudAccount.invite', { team, email, role }));
-  takeTeam(t);
-  if (t) pushToast({ title: 'Invite sent', body: `${email} gets an email with a link to join.`, level: 'success' });
-  return !!t;
+  const r = await act(busyKey('invite', team), t('cloud.account.err.invite'), () => cloudCall('cloudAccount.invite', { team, email, role }));
+  takeTeam(r);
+  if (r) pushToast({ title: t('cloud.account.inviteSent'), body: t('cloud.account.inviteSent.body', { email }), level: 'success' });
+  return !!r;
 }
 
 export async function resendInvite(team: string, inviteId: string): Promise<void> {
-  const t = await act(busyKey(`resend-${inviteId}`, team), 'Couldn’t resend the invite', () => cloudCall('cloudAccount.resendInvite', { team, inviteId }));
-  takeTeam(t);
-  if (t) pushToast({ title: 'Invite sent again', level: 'success' });
+  const r = await act(busyKey(`resend-${inviteId}`, team), t('cloud.account.err.resend'), () => cloudCall('cloudAccount.resendInvite', { team, inviteId }));
+  takeTeam(r);
+  if (r) pushToast({ title: t('cloud.account.inviteResent'), level: 'success' });
 }
 
 /** Admins: take an invite back; `dropSeat` also lowers the seats by one at the renewal. */
 export async function revokeInvite(team: string, inviteId: string, dropSeat = false): Promise<boolean> {
-  const t = await act(busyKey(`revoke-${inviteId}`, team), 'Couldn’t take the invite back', () => cloudCall('cloudAccount.revokeInvite', { team, inviteId, ...(dropSeat ? { dropSeat: true } : {}) }));
-  takeTeam(t);
-  return !!t;
+  const r = await act(busyKey(`revoke-${inviteId}`, team), t('cloud.account.err.revoke'), () => cloudCall('cloudAccount.revokeInvite', { team, inviteId, ...(dropSeat ? { dropSeat: true } : {}) }));
+  takeTeam(r);
+  return !!r;
 }
 
 /** Admins: make someone an admin or a member (a team always keeps one admin). */
 export async function setMemberRole(team: string, memberId: string, role: CloudTeamRole): Promise<void> {
-  takeTeam(await act(busyKey(`role-${memberId}`, team), 'Couldn’t change the role', () => cloudCall('cloudAccount.setMemberRole', { team, memberId, role })));
+  takeTeam(await act(busyKey(`role-${memberId}`, team), t('cloud.account.err.role'), () => cloudCall('cloudAccount.setMemberRole', { team, memberId, role })));
 }
 
 /** Admins: remove someone; their devices lose the team's computer at once. `dropSeat`: their seat goes at the renewal. */
 export async function removeMember(team: string, memberId: string, dropSeat = false): Promise<boolean> {
-  const t = await act(busyKey(`remove-${memberId}`, team), 'Couldn’t remove them', () => cloudCall('cloudAccount.removeMember', { team, memberId, ...(dropSeat ? { dropSeat: true } : {}) }));
-  takeTeam(t);
-  return !!t;
+  const r = await act(busyKey(`remove-${memberId}`, team), t('cloud.account.err.remove'), () => cloudCall('cloudAccount.removeMember', { team, memberId, ...(dropSeat ? { dropSeat: true } : {}) }));
+  takeTeam(r);
+  return !!r;
 }
 
 /** Admins: how the team's computer signs agents in: each person's own logins, or one shared set (§6.11). */
 export async function setTeamLogins(team: string, logins: CloudTeamLogins): Promise<boolean> {
-  const t = await act(busyKey('logins', team), 'Couldn’t change the team’s logins', () => cloudCall('cloudAccount.setTeamLogins', { team, logins }));
-  takeTeam(t);
-  return !!t;
+  const r = await act(busyKey('logins', team), t('cloud.account.err.logins'), () => cloudCall('cloudAccount.setTeamLogins', { team, logins }));
+  takeTeam(r);
+  return !!r;
 }
 
 export async function renameTeam(team: string, name: string): Promise<boolean> {
-  const t = await act(busyKey('rename', team), 'Couldn’t rename the team', () => cloudCall('cloudAccount.renameTeam', { team, name }));
-  takeTeam(t);
-  return !!t;
+  const r = await act(busyKey('rename', team), t('cloud.account.err.rename'), () => cloudCall('cloudAccount.renameTeam', { team, name }));
+  takeTeam(r);
+  return !!r;
 }
 
 /** Leave a team (the last admin can't: the toast says so). */
 export async function leaveTeam(team: string): Promise<boolean> {
-  const r = await act(busyKey('leave', team), 'Couldn’t leave the team', () => cloudCall('cloudAccount.leaveTeam', { team }));
+  const r = await act(busyKey('leave', team), t('cloud.account.err.leave'), () => cloudCall('cloudAccount.leaveTeam', { team }));
   if (r) await loadCloud();
   return !!r;
 }
 
 /** Accept an invite addressed to this person's email: the team's computer joins the switcher. */
 export async function acceptInvite(inviteId: string): Promise<boolean> {
-  const t = await act(busyKey(`accept-${inviteId}`), 'Couldn’t join the team', () => cloudCall('cloudAccount.acceptInvite', { inviteId }));
-  if (t) { pushToast({ title: `You joined ${t.name}`, body: 'It’s in the sidebar’s computer menu.', level: 'success' }); await loadCloud(); }
-  return !!t;
+  const r = await act(busyKey(`accept-${inviteId}`), t('cloud.account.err.join'), () => cloudCall('cloudAccount.acceptInvite', { inviteId }));
+  if (r) { pushToast({ title: t('cloud.account.joined', { team: r.name }), body: t('cloud.account.joined.body'), level: 'success' }); await loadCloud(); }
+  return !!r;
 }
 
 export async function declineInvite(inviteId: string): Promise<void> {
-  const r = await act(busyKey(`decline-${inviteId}`), 'Couldn’t decline the invite', () => cloudCall('cloudAccount.declineInvite', { inviteId }));
+  const r = await act(busyKey(`decline-${inviteId}`), t('cloud.account.err.decline'), () => cloudCall('cloudAccount.declineInvite', { inviteId }));
   if (r) await loadCloud();
 }
 

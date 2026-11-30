@@ -15,6 +15,7 @@ import {
   CHARACTER_BODY_CHARS, CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PROMPT_MAX,
   type BotShape, type Character, type CharacterDraft, type CharacterFace,
 } from '@appubot/protocol';
+import { t as tr } from './i18n';
 
 export type Pt = readonly [number, number];
 /** A path in absolute commands only. */
@@ -51,9 +52,12 @@ const MIN_AREA = 0.04 * 88 * 88;
 const COORD_MAX = 100_000;
 
 export interface PathLimits { maxChars: number; maxSegments: number }
-export type PathResult = { ok: true; segs: PathSeg[] } | { ok: false; error: string };
+/** `tooDetailed`: it failed only for being too long or having too many segments */
+export type PathResult = { ok: true; segs: PathSeg[] } | { ok: false; error: string; tooDetailed?: boolean };
 
-class PathError extends Error {}
+class PathError extends Error {
+  constructor(message: string, readonly tooDetailed = false) { super(message); }
+}
 
 const ALLOWED = /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]*$/;
 const NUM = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
@@ -117,13 +121,13 @@ function arcToCubics(x1: number, y1: number, rxIn: number, ryIn: number, deg: nu
  * S/T their C/Q with the reflected control point, arcs cubics; a path starts with M.
  */
 export function parsePathData(d: string, lim: PathLimits = { maxChars: CHARACTER_PATH_MAX, maxSegments: CHARACTER_SEGMENTS_MAX }): PathResult {
-  if (typeof d !== 'string' || !d.trim()) return { ok: false, error: 'There is no drawing.' };
-  if (d.length > lim.maxChars) return { ok: false, error: `The drawing is too detailed (over ${lim.maxChars} characters).` };
-  if (!ALLOWED.test(d)) return { ok: false, error: 'The drawing has something other than path commands and numbers.' };
+  if (typeof d !== 'string' || !d.trim()) return { ok: false, error: tr('shared.character.noDrawing') };
+  if (d.length > lim.maxChars) return { ok: false, error: tr('shared.character.tooManyChars', { count: lim.maxChars }), tooDetailed: true };
+  if (!ALLOWED.test(d)) return { ok: false, error: tr('shared.character.notPath') };
   try {
     return { ok: true, segs: readPath(d, lim.maxSegments) };
   } catch (e) {
-    return { ok: false, error: e instanceof PathError ? e.message : 'The drawing could not be read.' };
+    return e instanceof PathError ? { ok: false, error: e.message, tooDetailed: e.tooDetailed } : { ok: false, error: tr('shared.character.unreadable') };
   }
 }
 
@@ -135,16 +139,16 @@ function readPath(d: string, maxSegments: number): PathSeg[] {
     ws();
     NUM.lastIndex = i;
     const m = NUM.exec(d);
-    if (!m) throw new PathError('A number is missing in the drawing.');
+    if (!m) throw new PathError(tr('shared.character.missingNumber'));
     i = NUM.lastIndex;
     const v = Number(m[0]);
-    if (!Number.isFinite(v) || Math.abs(v) > COORD_MAX) throw new PathError('The drawing has a number out of range.');
+    if (!Number.isFinite(v) || Math.abs(v) > COORD_MAX) throw new PathError(tr('shared.character.outOfRange'));
     return v;
   };
   const flag = (): number => {
     ws();
     const c = d[i];
-    if (c !== '0' && c !== '1') throw new PathError('An arc in the drawing has a bad flag.');
+    if (c !== '0' && c !== '1') throw new PathError(tr('shared.character.badFlag'));
     i++;
     return c === '1' ? 1 : 0;
   };
@@ -160,19 +164,19 @@ function readPath(d: string, maxSegments: number): PathSeg[] {
     segs.push(s);
   };
   ws();
-  if (i < n && d[i] !== 'M' && d[i] !== 'm') throw new PathError('The drawing must start with M.');
+  if (i < n && d[i] !== 'M' && d[i] !== 'm') throw new PathError(tr('shared.character.startM'));
   for (;;) {
     ws();
     if (i >= n) break;
     const ch = d[i]!;
     if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) {
-      if (ch === 'e' || ch === 'E') throw new PathError('The drawing has a stray letter.');
+      if (ch === 'e' || ch === 'E') throw new PathError(tr('shared.character.strayLetter'));
       cmd = ch;
       i++;
     } else if (!cmd || cmd === 'Z' || cmd === 'z') {
-      throw new PathError('The drawing has numbers without a command.');
+      throw new PathError(tr('shared.character.noCommand'));
     }
-    if (++count > maxSegments) throw new PathError(`The drawing is too detailed (over ${maxSegments} segments).`);
+    if (++count > maxSegments) throw new PathError(tr('shared.character.tooManySegments', { count: maxSegments }), true);
     const rel = cmd >= 'a';
     const ox = rel ? cx : 0;
     const oy = rel ? cy : 0;
@@ -229,12 +233,12 @@ function readPath(d: string, maxSegments: number): PathSeg[] {
         break;
       }
       default:
-        throw new PathError(`The drawing has an unknown command "${cmd}".`);
+        throw new PathError(tr('shared.character.unknownCommand', { cmd }));
     }
     lastC = nextC;
     lastQ = nextQ;
   }
-  if (!segs.some((s) => s.k !== 'M' && s.k !== 'Z')) throw new PathError('There is no drawing.');
+  if (!segs.some((s) => s.k !== 'M' && s.k !== 'Z')) throw new PathError(tr('shared.character.noDrawing'));
   return segs;
 }
 
@@ -524,17 +528,17 @@ export function normalizeCharacter(
 function normalizeSegments(segsIn: readonly PathSeg[], faceIn: Partial<CharacterFace> | null | undefined, orient: boolean): CharacterShape {
   const segs = orient ? orientPath(segsIn, true) : closeAll(segsIn);
   const box = pathBounds(segs);
-  if (!box) return { ok: false, error: 'There is no drawing.' };
+  if (!box) return { ok: false, error: tr('shared.character.noDrawing') };
   const w = box.x1 - box.x0;
   const h = box.y1 - box.y0;
-  if (w < 0.5 || h < 0.5) return { ok: false, error: 'The drawing is too small or flat to wear.' };
+  if (w < 0.5 || h < 0.5) return { ok: false, error: tr('shared.character.tooSmall') };
   const k = (FIT_HI - FIT_LO) / Math.max(w, h);
   const dx = 50 - ((box.x0 + box.x1) / 2) * k;
   const dy = 50 - ((box.y0 + box.y1) / 2) * k;
   const fitted = mapPath(segs, (p) => [p[0] * k + dx, p[1] * k + dy]);
   const fbox = { x0: box.x0 * k + dx, y0: box.y0 * k + dy, x1: box.x1 * k + dx, y1: box.y1 * k + dy };
   const rows = scanRows(flatten(fitted));
-  if (filledArea(rows) < MIN_AREA) return { ok: false, error: 'The drawing is too thin to wear: it needs a solid body.' };
+  if (filledArea(rows) < MIN_AREA) return { ok: false, error: tr('shared.character.tooThin') };
 
   let face: CharacterFace | null = null;
   if (faceIn && Number.isFinite(faceIn.y) && faceIn.y !== undefined) {
@@ -557,7 +561,7 @@ function normalizeSegments(segsIn: readonly PathSeg[], faceIn: Partial<Character
     const body = serializePath(fitted, places);
     if (body.length <= CHARACTER_BODY_MAX) return { ok: true, body, face, box: fbox };
   }
-  return { ok: false, error: 'The drawing is too detailed to keep.' };
+  return { ok: false, error: tr('shared.character.tooDetailedKeep') };
 }
 
 /* ------------------------------------------------------------------ what the apps draw */
@@ -609,7 +613,7 @@ export function characterKey(c: CharacterFigure): string {
 }
 
 /** A character's name on one line, without markup, at most CHARACTER_NAME_MAX characters. */
-export function cleanCharacterName(name: string | null | undefined, fallback = 'Character'): string {
+export function cleanCharacterName(name: string | null | undefined, fallback = tr('shared.character.fallbackName')): string {
   const s = String(name ?? '')
     .replace(/[\u0000-\u001f\u007f<>`]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -755,12 +759,12 @@ function cut(src: string, open: string, close: string): string {
 export function importSvg(text: string): SvgImport {
   const notes = new Set<string>();
   const fail = (error: string): SvgImport => ({ ok: false, error, notes: [...notes] });
-  if (typeof text !== 'string' || !text.trim()) return fail('The file is empty.');
-  if (text.length > SVG_IMPORT_MAX) return fail('The file is too big (over 500 KB).');
+  if (typeof text !== 'string' || !text.trim()) return fail(tr('shared.character.import.empty'));
+  if (text.length > SVG_IMPORT_MAX) return fail(tr('shared.character.import.tooBig'));
   // comments, CDATA, doctype and processing instructions say nothing about the shape
   let src = cut(cut(cut(text, '<!--', '-->'), '<![CDATA[', ']]>'), '<?', '?>');
   src = cut(src, '<!', '>');
-  if (!/<(?:svg:)?svg[\s>]/i.test(src)) return fail('That isn’t an SVG file.');
+  if (!/<(?:svg:)?svg[\s>]/i.test(src)) return fail(tr('shared.character.import.notSvg'));
 
   const stack: { tag: string; m: Matrix; skip: boolean }[] = [];
   const all: PathSeg[] = [];
@@ -780,29 +784,29 @@ export function importSvg(text: string): SvgImport {
     const selfClosing = !!t[4];
     const top = stack[stack.length - 1];
     const a = attrs(t[3] ?? '');
-    if (tag === 'script' || tag === 'style') notes.add('Scripts and styles are ignored.');
-    else if (tag === 'image') notes.add('Pictures inside the file are left out.');
-    else if (tag === 'use') notes.add('Reused parts (<use>) are left out.');
-    else if (tag === 'text') notes.add('Text is left out.');
+    if (tag === 'script' || tag === 'style') notes.add(tr('shared.character.import.scripts'));
+    else if (tag === 'image') notes.add(tr('shared.character.import.images'));
+    else if (tag === 'use') notes.add(tr('shared.character.import.use'));
+    else if (tag === 'text') notes.add(tr('shared.character.import.text'));
     let m = top?.m ?? IDENTITY;
     if (a.transform) {
       const tm = parseTransform(a.transform);
       if (tm) m = mul(m, tm);
-      else notes.add('A transform could not be read and was ignored.');
+      else notes.add(tr('shared.character.import.transform'));
     }
     const hidden = styleOf(a, 'display') === 'none' || styleOf(a, 'visibility') === 'hidden' || styleOf(a, 'opacity') === '0';
     const node = { tag, m, skip: (top?.skip ?? false) || SKIP_INSIDE.has(tag) || hidden };
     if (!selfClosing) stack.push(node);
     if (!SHAPES.has(tag) || node.skip) continue;
-    if (styleOf(a, 'fill') === 'none' || styleOf(a, 'fill-opacity') === '0') { notes.add('Outline-only shapes are left out (only filled areas count).'); continue; }
+    if (styleOf(a, 'fill') === 'none' || styleOf(a, 'fill-opacity') === '0') { notes.add(tr('shared.character.import.outline')); continue; }
     const d = shapeData(tag, a);
-    if (d === null) { notes.add('A shape with sizes AppuBot can’t read (like percentages) was left out.'); continue; }
+    if (d === null) { notes.add(tr('shared.character.import.sizes')); continue; }
     total += d.length;
-    if (total > IMPORT.maxChars || segCount >= IMPORT.maxSegments) return fail('The drawing is too detailed to import.');
+    if (total > IMPORT.maxChars || segCount >= IMPORT.maxSegments) return fail(tr('shared.character.import.tooDetailed'));
     const parsed = parsePathData(d, { maxChars: IMPORT.maxChars, maxSegments: IMPORT.maxSegments - segCount });
     if (!parsed.ok) {
-      if (/too detailed/.test(parsed.error)) return fail('The drawing is too detailed to import.');
-      notes.add('A shape that couldn’t be read was left out.');
+      if (parsed.tooDetailed) return fail(tr('shared.character.import.tooDetailed'));
+      notes.add(tr('shared.character.import.unreadable'));
       continue;
     }
     segCount += parsed.segs.length;
@@ -812,9 +816,9 @@ export function importSvg(text: string): SvgImport {
     if (m[0] * m[3] - m[1] * m[2] < 0) segs = subpaths(segs).flatMap(reverseSubpath);
     all.push(...segs);
     shapes++;
-    if (styleOf(a, 'fill-rule') === 'evenodd') notes.add('Holes drawn with the even-odd rule may fill in.');
+    if (styleOf(a, 'fill-rule') === 'evenodd') notes.add(tr('shared.character.import.evenOdd'));
   }
-  if (!shapes) return fail('No filled shapes were found in the file.');
+  if (!shapes) return fail(tr('shared.character.import.noShapes'));
   const r = normalizeSegments(all, null, false);
   if (!r.ok) return fail(r.error);
   return { ok: true, body: r.body, face: r.face, shapes, notes: [...notes] };

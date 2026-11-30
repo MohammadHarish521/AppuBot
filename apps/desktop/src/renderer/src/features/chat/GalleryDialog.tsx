@@ -6,10 +6,12 @@ import { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { Button, Dialog } from '../../components/ui';
 import { closeGallery, stepGallery, useGallery } from './imageGallery';
+import { useT } from '../../lib/i18n';
 
 const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 export function ImageGallery() {
+  const t = useT();
   const open = useGallery((s) => s.gallery);
   // keeps its picture while it animates out
   const last = useRef(open);
@@ -49,9 +51,9 @@ export function ImageGallery() {
       ) : null}
       {count > 1 ? (
         <div className="mt-2 flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label="Previous image" title="Previous image" onClick={() => stepGallery(-1)} />
+          <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('chat.gallery.previous')} title={t('chat.gallery.previous')} onClick={() => stepGallery(-1)} />
           <span className="min-w-12 text-center text-note text-muted tabular-nums" aria-live="polite">{gallery!.index + 1} / {count}</span>
-          <Button variant="ghost" size="icon-sm" icon={ChevronRight} aria-label="Next image" title="Next image" onClick={() => stepGallery(1)} />
+          <Button variant="ghost" size="icon-sm" icon={ChevronRight} aria-label={t('chat.gallery.next')} title={t('chat.gallery.next')} onClick={() => stepGallery(1)} />
         </div>
       ) : null}
     </Dialog>

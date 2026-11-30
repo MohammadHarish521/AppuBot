@@ -12,8 +12,9 @@ import { ArrowDown, RefreshCw } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { useAppUpdate } from '../../lib/thisMac';
 import { restartToUpdate } from './restartToUpdate';
+import { useT } from '../../lib/i18n';
 
-const CARD = 'flex min-w-0 items-center gap-3 rounded-card bg-surface-2 py-2.5 pr-2.5 pl-3';
+const CARD = 'flex min-w-0 items-center gap-3 rounded-card bg-surface-2 py-2.5 pe-2.5 ps-3';
 const RING = 28;
 const STROKE = 2.5;
 
@@ -37,24 +38,26 @@ function ProgressRing({ percent }: { percent: number }) {
 }
 
 function Words({ title, version }: { title: string; version?: string }) {
+  const t = useT();
   return (
     <span className="flex min-w-0 flex-1 flex-col leading-tight">
       <span className="truncate text-ui font-semibold tracking-ui text-fg">{title}</span>
-      {version ? <span className="truncate text-note tabular-nums text-muted">AppuBot {version}</span> : null}
+      {version ? <span className="truncate text-note tabular-nums text-muted">{t('update.version', { version })}</span> : null}
     </span>
   );
 }
 
 export function UpdateRow() {
+  const t = useT();
   const update = useAppUpdate();
   if (update?.state === 'downloading') {
     const percent = Math.max(0, Math.min(100, Math.round(update.percent ?? 0)));
     return (
       <div className="shrink-0 px-2 pt-1.5">
-        <div role="status" aria-label={`Downloading AppuBot ${update.version ?? ''}, ${percent}%`} className={CARD}>
+        <div role="status" aria-label={t('update.downloadingAria', { version: update.version ?? '', percent })} className={CARD}>
           <ProgressRing percent={percent} />
-          <Words title="Downloading update" version={update.version} />
-          <span className="shrink-0 pr-1.5 text-note font-medium tabular-nums text-muted">{percent}%</span>
+          <Words title={t('update.downloading')} version={update.version} />
+          <span className="shrink-0 pe-1.5 text-note font-medium tabular-nums text-muted">{percent}%</span>
         </div>
       </div>
     );
@@ -66,8 +69,8 @@ export function UpdateRow() {
           <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent/15 text-accent">
             <Icon icon={RefreshCw} size={14} />
           </span>
-          <Words title="Update ready" version={update.version} />
-          <Button size="xs" variant="primary" onClick={() => void restartToUpdate(update.version)}>Restart</Button>
+          <Words title={t('update.ready')} version={update.version} />
+          <Button size="xs" variant="primary" onClick={() => void restartToUpdate(update.version)}>{t('update.restart')}</Button>
         </div>
       </div>
     );

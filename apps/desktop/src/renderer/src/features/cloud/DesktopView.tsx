@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { WATCHING_KEEPS_AWAKE, controlNote, controlPill, computerDisplayName } from '@appubot/chat-core';
+import { cloudText, controlNote, controlPill, computerDisplayName } from '@appubot/chat-core';
 import { Eye, Hand, RotateCw, X } from '../../components/ui/icons';
 import { Button, Icon, Spinner, Tooltip } from '../../components/ui';
 import { cn } from '../../components/ui/cn';
 import { useNow } from '../../lib/hooks';
+import { useT } from '../../lib/i18n';
 import { useCloud } from './cloudAccount';
 import { cloudClientIfAny } from './cloudClient';
 import {
@@ -75,6 +76,7 @@ export function useScreenTitle(team: string | undefined): string {
 }
 
 export function DesktopView() {
+  const t = useT();
   const open = useCloudDesktop((s) => s.open);
   useEffect(() => { if (PREVIEW) openCloudDesktop(undefined, { teach: PREVIEW === 'teach' }); }, []);
   const team = useCloudDesktop((s) => s.team);
@@ -105,7 +107,7 @@ export function DesktopView() {
           key="desktop"
           role="dialog"
           aria-modal="true"
-          aria-label={teach ? `Show it on ${title === 'Your AppuBot computer' ? 'your AppuBot computer' : title}` : title}
+          aria-label={teach ? t('cloud.screen.showOn', { name: title }) : title}
           initial={reveal ? { opacity: 0.6, clipPath: reveal } : { opacity: 0 }}
           animate={reveal ? { opacity: 1, clipPath: 'inset(0px 0px 0px 0px round 0px)' } : { opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -123,6 +125,7 @@ export function DesktopView() {
 }
 
 function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
+  const t = useT();
   // false while it fades out after closing: the picture goes back to the preview at once
   const open = useCloudDesktop((s) => s.open);
   const phase = useScreen((s) => s.phase);
@@ -214,12 +217,12 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   };
   const busy = phase === 'idle' || phase === 'linking' || phase === 'connecting' || phase === 'waking';
   const note = [
-    controlNote(pill) ?? (live ? 'Take control to sign in somewhere or solve a check for a bot; your bots wait meanwhile.' : undefined),
+    controlNote(pill) ?? (live ? t('cloud.screen.takeControl') : undefined),
     teach
-      ? 'Take control and do the task once; the bot watches and writes the skill when you stop.'
+      ? t('cloud.screen.teach')
       : signIn
-        ? `Finish signing in to ${signIn} here: it waits for you on the screen (press Enter in its window, or sign in in the browser it opens). Give control back when you’re done.`
-        : `${WATCHING_KEEPS_AWAKE} while this is open; it sleeps again once you leave.`,
+        ? t('cloud.screen.signIn', { name: signIn })
+        : t('cloud.screen.awake', { note: cloudText('watchingKeepsAwake') }),
   ].filter(Boolean).join(' ');
 
   return (
@@ -227,10 +230,10 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
       {/* the top: the traffic lights' row, which drags the window, and only ✕ at the right (left of Windows' and
           Linux's window buttons) */}
       <header className="drag relative flex shrink-0 items-center justify-end pr-[calc(8px+var(--wco-right))]" style={{ height: VIEWER_HEADER_H }}>
-        <Tooltip label="Close (Esc)">
+        <Tooltip label={t('cloud.screen.closeEsc')}>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={t('common.close')}
             onClick={close}
             className="no-drag flex size-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
@@ -260,7 +263,7 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
           {phase === 'reconnecting' ? (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
               <span className="ab-pill squircle flex items-center gap-2 rounded-control border border-white/10 bg-black/70 px-3 py-1.5 text-note text-white/80 backdrop-blur" role="status">
-                <Spinner size={12} /> Reconnecting…
+                <Spinner size={12} /> {t('common.reconnecting')}
               </span>
             </div>
           ) : null}
@@ -268,12 +271,12 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
             <div className={cn('absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-copy text-white/70', lastFrame && 'bg-black/55')} role="status">
               {busy ? <Spinner size={18} /> : null}
               <span className="max-w-[420px]">
-                {phase === 'waking' ? 'Waking up…'
-                  : busy ? 'Connecting…'
-                    : phase === 'paused' ? 'Paused after a while without you, so it can sleep.'
-                      : why || 'Its screen didn’t open.'}
+                {phase === 'waking' ? t('cloud.screen.wakingUp')
+                  : busy ? t('cloud.screen.connecting')
+                    : phase === 'paused' ? t('cloud.screen.paused')
+                      : why || t('cloud.screen.didntOpen')}
               </span>
-              {!busy ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={retryScreen}>{phase === 'paused' ? 'Keep watching' : 'Try again'}</Button> : null}
+              {!busy ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={retryScreen}>{phase === 'paused' ? t('cloud.panel.keepWatching') : t('cloud.tryAgain')}</Button> : null}
             </div>
           ) : null}
         </div>
@@ -283,11 +286,11 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
           {live || phase === 'reconnecting' ? (
             <div
               role="group"
-              aria-label="Watching or in control"
+              aria-label={t('cloud.screen.controlAria')}
               title={note}
-              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1f1f1f] py-1 pr-1 pl-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1f1f1f] py-1 pe-1 ps-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
             >
-              <span className={cn('flex min-w-0 items-center gap-2 pr-2 text-copy', pill.mode === 'mine' ? 'text-white' : 'text-white/55')}>
+              <span className={cn('flex min-w-0 items-center gap-2 pe-2 text-copy', pill.mode === 'mine' ? 'text-white' : 'text-white/55')}>
                 <Icon icon={pill.mode === 'mine' ? Hand : Eye} size={16} className="shrink-0" />
                 <span className="truncate tabular-nums">{pill.label}</span>
               </span>

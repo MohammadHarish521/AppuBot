@@ -15,6 +15,7 @@ import { memo, useCallback, useRef, useState, type KeyboardEvent, type ReactNode
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '../ui/cn';
+import { t } from '../../lib/i18n';
 
 export const EMOJI_SURFACE = 'bg-[#F4F4F9] dark:bg-[#262626]';
 
@@ -183,7 +184,7 @@ export function EmojiBar({ emojis, active, size = 'md', onPick, side = 'top', ta
 
   return (
     <div data-slot="emoji-reaction" className={cn('relative w-fit', className)}>
-      <div role="menu" aria-label="Pick a reaction" aria-orientation="horizontal" onKeyDown={onKeyDown} className={cn('relative flex items-center rounded-full', EMOJI_SURFACE, s.pill)}>
+      <div role="menu" aria-label={t('ui.reaction.pick')} aria-orientation="horizontal" onKeyDown={onKeyDown} className={cn('relative flex items-center rounded-full', EMOJI_SURFACE, s.pill)}>
         {emojis.map((emoji, i) => (
           <motion.button
             key={`${emoji}-${i}`}
@@ -192,7 +193,7 @@ export function EmojiBar({ emojis, active, size = 'md', onPick, side = 'top', ta
             role="menuitem"
             tabIndex={i === activeIndex ? 0 : -1}
             data-emoji={emoji}
-            aria-label={`React ${emoji}`}
+            aria-label={t('ui.reaction.react', { emoji })}
             onFocus={() => setActiveIndex(i)}
             onClick={(event) => onPick(emoji, event.currentTarget.getBoundingClientRect())}
             className={cn(

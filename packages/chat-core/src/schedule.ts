@@ -3,6 +3,7 @@
  * runs it by. The routine editor builds cron from this, and reads an existing routine's cron back into it; only a
  * cron this can't express stays "custom" (shown as cron, under Advanced).
  */
+import { getLocale } from './i18n';
 
 export type ScheduleSpec =
   | { kind: 'hourly'; minute: number }
@@ -13,7 +14,11 @@ export type ScheduleSpec =
   | { kind: 'monthly'; day: number; hour: number; minute: number }
   | { kind: 'custom'; cron: string };
 
+/** The days' short English names: values (a form's choices, cron), not labels; `shortDayName` is what to show. */
 export const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+/** A weekday's short name in the interface's language ("Mon"); 0 is Sunday. */
+export const shortDayName = (d: number): string => new Date(2000, 0, 2 + (d % 7)).toLocaleDateString(getLocale(), { weekday: 'short' });
 
 const n = (s: string, max: number): number | null => (/^\d+$/.test(s) && Number(s) <= max ? Number(s) : null);
 

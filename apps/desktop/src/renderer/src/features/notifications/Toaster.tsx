@@ -45,7 +45,7 @@ function Lead({ t }: { t: Toast }) {
       <span className="relative flex shrink-0 items-center justify-center" style={box}>
         <BotAvatar bot={bot} size={32} />
         {t.level !== 'info' ? (
-          <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
+          <span className="absolute -end-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-white shadow-[0_0_0_1.5px_#fff] dark:bg-[#1C1C1E] dark:shadow-[0_0_0_1.5px_#1C1C1E]">
             <span style={{ color: l.color }} className="flex"><Icon icon={l.icon} size={12} /></span>
           </span>
         ) : null}
@@ -205,7 +205,7 @@ export function Toaster() {
       onMouseLeave={() => setHover(false)}
       // past the cards' own height so moving between them doesn't fold the deck
       style={{ height: height + (hover ? 12 : 0) }}
-      className="fixed top-16 right-4 z-[90] w-[360px]"
+      className="fixed top-16 end-4 z-[90] w-[360px]"
     >
       <AnimatePresence initial={false}>
         {placed.map(({ t, i, y }) => (

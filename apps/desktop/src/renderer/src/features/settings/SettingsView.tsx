@@ -77,7 +77,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
  * fill under the pointer, and the chosen or pressed one the darker fill, in place.
  */
 const NAV_ROW =
-  'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-left text-[15px] leading-5 text-fg select-none outline-none ' +
+  'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-[15px] leading-5 text-fg select-none outline-none ' +
   'focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] focus-visible:ring-inset';
 const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]';
 const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
@@ -127,7 +127,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
             >
               <Icon icon={r.icon} size={16} className="shrink-0" />
               <span className="truncate">{r.label}</span>
-              {r.id === 'permissions' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="ml-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
+              {r.id === 'permissions' && permissionsNeeded ? <span aria-label={t('settings.needsAttention')} className="ms-auto size-1.5 shrink-0 rounded-full bg-attention" /> : null}
             </button>
           </li>
         );
@@ -215,7 +215,7 @@ function SettingsResults({ results, at, setAt, onPick }: {
         ))}
         {!results.length ? <p role="status" className="px-3 py-10 text-center text-copy text-muted">{t('settings.search.none')}</p> : null}
       </div>
-      <PaletteFooter verb={results.length ? 'Open' : undefined} escKeys={['esc']} escLabel="Clear" />
+      <PaletteFooter verb={results.length ? t('prefs.search.open') : undefined} escKeys={['esc']} escLabel={t('prefs.search.clear')} />
     </div>
   );
 }
@@ -253,15 +253,15 @@ function SettingsContent() {
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {/* a header row above the scroller, so ✕ never sits on the scrollbar or a card: the page's title and line on the
           content's left edge (the same gutter as the scroller below, so they line up), ✕ level with the title */}
-      <div className="relative mr-1.5 shrink-0 overflow-hidden pt-8 [scrollbar-gutter:stable]">
-        <header className="mx-auto flex w-full max-w-4xl flex-col pr-14 pl-[45px]">
+      <div className="relative me-1.5 shrink-0 overflow-hidden pt-8 [scrollbar-gutter:stable]">
+        <header className="mx-auto flex w-full max-w-4xl flex-col pe-14 ps-[45px]">
           {/* the title alone (each page's line stays its tooltip and the search's) */}
           <h1 title={section === 'general' && onCloud ? t('settings.page.general.desc.cloud') : page.description} className="text-[20px] leading-6 font-medium text-fg">{title}</h1>
         </header>
       </div>
       {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's */}
-      <div ref={scroller} tabIndex={-1} className="mr-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
-        <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[27px] pr-4 pb-9 pl-8">
+      <div ref={scroller} tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
+        <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[27px] pe-4 pb-9 ps-8">
           <Page key={section} />
         </div>
       </div>
@@ -361,7 +361,7 @@ export function SettingsModal() {
       >
         <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
         {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}
-        <Button variant="ghost" size="icon-sm" icon={SettingsX} aria-label={t('common.close')} onClick={ui.closeSettings} className="absolute top-2.5 right-2.5" />
+        <Button variant="ghost" size="icon-sm" icon={SettingsX} aria-label={t('common.close')} onClick={ui.closeSettings} className="absolute top-2.5 end-2.5" />
       </div>
     </div>
   );

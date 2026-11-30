@@ -14,12 +14,13 @@
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { cn } from '../ui/cn';
+import { t } from '../../lib/i18n';
 
 const LEVELS = [
-  { label: 'Weak', color: '#FF3B30' },
-  { label: 'Fair', color: '#FF9500' },
-  { label: 'Good', color: '#FFCC00' },
-  { label: 'Strong', color: '#34C759' },
+  { label: 'ui.password.weak', color: '#FF3B30' },
+  { label: 'ui.password.fair', color: '#FF9500' },
+  { label: 'ui.password.good', color: '#FFCC00' },
+  { label: 'ui.password.strong', color: '#34C759' },
 ] as const;
 
 const LID_OPEN = { top: 5.5, bottom: 18.5 };
@@ -34,8 +35,8 @@ const REVEAL: Transition = { duration: 0.32, ease: [0.22, 1, 0.36, 1] };
 const BLINK: Transition = { duration: 1.1, times: [0, 0.5, 0.5, 1], repeat: Infinity, ease: 'linear' };
 
 const SIZES = {
-  md: { field: 'ab-pill h-12 rounded-xl', text: 'text-base', pad: 'pl-4', left: 'left-4', toggle: 'mr-1.5 size-9', eye: 'size-5', caret: 'h-5', mark: 'h-6' },
-  sm: { field: 'ab-pill h-9 rounded-[10px]', text: 'text-[13px]', pad: 'pl-3', left: 'left-3', toggle: 'mr-1 size-7', eye: 'size-4', caret: 'h-4', mark: 'h-5' },
+  md: { field: 'ab-pill h-12 rounded-xl', text: 'text-base', pad: 'ps-4', left: 'start-4', toggle: 'me-1.5 size-9', eye: 'size-5', caret: 'h-5', mark: 'h-6' },
+  sm: { field: 'ab-pill h-9 rounded-[10px]', text: 'text-[13px]', pad: 'ps-3', left: 'start-3', toggle: 'me-1 size-7', eye: 'size-4', caret: 'h-4', mark: 'h-5' },
 } as const;
 
 const corner = (y: number) => 12 + (y - 12) * 0.64;
@@ -183,11 +184,11 @@ export function PasswordInput({
         ))}
       </div>
       <div className="flex items-center justify-between text-xs">
-        <span className="text-black/40 dark:text-white/40">Password strength</span>
+        <span className="text-black/40 dark:text-white/40">{t('ui.password.strength')}</span>
         <span aria-live="polite" className="relative flex h-4 justify-end overflow-hidden font-medium text-black/70 dark:text-white/70">
           <AnimatePresence initial={false} mode="popLayout">
             <motion.span key={level} initial={{ y: '100%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-100%', opacity: 0 }} transition={animated(SPRING)}>
-              {shownLevel.label}
+              {t(shownLevel.label)}
             </motion.span>
           </AnimatePresence>
         </span>
@@ -236,15 +237,15 @@ export function PasswordInput({
               onBlur?.(event);
             }}
             className={cn(
-              'absolute inset-0 size-full bg-transparent pr-2 font-mono text-transparent caret-transparent outline-none [-webkit-text-fill-color:transparent] selection:bg-transparent placeholder:text-transparent autofill:shadow-[inset_0_0_0_100px_#F4F4F9] dark:autofill:shadow-[inset_0_0_0_100px_#262626]',
+              'absolute inset-0 size-full bg-transparent pe-2 font-mono text-transparent caret-transparent outline-none [-webkit-text-fill-color:transparent] selection:bg-transparent placeholder:text-transparent autofill:shadow-[inset_0_0_0_100px_#F4F4F9] dark:autofill:shadow-[inset_0_0_0_100px_#262626]',
               scale.text,
               scale.pad,
               inputClassName,
             )}
           />
 
-          <div aria-hidden data-slot="password-input-display" className={cn('pointer-events-none absolute inset-y-0 right-2 overflow-hidden font-mono', scale.text, scale.left)}>
-            {!password && placeholder && <span className="absolute inset-y-0 left-0 flex items-center whitespace-nowrap font-sans text-black/40 dark:text-white/40">{placeholder}</span>}
+          <div aria-hidden data-slot="password-input-display" className={cn('pointer-events-none absolute inset-y-0 end-2 overflow-hidden font-mono', scale.text, scale.left)}>
+            {!password && placeholder && <span className="absolute inset-y-0 start-0 flex items-center whitespace-nowrap font-sans text-black/40 dark:text-white/40">{placeholder}</span>}
 
             <div className="relative flex h-full items-center" style={{ transform: `translateX(${-selection.scroll}px)` }}>
               {focused && selection.end > selection.start && (
@@ -266,7 +267,7 @@ export function PasswordInput({
                   animate={{ opacity: [1, 1, 0, 0] }}
                   transition={BLINK}
                   style={{ left: `${selection.end}ch` }}
-                  className={cn('absolute top-1/2 -ml-px w-0.5 -translate-y-1/2 rounded-full bg-black dark:bg-white', scale.caret)}
+                  className={cn('absolute top-1/2 -ms-px w-0.5 -translate-y-1/2 rounded-full bg-black dark:bg-white', scale.caret)}
                 />
               )}
             </div>
@@ -276,7 +277,7 @@ export function PasswordInput({
         <button
           type="button"
           data-slot="password-input-toggle"
-          aria-label={visible ? 'Hide' : 'Show'}
+          aria-label={visible ? t('ui.password.hide') : t('ui.password.show')}
           aria-pressed={visible}
           disabled={disabled}
           onPointerDown={(event) => event.preventDefault()}

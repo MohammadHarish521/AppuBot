@@ -12,11 +12,12 @@
  */
 import type { Context as HonoContext } from 'hono';
 import { ChannelSchema, newId, type Channel, type FileAttachment, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
-import { TELEGRAM_FORM_FIELDS } from '@appubot/chat-core';
+import { telegramFormFields } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import type { StoredChannel } from '../store';
 import { errMsg, RpcError } from '../util';
+import { t } from '../i18n';
 import { TelegramRunner } from './telegramRunner';
 import { FIRST_TELEGRAM, START_RETRY_DELAYS_MS, type TelegramTurn, telegramAgent, telegramErrorText } from './telegramShared';
 export { FIRST_TELEGRAM, TOKEN_ELSEWHERE, START_RETRY_DELAYS_MS, telegramErrorText, isTransientTelegramError, telegramAbout, photoKey } from './telegramShared';
@@ -156,7 +157,7 @@ export class ChannelsService {
     if (p.token !== undefined) {
       const token = p.token.trim() || undefined;
       // two channels polling one token would steal each other's messages
-      if (token && this.all().some((c) => c.id !== p.id && c.token === token)) throw new RpcError('invalid_params', 'Another bot already uses this Telegram token');
+      if (token && this.all().some((c) => c.id !== p.id && c.token === token)) throw new RpcError('invalid_params', t('main.channels.tokenInUse'));
       patch.token = token;
     }
     if (p.botId !== undefined) patch.botId = p.botId;
@@ -180,19 +181,19 @@ export class ChannelsService {
     const own = () => this.all().find((c) => c.botId === bot.id);
     const running = own();
     if (running?.token && running.enabled && running.status === 'running') return { channel: ChannelSchema.parse(running), already: true };
-    const form: QuestionForm = { kind: 'telegram', fields: TELEGRAM_FORM_FIELDS, telegram: { botName: bot.name, ...(p.reason?.trim() ? { reason: p.reason.trim() } : {}) } };
+    const form: QuestionForm = { kind: 'telegram', fields: telegramFormFields(), telegram: { botName: bot.name, ...(p.reason?.trim() ? { reason: p.reason.trim() } : {}) } };
     let made: Channel | undefined;
-    const o = await this.ctx.s.agentBridge.open(a, { question: `${bot.name} wants a Telegram bot of its own`, options: [], form }, p.timeoutSec ?? 900, async (sub) => {
+    const o = await this.ctx.s.agentBridge.open(a, { question: t('telegram.request.question', { name: bot.name }), options: [], form }, p.timeoutSec ?? 900, async (sub) => {
       const token = typeof sub.values.token === 'string' ? sub.values.token.trim() : '';
-      if (!token) throw new RpcError('invalid_params', 'Bot token: Required', { problems: { token: 'Required' } });
-      if (sub.role !== 'owner') throw new RpcError('forbidden', 'The token is typed in on your computer: paste it on this card there.');
-      if (!/^\d{6,}:[A-Za-z0-9_-]{30,}$/.test(token)) throw new RpcError('invalid_params', 'Bot token: not a Telegram bot token (123456789:AAH…)', { problems: { token: 'Not a bot token' } });
+      if (!token) throw new RpcError('invalid_params', t('telegram.request.tokenRequired'), { problems: { token: t('telegram.request.required') } });
+      if (sub.role !== 'owner') throw new RpcError('forbidden', t('telegram.request.ownerOnly'));
+      if (!/^\d{6,}:[A-Za-z0-9_-]{30,}$/.test(token)) throw new RpcError('invalid_params', t('telegram.request.notToken'), { problems: { token: t('telegram.request.notTokenShort') } });
       const c = own() ?? this.add({ botId: bot.id });
       const next = await this.configure({ id: c.id, token, enabled: true, botId: bot.id });
       if (next.status === 'error') {
         // the token didn't take: forget it so the card can be tried again, and say why
         await this.configure({ id: c.id, token: '', enabled: false });
-        throw new RpcError('invalid_params', `Telegram didn't take this token: ${next.error ?? 'unknown error'}`, { problems: { token: 'Telegram refused it' } });
+        throw new RpcError('invalid_params', t('telegram.request.refused', { error: next.error ?? t('telegram.request.unknownError') }), { problems: { token: t('telegram.request.refusedShort') } });
       }
       made = next;
       return { answer: `Connected${next.botUsername ? ` @${next.botUsername}` : ''}`, values: { connected: 'yes' } };

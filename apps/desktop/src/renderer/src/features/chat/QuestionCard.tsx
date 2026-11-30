@@ -9,6 +9,7 @@ import type { Part } from '@appubot/protocol';
 import { PenLine } from '../../components/ui/icons';
 import { Icon, Kbd, cn } from '../../components/ui';
 import { answerQuestion, usePendingAnswers } from '../../lib/actions';
+import { useT } from '../../lib/i18n';
 
 type QuestionPart = Extract<Part, { type: 'question' }>;
 
@@ -24,6 +25,7 @@ function KeyChip({ children, chosen }: { children: React.ReactNode; chosen?: boo
 }
 
 function OwnAnswerRow({ disabled, inputRef, onAnswer }: { disabled: boolean; inputRef: React.RefObject<HTMLInputElement | null>; onAnswer: (text: string) => void }) {
+  const t = useT();
   const [text, setText] = useState('');
   const trimmed = text.trim();
   return (
@@ -40,8 +42,8 @@ function OwnAnswerRow({ disabled, inputRef, onAnswer }: { disabled: boolean; inp
           e.preventDefault();
           onAnswer(trimmed);
         }}
-        placeholder="Type your own answer"
-        aria-label="Type your own answer"
+        placeholder={t('chat.question.ownAnswer')}
+        aria-label={t('chat.question.ownAnswer')}
         className="min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
       />
       {trimmed ? <Kbd className="shrink-0">↵</Kbd> : null}
@@ -54,6 +56,7 @@ const isTyping = (t: EventTarget | null) => t instanceof HTMLInputElement || t i
 /** `expired`: the turn ended without an answer, so the options no longer go anywhere. */
 export function QuestionCard({ part, botName, expired }: { part: QuestionPart; botName: string; expired: boolean }) {
   // an answer shows as given the moment it's picked (lib/actions.ts `answerQuestion`: back, with an error, if refused)
+  const t = useT();
   const pendingAnswer = usePendingAnswers((s) => s[part.questionId]);
   const own = useRef<HTMLInputElement>(null);
   const reduce = useReducedMotion();
@@ -84,7 +87,7 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
   return (
     <section aria-label={part.question} className="gen-q chat-generative squircle w-full max-w-[34rem]" data-answered={answer ? true : undefined}>
       <div className="flex flex-col gap-0.5 px-2 pb-2">
-        <span className="text-note text-muted">{expired && !answer ? `${botName} asked` : `${botName} asks`}</span>
+        <span className="text-note text-muted">{expired && !answer ? t('chat.question.asked', { name: botName }) : t('chat.question.asks', { name: botName })}</span>
         {/* questions can be several lines (a bot asking to change another bot shows the whole new text): keep them */}
         <span className={cn('block max-h-[22rem] overflow-y-auto text-copy leading-snug font-bold whitespace-pre-wrap break-words', answer ? 'text-muted' : 'text-fg')}>{part.question}</span>
       </div>
@@ -98,7 +101,7 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
                 disabled={!open}
                 aria-pressed={i === chosen}
                 onClick={() => submit(o)}
-                className="gen-q-row flex w-full items-center gap-3 text-left text-copy text-fg"
+                className="gen-q-row flex w-full items-center gap-3 text-start text-copy text-fg"
               >
                 <KeyChip chosen={i === chosen}>{letter(i)}</KeyChip>
                 <span className="min-w-0 flex-1 break-words">{o}</span>
@@ -118,7 +121,7 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
           ) : null}
         </AnimatePresence>
       </div>
-      {expired && !answer ? <p className="px-2 pt-1 text-note text-muted">This question ended without an answer.</p> : null}
+      {expired && !answer ? <p className="px-2 pt-1 text-note text-muted">{t('chat.question.expired')}</p> : null}
     </section>
   );
 }

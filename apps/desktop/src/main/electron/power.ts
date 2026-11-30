@@ -19,6 +19,7 @@ import {
   windowsWatchdogScript, type WindowsLidState,
 } from '../core/services/powerPlatforms';
 import { asString } from './ipc';
+import { t } from '../core/i18n';
 
 const PMSET_OFF = '/usr/bin/sudo -n /usr/bin/pmset -a disablesleep 0';
 const SLEEP_IS_OFF = `/usr/sbin/ioreg -rn IOPMrootDomain -d1 | /usr/bin/grep -q '"SleepDisabled" = Yes'`;
@@ -42,7 +43,7 @@ async function asAdmin(script: string, prompt: string): Promise<void> {
     await run('/usr/bin/osascript', ['-e', `do shell script ${asString(script)} with prompt ${asString(prompt)} with administrator privileges`], 0);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (/-128|cancel/i.test(msg)) throw new Error('Cancelled: the Mac’s password wasn’t entered.');
+    if (/-128|cancel/i.test(msg)) throw Object.assign(new Error(t('main.powerHost.passwordCancelled')), { code: 'cancelled' });
     throw new Error(msg);
   }
 }
@@ -96,7 +97,7 @@ export function createPowerHost(): PowerHost {
       const lines = lidRuleLines(user).map(sh).join(' ');
       await asAdmin(
         `umask 077; /usr/bin/printf '%s\\n' ${lines} > ${staged} && /usr/sbin/visudo -cf ${staged} && /usr/sbin/chown root:wheel ${staged} && /bin/chmod 0440 ${staged} && /bin/mv -f ${staged} ${sh(rulePath)} || { /bin/rm -f ${staged}; exit 1; }`,
-        'AppuBot wants to switch sleep off and on by itself, so your Mac stays awake with the lid closed.',
+        t('main.powerHost.promptInstall'),
       );
     },
     async removeLidRule({ restoreSleep }) {
@@ -104,7 +105,7 @@ export function createPowerHost(): PowerHost {
       const restore = restoreSleep ? `/usr/bin/pmset -a disablesleep 0 || { echo 'Sleep could not be switched back on.' >&2; exit 1; }; ` : '';
       // an earlier build's Mac-wide file goes too, but only when it is this user's
       const legacy = `/usr/bin/grep -qxF ${sh(lidRuleLegacyLine(user))} ${LEGACY_LID_RULE_PATH} 2>/dev/null && /bin/rm -f ${LEGACY_LID_RULE_PATH}`;
-      await asAdmin(`${restore}/bin/rm -f ${sh(rulePath)}; ${legacy}; exit 0`, 'AppuBot wants to remove its permission to switch sleep off.');
+      await asAdmin(`${restore}/bin/rm -f ${sh(rulePath)}; ${legacy}; exit 0`, t('main.powerHost.promptRemove'));
     },
     async setSleepDisabled(on) {
       await run('/usr/bin/sudo', ['-n', '/usr/bin/pmset', '-a', 'disablesleep', on ? '1' : '0']);
@@ -225,7 +226,7 @@ export function createWindowsPowerHost(dataDir: string): PowerHost {
       if (restoreSleep) await setSleepDisabled(false);
     },
     setSleepDisabled,
-    restoreHint: 'Set “When I close the lid” and “Put the computer to sleep” back in Control Panel › Power Options.',
+    get restoreHint() { return t('main.powerHost.restoreWindows'); },
     startWatchdog(markerPath) {
       stopWatchdog();
       const script = windowsWatchdogScript({ pid: process.pid, marker: markerPath, stateFile, powercfg });
@@ -276,7 +277,7 @@ export function createLinuxPowerHost(): PowerHost {
     sleepDisabled: async () => holding(),
     lidRuleInstalled: async () => !!inhibit,
     async installLidRule() {
-      throw new Error('Staying awake with the lid closed needs systemd-logind (systemd-inhibit), which this system doesn’t have.');
+      throw new Error(t('main.powerHost.noLogind'));
     },
     async removeLidRule({ restoreSleep }) {
       if (restoreSleep) release();
@@ -301,7 +302,7 @@ export function createLinuxPowerHost(): PowerHost {
       child.unref();
       lock = child;
     },
-    restoreHint: 'Quit AppuBot: its lock ends with it.',
+    get restoreHint() { return t('main.powerHost.restoreLinux'); },
     startWatchdog: () => undefined,
     stopWatchdog: () => undefined,
     installRecovery: () => undefined,

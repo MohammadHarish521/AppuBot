@@ -5,7 +5,7 @@
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
-import { conversationSeparators, groupAuthorName, linkMentions, splitFileLines } from '@appubot/chat-core';
+import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMentions, splitFileLines } from '@appubot/chat-core';
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
@@ -30,16 +30,20 @@ import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 import { SENT_BUBBLE } from '../chat/UserMessage';
 import { CRUMB, CRUMB_CAPSULE, CRUMB_LEAD, CRUMB_TEXT, HEADER_STRIP } from '../chat/ChatHeader';
 import { deleteGroup, loadGroup, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
+import { intlLocale } from '@appubot/chat-core';
+import { t, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 
 
-function timeOf(t: number): string { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+function timeOf(t: number): string { return new Date(t).toLocaleTimeString(intlLocale(), { hour: 'numeric', minute: '2-digit' }); }
 
 /** a group thread's name: its first message, else what was said last, else "New thread" */
 function chatName(c: GroupChat): string {
-  return c.title || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : 'New thread');
+  return (!isDefaultThreadTitle(c.title) && c.title) || (c.lastMessagePreview ? stripMarkdown(c.lastMessagePreview).slice(0, 48) : t('sidebar.newThread'));
 }
 
 function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
+  const tr = useT();
   const allBots = useStore((s) => s.bots);
   const members = group.botIds.map((id) => allBots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   const panelOpen = useStore((s) => s.rightOpen);
@@ -52,8 +56,8 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
-      <Tooltip label="Group settings">
-        <button type="button" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={`${group.name} settings`} className={cn(CRUMB, CRUMB_LEAD)}>
+      <Tooltip label={tr('groups.view.settings')}>
+        <button type="button" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={tr('groups.view.settingsAria', { name: group.name })} className={cn(CRUMB, CRUMB_LEAD)}>
           <GroupTile members={members} size={24} bare />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{group.name}</span>
         </button>
@@ -61,17 +65,17 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
       </div>
       <div className="chat-header-buttons no-drag flex items-center justify-self-end gap-0.5">
         <Menu
-          trigger={(p) => <Button {...p} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label="Group actions" className="chat-header-button" />}
+          trigger={(p) => <Button {...p} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={tr('groups.view.actions')} className="chat-header-button" />}
           items={[
             // the room's threads, the latest first (they sat beside the group's name in the capsule until 2026-11-17)
             ...(chats.length > 1 ? [
               ...[...chats].reverse().map((c) => ({ label: chatName(c), current: c.id === chat.id, hint: c.id === chat.id ? '✓' : undefined, onSelect: () => void openGroupChat(group.id, c.id) })),
               'separator' as const,
             ] : []),
-            { label: 'New thread', icon: SquarePen, onSelect: () => void newGroupChat(group.id) },
-            ...(remote ? [{ label: panelOpen ? 'Hide the computer’s screen' : 'Show the computer’s screen', icon: Monitor, onSelect: () => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('computer')) }] : []),
+            { label: tr('sidebar.newThread'), icon: SquarePen, onSelect: () => void newGroupChat(group.id) },
+            ...(remote ? [{ label: panelOpen ? tr('groups.view.hideScreen') : tr('groups.view.showScreen'), icon: Monitor, onSelect: () => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('computer')) }] : []),
             'separator' as const,
-            { label: 'Delete group', icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
+            { label: tr('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
           ]}
         />
       </div>
@@ -86,15 +90,16 @@ function sameRun(a: GroupMessage | undefined, b: GroupMessage | undefined): bool
 
 /** who wrote it and when, behind a ⋯ that shows on hover, with Copy */
 function MessageDetails({ m }: { m: GroupMessage }) {
+  const tr = useT();
   return (
     <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
       <Menu
         align={m.from.kind === 'user' ? 'end' : 'start'}
-        trigger={(props) => <button {...props} type="button" aria-label="Message details" className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
+        trigger={(props) => <button {...props} type="button" aria-label={tr('groups.view.details')} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
         items={[
-          { label: m.from.kind === 'user' ? 'You' : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
+          { label: m.from.kind === 'user' ? tr('groups.view.you') : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
           'separator',
-          { label: 'Copy', icon: Copy, onSelect: () => { void navigator.clipboard.writeText(m.text); } },
+          { label: tr('groups.view.copy'), icon: Copy, onSelect: () => { void navigator.clipboard.writeText(m.text); } },
         ]}
       />
     </span>
@@ -155,7 +160,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
         </Bubble>
       ) : (
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        {first ? <div className="mb-1 max-w-full truncate pl-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+        {first ? <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
         <div className="flex max-w-full min-w-0 items-center gap-1.5">
           <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
             <ChatMarkdown text={text} />
@@ -171,6 +176,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
 
 /** a member at work, under the room's messages like a chat's working row: its avatar's working motion and for how long */
 function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }) {
+  const tr = useT();
   const bot = useStore((s) => s.bots.find((b) => b.id === botId));
   const needsYou = useStore((s) => s.threads.some((t) => t.source === 'group' && t.groupId === groupId && t.botId === botId && t.status === 'waiting'));
   const [since] = useState(() => Date.now());
@@ -179,7 +185,7 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
     <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
       <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
       <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
-        {needsYou ? `${bot.name} is waiting for you` : <>{bot.name} is working · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
+        {needsYou ? tr('groups.working.waiting', { name: bot.name }) : <Trans k="groups.working.working" params={{ name: bot.name, time: <span className="tabular-nums"><LiveElapsed since={since} /></span> }} />}
       </span>
     </div>
   );
@@ -199,6 +205,7 @@ function useMemberThreads(group: Group, chatId: string): Thread[] {
  * would, answered in place.
  */
 function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
+  const tr = useT();
   const mine = useMemberThreads(group, chatId);
   const busy = useMemo(() => mine.filter((t) => t.status === 'waiting' || t.status === 'running'), [mine]);
   // a member waiting on a question: read its thread (the question card's form comes with the message)
@@ -219,7 +226,7 @@ function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
         <div key={part.questionId} className="flex w-full items-end gap-2 px-1 pb-3.5">
           <span className="w-[26px] shrink-0">{bot ? <BotAvatar bot={bot} size={26} mood="needs-you" /> : null}</span>
           <div className="min-w-0 max-w-[88%] flex-1">
-            {part.form ? <FormCard part={part} botName={bot?.name ?? 'A bot'} botId={bot?.id} expired={false} /> : <QuestionCard part={part} botName={bot?.name ?? 'A bot'} expired={false} />}
+            {part.form ? <FormCard part={part} botName={bot?.name ?? tr('groups.aBot')} botId={bot?.id} expired={false} /> : <QuestionCard part={part} botName={bot?.name ?? tr('groups.aBot')} expired={false} />}
           </div>
         </div>
       ))}
@@ -239,6 +246,7 @@ function useRoomApprovals(group: Group, chatId: string) {
  * picked, then that agent and model for all of them (each in its own group thread), with its effort.
  */
 function GroupModelPicker({ group }: { group: Group }) {
+  const tr = useT();
   const fallback = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
   const picked = !!group.providerId;
   const providerId = group.providerId ?? fallback;
@@ -248,13 +256,13 @@ function GroupModelPicker({ group }: { group: Group }) {
       variant="chrome"
       side="top"
       align="end"
-      label="Model for this group"
+      label={tr('groups.model.label')}
       providerId={providerId}
       modelId={group.modelId ?? ''}
       effort={group.effort ?? ''}
       // nothing picked: no effort to set (each bot keeps its own)
       efforts={picked ? undefined : []}
-      unset={{ label: "Each bot's own model", on: !picked, onReset: () => void updateGroup(group.id, { providerId: '' }) }}
+      unset={{ label: tr('groups.model.each'), on: !picked, onReset: () => void updateGroup(group.id, { providerId: '' }) }}
       onChange={(n) => void updateGroup(group.id, {
         ...(n.providerId !== undefined && n.providerId !== group.providerId ? { providerId: n.providerId, modelId: n.modelId ?? '' } : n.modelId !== undefined ? { modelId: n.modelId } : {}),
         ...(n.effort !== undefined ? { effort: n.effort } : {}),
@@ -264,25 +272,26 @@ function GroupModelPicker({ group }: { group: Group }) {
 }
 
 function RoomComposer({ group, chatId, working, members }: { group: Group; chatId: string; working: boolean; members: readonly Bot[] }) {
+  const tr = useT();
   const pending = useRoomApprovals(group, chatId);
   // the group's goal in this thread, if one is on or just ended
   const goal = groupChats(group).find((c) => c.id === chatId)?.goal;
   const asker = useStore((s) => (pending.length ? s.bots.find((b) => b.id === pending[0]!.botId) : undefined));
   // the + menu: name a member (they answer it) or everyone (typing @ offers the same, at the caret: Composer's menu)
   const mentionItems = useCallback((insert: (text: string) => void): MenuItem[] => [
-    ...members.map((b) => ({ label: `Ask ${b.name}`, leading: <BotAvatar bot={b} size={16} still />, onSelect: () => insert(`@${b.name} `) })),
-    ...(members.length > 1 ? [{ label: 'Ask everyone', icon: Users, onSelect: () => insert('@everyone ') }] : []),
-  ], [members]);
+    ...members.map((b) => ({ label: tr('groups.ask', { name: b.name }), leading: <BotAvatar bot={b} size={16} still />, onSelect: () => insert(`@${b.name} `) })),
+    ...(members.length > 1 ? [{ label: tr('groups.askEveryone'), icon: Users, onSelect: () => insert('@everyone ') }] : []),
+  ], [members, tr]);
   // the chat's own composer, words only: the room takes no files, and the pickers under it belong to a bot's thread
   return (
     <div className="relative shrink-0 px-5 pb-4">
       <div className="chat-column">
-        {pending.length ? <ApprovalBar requests={pending} botName={asker?.name ?? 'A bot'} /> : goal ? <GoalCard goal={goal} unit="messages" onAct={(action) => void call('groups.goal', { id: group.id, ...(chatId !== group.id ? { chatId } : {}), action }, { errorTitle: 'Couldn’t change the goal' })} /> : null}
+        {pending.length ? <ApprovalBar requests={pending} botName={asker?.name ?? tr('groups.aBot')} /> : goal ? <GoalCard goal={goal} unit="messages" onAct={(action) => void call('groups.goal', { id: group.id, ...(chatId !== group.id ? { chatId } : {}), action }, { errorTitle: tr('groups.goalFailed') })} /> : null}
         <Composer
           key={chatId}
           docked={pending.length > 0}
           draftKey={`group:${chatId}`}
-          placeholder={`Message ${group.name}`}
+          placeholder={tr('composer.message', { name: group.name })}
           plain
           onStop={working ? () => void stopGroup(group.id) : undefined}
           addItems={mentionItems}
@@ -300,10 +309,10 @@ function RoomComposer({ group, chatId, working, members }: { group: Group; chatI
 function groupSuggestions(members: readonly Bot[]): string[] {
   const [a, b] = members;
   return [
-    '@everyone say hi and what you can each do',
-    ...(a && b ? [`@${a.name} draft a short post about what we're building, then @${b.name} check it`] : []),
-    'Plan a small product launch and split the work between you',
-    'Research three competitors and write one short summary together',
+    t('groups.suggest.hi'),
+    ...(a && b ? [t('groups.suggest.draft', { a: a.name, b: b.name })] : []),
+    t('groups.suggest.launch'),
+    t('groups.suggest.research'),
   ].slice(0, 4);
 }
 
@@ -312,17 +321,18 @@ function groupSuggestions(members: readonly Bot[]): string[] {
  * who is in it and who leads, and a few things to hand them that send on click. GroupView puts the dithered field behind.
  */
 function GroupLanding({ group, members, loaded, onPick }: { group: Group; members: readonly Bot[]; loaded: boolean; onPick: (text: string) => void }) {
+  const tr = useT();
   const suggestions = useMemo(() => groupSuggestions(members), [members]);
   const lead = members.find((b) => b.id === group.leadId) ?? members.find((b) => b.chief);
   const names = members.map((b) => b.name);
-  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] ?? 'No bots yet';
+  const who = names.length > 1 ? tr('groups.landing.and', { list: names.slice(0, -1).join(', '), last: names[names.length - 1]! }) : names[0] ?? tr('sidebar.noBots');
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-8">
       <div className="chat-column flex animate-[message-enter_240ms_var(--ease-out-quint)_both] flex-col items-center text-center">
         <GroupTile members={[...members]} size={members.length > 1 ? 76 : 44} />
-        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">Message {group.name}</h1>
+        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
         <p className="mt-2 max-w-[30rem] text-copy leading-relaxed text-muted">
-          {loaded ? `${who} work this out together${lead ? `; ${lead.name} leads and hands out the parts` : ''}. Name one with @ to ask it alone.` : 'Loading…'}
+          {loaded ? (lead ? tr('groups.landing.descLead', { who, lead: lead.name }) : tr('groups.landing.desc', { who })) : tr('groups.loading')}
         </p>
         {loaded && members.length ? (
           <div className="mt-6 flex flex-wrap justify-center gap-2">

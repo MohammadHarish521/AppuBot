@@ -29,7 +29,7 @@ const BARS = 18;
 /** The mic's level while it listens: the last `BARS` readings as bars, and the time. */
 function ListeningStrip({ levels, elapsed }: { levels: number[]; elapsed: number }) {
   return (
-    <span aria-hidden className="flex h-7 shrink-0 items-center gap-2 pr-1 pl-1.5">
+    <span aria-hidden className="flex h-7 shrink-0 items-center gap-2 pe-1 ps-1.5">
       <span className="flex h-5 items-center gap-[2px]">
         {Array.from({ length: BARS }, (_, i) => {
           const v = levels[levels.length - BARS + i] ?? 0;
@@ -94,9 +94,9 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       const res = await (onMac ? localGateway() : gateway()).call('voice.transcribe', { audio: toBase64(pcm16), format: 'pcm16' }, { timeoutMs: 120_000 });
       const heard = res.text.trim();
       if (heard) text.current(heard);
-      else pushToast({ title: 'Nothing was heard', body: 'Try again a little closer to the microphone.', level: 'info' });
+      else pushToast({ title: t('voice.dictate.nothingHeard'), body: t('voice.dictate.closer'), level: 'info' });
     } catch (e) {
-      pushToast({ title: 'Couldn’t write that down', body: errorMessage(e), level: 'error' });
+      pushToast({ title: t('voice.dictate.failed'), body: errorMessage(e), level: 'error' });
     } finally {
       setDictation('idle');
     }
@@ -119,13 +119,13 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       if (models.state === 'downloading') return;
       // this Mac's own model: fetched here, and followed here (its events aren't, with another computer on screen)
       const st = onMac
-        ? await localGateway().call('voice.prepare', { only: 'speech' }).catch((e: unknown) => { pushToast({ title: 'Couldn’t download the speech model', body: errorMessage(e), level: 'error' }); return null; })
-        : await call('voice.prepare', undefined, { errorTitle: 'Couldn’t download the speech model' });
+        ? await localGateway().call('voice.prepare', { only: 'speech' }).catch((e: unknown) => { pushToast({ title: t('voice.dictate.downloadFailed'), body: errorMessage(e), level: 'error' }); return null; })
+        : await call('voice.prepare', undefined, { errorTitle: t('voice.dictate.downloadFailed') });
       if (st) {
         if (onMac) {
           useMacVoice.setState({ voice: st }); followMacDownload();
           // this Mac's download isn't the line above the composer here (another computer is on screen)
-          pushToast({ title: 'Downloading the speech model', body: 'It downloads once and stays on this computer. Dictate again when it’s ready.', level: 'info' });
+          pushToast({ title: t('voice.dictate.downloading'), body: t('voice.dictate.downloadingBody'), level: 'info' });
         } else setState({ voice: st });
       }
       return;
@@ -150,7 +150,7 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       setDictation('recording');
     } catch (e) {
       setDictation('idle');
-      pushToast({ title: 'Couldn’t open the microphone', body: errorMessage(e), level: 'error' });
+      pushToast({ title: t('voice.mic.openFailed'), body: errorMessage(e), level: 'error' });
     }
   };
 
@@ -160,16 +160,16 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
     return (
       <span className="flex shrink-0 items-center gap-1">
         <ListeningStrip levels={levels} elapsed={elapsed} />
-        <Tooltip label="Throw it away" side="top">
-          <button type="button" aria-label="Throw it away" onClick={discard} className={QUIET_ROUND}>
+        <Tooltip label={t('voice.dictate.discard')} side="top">
+          <button type="button" aria-label={t('voice.dictate.discard')} onClick={discard} className={QUIET_ROUND}>
             <Icon icon={X} size={14} strokeWidth={2.2} />
           </button>
         </Tooltip>
-        <Tooltip label={round ? 'Send' : t('composer.dictateStop')} side="top">
+        <Tooltip label={round ? t('composer.send') : t('composer.dictateStop')} side="top">
           <button
             type="button"
             data-recording=""
-            aria-label={round ? 'Send' : t('composer.dictateStop')}
+            aria-label={round ? t('composer.send') : t('composer.dictateStop')}
             onClick={() => void finish()}
             style={round ? style : undefined}
             className={round ? cn(className, 'size-7') : 'ab-press ab-pill squircle flex size-7 shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)] transition-[filter] duration-100 hover:brightness-90 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]'}
@@ -180,8 +180,8 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       </span>
     );
   }
-  const label = round ? 'Speak a message' : t('composer.dictate');
-  const tip = models.state === 'downloading' ? `Downloading the speech model… ${percent(models.progress)}` : label;
+  const label = round ? t('voice.dictate.speak') : t('composer.dictate');
+  const tip = models.state === 'downloading' ? t('voice.dictate.downloadingProgress', { percent: percent(models.progress) }) : label;
   return (
     <Tooltip label={tip} side="top">
       <button

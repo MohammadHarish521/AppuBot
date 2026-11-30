@@ -30,6 +30,7 @@ import { applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitsFrom
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
+import { t } from '../i18n';
 import { isAppubotAi } from './credit';
 import type { LoginScope } from './logins';
 import { defaultLimitsFetch, userHome, type LimitsFetch } from './limits/probes';
@@ -259,7 +260,7 @@ export class LimitsService {
         return;
       }
       const spec = this.ctx.runtime.getProviders().find((s) => s.id === providerId);
-      if (!spec) return fail('the agent is not set up');
+      if (!spec) return fail(t('main.limits.notSetUp'));
       const base = kindOf(spec);
       const env = await this.envFor(spec, scope);
       const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
@@ -268,70 +269,70 @@ export class LimitsService {
       const webFetch = this.ctx.deps.fetch ?? fetch;
       if (base === 'claude-code') {
         const cli = await adapterCli(spec, env);
-        if (!cli) return fail('Claude Code is not installed');
+        if (!cli) return fail(t('main.limits.notInstalled', { name: 'Claude Code' }));
         const res = await this.fetch.claude({ cli, env, cwd });
         let limits = limitsFromClaudeUsage(providerId, res, now());
         if (limits.status === 'unavailable') {
           // a long-lived token (`claude setup-token`) can't read the plan's numbers; what its sessions say still counts
           const live = prev?.limits.windows.length && prev.limits.source === 'live' ? prev.limits : undefined;
           limits = live
-            ? { ...live, status: 'live', message: 'Read from its sessions: this sign-in can’t ask Claude for the plan’s numbers' }
-            : { ...limits, message: provider?.auth?.plan === 'API key' ? 'Your own API key: pay as you go, no plan limits' : 'No plan limits for this sign-in' };
+            ? { ...live, status: 'live', message: t('main.limits.fromSessions') }
+            : { ...limits, message: provider?.auth?.plan === 'API key' ? t('main.limits.ownKey') : t('main.limits.noPlan') };
         } else if (!limits.plan && provider?.auth?.plan && provider.auth.plan !== 'API key') limits.plan = provider.auth.plan;
         this.put(key, { limits, fetchedAt: startedAt });
         return;
       }
       if (base === 'codex') {
         const cli = await adapterCli(spec, env);
-        if (!cli) return fail('Codex is not installed');
+        if (!cli) return fail(t('main.limits.notInstalled', { name: 'Codex' }));
         const res = await this.fetch.codex({ cli, env, cwd });
         const limits = limitsFromCodex(providerId, res, now());
-        if (!limits.windows.length) return fail('Codex answered without usage numbers');
+        if (!limits.windows.length) return fail(t('main.limits.noNumbers', { name: 'Codex' }));
         this.put(key, { limits, fetchedAt: startedAt });
         return;
       }
       if (base === 'opencode') {
         const res = await this.fetch.opencodeGo({ env, homeDir: this.homeFor(scope), fetch: webFetch });
-        if (!res || res.status === 403) return unavailable(res ? 'No OpenCode Go subscription' : 'Your own providers: no plan limits', 'opencode-go');
-        if (res.status === 401) return fail('OpenCode Go sign-in expired');
-        if (res.status < 200 || res.status >= 300) return fail(`OpenCode Go answered ${res.status}`);
+        if (!res || res.status === 403) return unavailable(res ? t('main.limits.noOpenCodeGo') : t('main.limits.ownProviders'), 'opencode-go');
+        if (res.status === 401) return fail(t('main.limits.openCodeExpired'));
+        if (res.status < 200 || res.status >= 300) return fail(t('main.limits.answered', { name: 'OpenCode Go', status: res.status }));
         const limits = limitsFromOpenCodeGo(providerId, res.body, now());
-        if (!limits.windows.length) return fail('OpenCode Go answered without usage numbers');
+        if (!limits.windows.length) return fail(t('main.limits.noNumbers', { name: 'OpenCode Go' }));
         this.put(key, { limits, fetchedAt: startedAt });
         return;
       }
       if (base === 'grok') {
         // an API key (`XAI_API_KEY`) pays as it goes: Grok's billing has no period for it
-        if (provider?.auth?.plan === 'API key' || env.XAI_API_KEY?.trim()) return unavailable('Your own API key: pay as you go, no plan limits', 'grok');
+        if (provider?.auth?.plan === 'API key' || env.XAI_API_KEY?.trim()) return unavailable(t('main.limits.ownKey'), 'grok');
         const res = await this.fetch.grok({ ext: (method, params) => this.ctx.runtime.extMethod(providerId, method, params, { timeoutMs: GROK_TIMEOUT_MS, login: this.ctx.s.logins.loginEnv(scope) }) });
         const limits = limitsFromGrok(providerId, res, now());
-        if (!limits.windows.length) return unavailable('No plan limits for this sign-in', 'grok');
+        if (!limits.windows.length) return unavailable(t('main.limits.noPlan'), 'grok');
         this.put(key, { limits, fetchedAt: startedAt });
         return;
       }
       if (base === 'cursor') {
         const res = await this.fetch.cursor({ env, homeDir: this.homeFor(scope), fetch: webFetch, keychain: !scope });
-        if (!res.ok) return res.reason === 'none' ? unavailable('Not signed in to Cursor here', 'cursor') : fail('Cursor refused its sign-in: log in to it again');
+        if (!res.ok) return res.reason === 'none' ? unavailable(t('main.limits.notSignedIn', { name: 'Cursor' }), 'cursor') : fail(t('main.limits.cursorRefused'));
         const limits = limitsFromCursor(providerId, res.value.usage, res.value.planInfo, now());
-        if (!limits.windows.length) return fail('Cursor answered without usage numbers');
+        if (!limits.windows.length) return fail(t('main.limits.noNumbers', { name: 'Cursor' }));
         this.put(key, { limits, fetchedAt: startedAt });
         return;
       }
       if (base === 'kimi') {
         const res = await this.fetch.kimi({ env, homeDir: this.homeFor(scope), fetch: webFetch });
-        if (!res.ok) return res.reason === 'none' ? unavailable('Not signed in to Kimi Code here', 'kimi') : unavailable('No Kimi Code plan for this sign-in', 'kimi');
+        if (!res.ok) return res.reason === 'none' ? unavailable(t('main.limits.notSignedIn', { name: 'Kimi Code' }), 'kimi') : unavailable(t('main.limits.noKimiPlan'), 'kimi');
         const limits = limitsFromKimi(providerId, res.value, now());
-        if (!limits.windows.length) return fail('Kimi answered without usage numbers');
+        if (!limits.windows.length) return fail(t('main.limits.noNumbers', { name: 'Kimi' }));
         this.put(key, { limits, fetchedAt: startedAt });
         return;
       }
       if (base === 'antigravity-acp') {
         const version = spec.registry?.version ?? provider?.version;
-        if (!version) return unavailable('AppuBot can’t tell this Antigravity’s version, so it doesn’t ask its quota', 'antigravity');
-        if (compareVersions(version, ANTIGRAVITY_USAGE_MIN) < 0) return unavailable(`Antigravity ${ANTIGRAVITY_USAGE_MIN} or newer tells its quota (this is ${version})`, 'antigravity');
+        if (!version) return unavailable(t('main.limits.antigravityVersion'), 'antigravity');
+        if (compareVersions(version, ANTIGRAVITY_USAGE_MIN) < 0) return unavailable(t('main.limits.antigravityTooOld', { min: ANTIGRAVITY_USAGE_MIN, version }), 'antigravity');
         const answer = await this.fetch.antigravity({ prompt: (text) => this.sidePrompt(providerId, scope, text, ANTIGRAVITY_TIMEOUT_MS) });
         const limits = limitsFromAntigravity(providerId, answer, now());
-        if (limits.status === 'error') return fail(limits.message ?? 'Antigravity answered without its quota');
+        if (limits.status === 'error') return fail(limits.message ?? t('main.limits.antigravityNoQuota'));
         this.put(key, { limits, fetchedAt: startedAt });
         return;
       }

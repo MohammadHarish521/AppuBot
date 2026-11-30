@@ -12,6 +12,7 @@
 import { machineName, newId, slugify, type LiveInput, type TeachInput, type TeachSession } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError, truncate } from '../util';
+import { machineParams, t } from '../i18n';
 import { InputRecorder } from './inputRecorder';
 import { toPoint, type Bounds } from './liveView';
 
@@ -99,7 +100,7 @@ export class TeachService {
     const watch = this.ctx.deps.inputWatch;
     if (!watch) {
       if (this.liveRecordable()) return { recording: true, how: 'live' };
-      return { recording: false, reason: `AppuBot can't record clicks and keys on this ${machineName(process.platform)}.` };
+      return { recording: false, reason: t('main.teach.cantRecord', machineParams()) };
     }
     const a = await watch.available().catch((e: unknown) => ({ ok: false, reason: errMsg(e) }));
     if (a.ok) return { recording: true, how: 'input' };
@@ -135,9 +136,9 @@ export class TeachService {
   }
 
   async start(botId: string, name: string, goal: string): Promise<TeachSession> {
-    if (this.session && (this.session.status === 'recording' || this.session.status === 'summarizing')) throw new RpcError('busy', 'A teach session is already in progress');
+    if (this.session && (this.session.status === 'recording' || this.session.status === 'summarizing')) throw new RpcError('busy', t('main.teach.busy'));
     this.ctx.s.bots.require(botId);
-    if (!name.trim()) throw new RpcError('invalid_params', 'Give the skill a name');
+    if (!name.trim()) throw new RpcError('invalid_params', t('main.teach.needsName'));
     this.events = [];
     this.session = { id: newId('teach'), botId, name: name.trim(), goal, status: 'recording', startedAt: Date.now(), stepCount: 0 };
     const helper = this.ctx.s.computer.helper();

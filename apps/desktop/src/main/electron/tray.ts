@@ -8,7 +8,8 @@
  * vanish on a dark one).
  */
 import { Menu, Tray, app, nativeImage, shell, type MenuItemConstructorOptions, type NativeImage } from 'electron';
-import { computerUseSupported, machineName, type EventName, type PowerStatus } from '@appubot/protocol';
+import { onLocaleChange, t, tn } from '@appubot/chat-core';
+import { computerUseSupported, type EventName, type PowerStatus } from '@appubot/protocol';
 import type { Core } from '../core/app';
 import { drawGlyph } from './trayGlyph';
 import { appIconPath, mainWindow, showMainWindow } from './window';
@@ -54,13 +55,15 @@ function go(to: { to: 'settings' | 'bot'; id?: string }): void {
 const REBUILD_ON = new Set<EventName>(['computer.status', 'thread.updated', 'thread.deleted', 'settings.updated', 'system.updated', 'bot.updated', 'bot.deleted', 'cloudAccount.updated']);
 
 const LID_LINE: Record<PowerStatus['lidClosed'], string> = {
-  on: 'Lid closed: stays awake',
-  off: 'Lid closed: sleeps',
-  setup: 'Lid closed: set up in Settings',
-  'paused-battery': 'Lid closed: paused, battery low',
-  'paused-heat': 'Lid closed: paused, Mac is hot',
-  error: 'Lid closed: needs attention',
+  on: 'tray.lid.on',
+  off: 'tray.lid.off',
+  setup: 'tray.lid.setup',
+  'paused-battery': 'tray.lid.pausedBattery',
+  'paused-heat': 'tray.lid.pausedHeat',
+  error: 'tray.lid.error',
 };
+
+const KEEP_AWAKE = process.platform === 'darwin' ? 'tray.keepAwake.mac' : process.platform === 'win32' ? 'tray.keepAwake.pc' : 'tray.keepAwake.computer';
 
 export function createTray(core: Core, quit: () => void): Tray {
   const tray = new Tray(trayIcon());
@@ -68,10 +71,10 @@ export function createTray(core: Core, quit: () => void): Tray {
   const rebuild = (): void => {
     const cs = core.services.computer.status();
     const running = core.services.threads.list({ limit: 200 }).filter((t) => t.status !== 'idle').length;
-    const status = running ? `${running} bot${running === 1 ? '' : 's'} working` : 'Idle';
+    const status = running ? tn('tray.working', running) : t('tray.idle');
     const power = core.services.settings.get().power;
     const ps = core.services.power.status();
-    const lid = ps && power.keepAwake && power.lidClosed ? LID_LINE[ps.lidClosed] : null;
+    const lid = ps && power.keepAwake && power.lidClosed ? t(LID_LINE[ps.lidClosed]) : null;
     const update = core.services.appUpdate.status();
     const bots = core.services.bots.list();
     // bots by when you last talked to them (their non-Telegram chats), newest first
@@ -87,57 +90,57 @@ export function createTray(core: Core, quit: () => void): Tray {
     const call = (id: string) => () => openVoiceBar(id);
     // a voice call from the menu bar: the bots talked to last, the rest under More Bots
     const talk: MenuItemConstructorOptions[] = inCall
-      ? [{ label: `End Call${callee ? ` with ${callee.name}` : ''}`, click: () => closeVoiceBar() }]
+      ? [{ label: callee ? t('tray.endCallWith', { name: callee.name }) : t('tray.endCall'), click: () => closeVoiceBar() }]
       : [
         ...byRecent.slice(0, SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })),
-        ...(byRecent.length > SHOWN_BOTS ? [{ label: 'More Bots', submenu: byRecent.slice(SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })) }] : []),
+        ...(byRecent.length > SHOWN_BOTS ? [{ label: t('tray.moreBots'), submenu: byRecent.slice(SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })) }] : []),
       ];
     const quick: MenuItemConstructorOptions[] = [
       // computer use: macOS, Windows and Linux
       ...(computerUseSupported(process.platform) ? [{
-        label: 'Pause Computer Use', type: 'checkbox' as const, checked: cs.paused,
+        label: t('tray.pauseComputerUse'), type: 'checkbox' as const, checked: cs.paused,
         click: () => { if (cs.paused) core.services.computer.resume(); else core.services.computer.pause(); },
       }, {
         // background mode: bots' windows stay behind the user's while they keep working
-        label: 'Work in the Background', type: 'checkbox' as const, checked: cs.background,
+        label: t('tray.background'), type: 'checkbox' as const, checked: cs.background,
         click: () => { const c = core.services.settings.get().computer; core.services.settings.update({ computer: { ...c, background: !c.background } }); },
       }] : []),
       ...(ps ? [{
-        label: `Keep ${machineName(process.platform)} Awake`, type: 'checkbox' as const, checked: power.keepAwake,
+        label: t(KEEP_AWAKE), type: 'checkbox' as const, checked: power.keepAwake,
         click: () => { core.services.settings.update({ power: { ...power, keepAwake: !power.keepAwake } }); },
       }] : []),
     ];
     const notes = [
-      ...(update.required ? ['Update required to keep working'] : []),
+      ...(update.required ? [t('tray.updateRequired')] : []),
       ...(lid ? [lid] : []),
       // background mode: a bot's step that needs its window in front waits for the user to pause
-      ...(cs.waiting ? [`A bot needs ${cs.waiting.app ?? 'its window'} in front: waiting for you to pause`] : []),
+      ...(cs.waiting ? [cs.waiting.app ? t('tray.waitingApp', { app: cs.waiting.app }) : t('tray.waitingWindow')] : []),
     ];
     tray.setContextMenu(Menu.buildFromTemplate([
-      header(`AppuBot: ${status}`),
+      header(t('tray.status', { status })),
       ...notes.map((label) => ({ label, enabled: false })),
       { type: 'separator' },
       // "Only in the cloud": this computer's bots aren't offered for a call (one already on stays, to be ended)
-      ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? 'On a Call:' : 'Talk to:'), ...talk, { type: 'separator' as const }] : []),
-      { label: 'Open AppuBot', accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
-      ...(quick.length ? [{ label: 'Quick Settings', submenu: quick }] : []),
-      { label: 'Settings…', accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },
+      ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? t('tray.onCall') : t('tray.talkTo')), ...talk, { type: 'separator' as const }] : []),
+      { label: t('tray.open'), accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
+      ...(quick.length ? [{ label: t('tray.quickSettings'), submenu: quick }] : []),
+      { label: t('tray.settings'), accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },
       { type: 'separator' },
-      { label: `About ${app.getName()}`, click: () => go({ to: 'settings', id: 'about' }) },
+      { label: t('tray.about', { app: app.getName() }), click: () => go({ to: 'settings', id: 'about' }) },
       {
-        label: 'Feedback & Support',
+        label: t('tray.feedback'),
         submenu: [
-          { label: 'Chat with Sarthak', click: () => { openSupportChat(); } },
-          { label: 'Email sarthak@appubot.com', click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
+          { label: t('menu.chatWithSarthak'), click: () => { openSupportChat(); } },
+          { label: t('menu.email', { address: 'sarthak@appubot.com' }), click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
           { type: 'separator' },
-          { label: "What's New", click: () => go({ to: 'settings', id: 'whats-new' }) },
+          { label: t('tray.whatsNew'), click: () => go({ to: 'settings', id: 'whats-new' }) },
           { label: 'appubot.com', click: () => void shell.openExternal('https://appubot.com') },
         ],
       },
       { type: 'separator' },
       // a downloaded update (it would install at the next quit anyway)
-      ...(update.state === 'ready' ? [{ label: `Restart to Update to ${update.version ?? 'the New Version'}`, click: () => { core.services.appUpdate.install(); } }] : []),
-      { label: `Quit ${app.getName()}`, accelerator: 'CommandOrControl+Q', registerAccelerator: false, click: quit },
+      ...(update.state === 'ready' ? [{ label: update.version ? t('tray.restartToUpdate', { version: update.version }) : t('tray.restartToUpdateNew'), click: () => { core.services.appUpdate.install(); } }] : []),
+      { label: t('menu.quit', { app: app.getName() }), accelerator: 'CommandOrControl+Q', registerAccelerator: false, click: quit },
     ]));
   };
   rebuild();
@@ -145,6 +148,7 @@ export function createTray(core: Core, quit: () => void): Tray {
   if (process.platform === 'win32') tray.on('click', () => showMainWindow());
   let timer: NodeJS.Timeout | null = null;
   onVoiceBarChange(() => { if (!tray.isDestroyed()) rebuild(); });
+  onLocaleChange(() => { if (!tray.isDestroyed()) rebuild(); });
   core.ctx.bus.on(({ event }) => {
     if (!REBUILD_ON.has(event)) return;
     if (!timer) timer = setTimeout(() => { timer = null; if (!tray.isDestroyed()) rebuild(); }, 250);

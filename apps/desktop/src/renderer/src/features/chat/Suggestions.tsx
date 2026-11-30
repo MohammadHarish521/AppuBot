@@ -26,13 +26,15 @@ import { useCloudOfferEligible } from '../cloud/cloudOffer';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useVoiceRoute } from '../voice/macVoice';
 import { startVoice } from '../voice/useVoiceConversation';
+import { useT } from '../../lib/i18n';
 
 /**
  * One pill: an icon and what pressing it does, in a row that wraps (the owner's call, 2026-11-17). Its small ✕, shown
  * under the pointer, puts it away for this run. `chip`: in an empty chat it is one of the landing's own chips, in
  * their row (a filled pill of its own over the composer's corner read as a stray button: "fix the let olive btn").
  */
-export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel = `Not now: ${label}` }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; chip?: boolean; dismissLabel?: string }) {
+export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; chip?: boolean; dismissLabel?: string }) {
+  const t = useT();
   return (
     <span className="group/pill relative inline-flex max-w-full">
       <button
@@ -40,16 +42,16 @@ export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel
         onClick={onAction}
         className={chip
           ? cn(LANDING_CHIP, 'max-w-full gap-2')
-          : 'ab-pill ab-press squircle inline-flex h-8 max-w-full items-center gap-2 rounded-control bg-surface-2 pr-3.5 pl-3 text-copy text-fg outline-none hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]'}
+          : 'ab-pill ab-press squircle inline-flex h-8 max-w-full items-center gap-2 rounded-control bg-surface-2 pe-3.5 ps-3 text-copy text-fg outline-none hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]'}
       >
         <Icon icon={icon} size={15} className="shrink-0 text-fg-2" />
         <span className="truncate">{label}</span>
       </button>
       <button
         type="button"
-        aria-label={dismissLabel}
+        aria-label={dismissLabel ?? t('chat.suggest.notNow', { label })}
         onClick={onDismiss}
-        className="absolute -top-1.5 -right-1.5 hidden size-[18px] place-items-center rounded-full bg-surface-3 text-muted shadow-[0_0_0_2px_var(--ab-content)] outline-none hover:text-fg focus-visible:grid group-hover/pill:grid"
+        className="absolute -top-1.5 -end-1.5 hidden size-[18px] place-items-center rounded-full bg-surface-3 text-muted shadow-[0_0_0_2px_var(--ab-content)] outline-none hover:text-fg focus-visible:grid group-hover/pill:grid"
       >
         <Icon icon={X} size={10} strokeWidth={2.5} />
       </button>
@@ -114,6 +116,7 @@ function useFacts(bot: Bot): SuggestionFacts {
  * redraw, in another window and after a restart.
  */
 export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot: Bot; threadId: string; seed: string; room: number; followUps?: readonly string[] }) {
+  const t = useT();
   const facts = useFacts(bot);
   const [, redraw] = useState(0);
   // what the person wrote in this chat: nothing they already asked is offered again
@@ -147,10 +150,10 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
   return (
     <>
       {picked.followUps.map((line) => (
-        <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel="Hide suggestions" />
+        <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel={t('chat.suggest.hide')} />
       ))}
       {picked.suggestions.map((s) => (
-        <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel="Hide suggestions" />
+        <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel={t('chat.suggest.hide')} />
       ))}
     </>
   );

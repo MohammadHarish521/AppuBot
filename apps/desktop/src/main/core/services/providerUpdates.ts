@@ -15,6 +15,7 @@ import { directExecutable, getPathString, killTree, probeVersion, resolveExecuta
 import type { Provider, ProviderUpdate } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
+import { t } from '../i18n';
 import { agentBuild, packageUrl } from './nativeInstall';
 
 export const NPM_REGISTRY = 'https://registry.npmjs.org';
@@ -263,7 +264,7 @@ export class ProviderUpdatesService {
       } catch (e) {
         this.ctx.log.warn(`update check for ${spec.id} failed`, errMsg(e));
         const prev = this.entries.get(spec.id);
-        if (prev) this.entries.set(spec.id, { ...prev, checkedAt: Date.now(), error: `Couldn't check for updates: ${errMsg(e)}` });
+        if (prev) this.entries.set(spec.id, { ...prev, checkedAt: Date.now(), error: t('main.providerUpdates.checkFailed', { error: errMsg(e) }) });
       }
     }));
     // agents no longer around
@@ -279,7 +280,7 @@ export class ProviderUpdatesService {
     const latest = registry?.get(spec.registry!.id);
     this.entries.set(spec.id, {
       latest: latest ?? prev?.latest, checkedAt: Date.now(), via: 'the ACP registry',
-      ...(error ? { error: `Couldn't reach the ACP registry: ${error}` } : {}),
+      ...(error ? { error: t('main.providerUpdates.registryFailed', { error }) } : {}),
     });
   }
 
@@ -301,7 +302,7 @@ export class ProviderUpdatesService {
       const latest = await this.fetchLatest(latestSource(u, kind, spec.id), force);
       this.entries.set(spec.id, { ...base, latest });
     } catch (e) {
-      this.entries.set(spec.id, { ...base, ...(prev?.latest ? { latest: prev.latest } : {}), error: `Couldn't check for updates: ${errMsg(e)}` });
+      this.entries.set(spec.id, { ...base, ...(prev?.latest ? { latest: prev.latest } : {}), error: t('main.providerUpdates.checkFailed', { error: errMsg(e) }) });
     }
   }
 
@@ -350,7 +351,7 @@ export class ProviderUpdatesService {
     if (!spec) throw notFound('Provider', id);
     if (!this.entries.has(id)) await this.doCheck([id], false);
     const e = this.entries.get(id);
-    if (!e) throw new RpcError('invalid_params', `AppuBot can't update ${spec.name}.`);
+    if (!e) throw new RpcError('invalid_params', t('main.providerUpdates.cantUpdate', { name: spec.name }));
     const from = spec.registry?.version ?? e.current;
     let ok: boolean;
     let output: string;
@@ -375,7 +376,7 @@ export class ProviderUpdatesService {
       if (run.command === 'brew') this.brew = job.catch(() => undefined);
       ({ ok, output } = await job);
     } else {
-      return { ok: false, output: '', message: `AppuBot can't tell how ${spec.name} was installed. Update it the way you installed it, then check again.` };
+      return { ok: false, output: '', message: t('main.providerUpdates.unknownInstall', { name: spec.name }) };
     }
     if (!ok) this.ctx.log.warn(`provider update of ${id} failed`, output.slice(-500));
     // read the installed version again (and the login: a new CLI can ask for one)
@@ -385,12 +386,12 @@ export class ProviderUpdatesService {
     const now = this.ctx.runtime.getProviders().find((s) => s.id === id)?.registry?.version ?? after?.current;
     if (after) {
       const { error: _drop, ...rest } = after;
-      this.entries.set(id, ok ? rest : { ...rest, error: `Update failed: ${(output.split('\n').filter(Boolean).pop() ?? 'no output').slice(0, 300)}` });
+      this.entries.set(id, ok ? rest : { ...rest, error: t('main.providerUpdates.updateFailed', { error: (output.split('\n').filter(Boolean).pop() ?? t('main.providerUpdates.noOutput')).slice(0, 300) }) });
     }
-    if (!ok) return { ok, output, message: `Could not update ${spec.name}.` };
+    if (!ok) return { ok, output, message: t('main.providerUpdates.couldNotUpdate', { name: spec.name }) };
     if (after && isNewer(after.latest, now)) {
-      return { ok: true, output, message: `${spec.name} is at ${now ?? 'an unknown version'} after the update; ${after.latest} may not have reached ${after.via ?? 'its installer'} yet.` };
+      return { ok: true, output, message: t('main.providerUpdates.notYet', { name: spec.name, version: now ?? t('main.providerUpdates.unknownVersion'), latest: after.latest ?? '', via: after.via ?? t('main.providerUpdates.itsInstaller') }) };
     }
-    return { ok: true, output, message: from && now && from !== now ? `${spec.name} updated from ${from} to ${now}.` : `${spec.name} is up to date${now ? ` (${now})` : ''}.` };
+    return { ok: true, output, message: from && now && from !== now ? t('main.providerUpdates.updated', { name: spec.name, from, to: now }) : now ? t('main.providerUpdates.upToDateVersion', { name: spec.name, version: now }) : t('main.providerUpdates.upToDate', { name: spec.name }) };
   }
 }

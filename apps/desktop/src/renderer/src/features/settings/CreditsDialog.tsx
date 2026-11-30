@@ -8,8 +8,11 @@ import { Button, Dialog } from '../../components/ui';
 import { ExternalLink, FileText } from '../../components/ui/icons';
 import { SettingsCard, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE } from '../../components/ui/SettingsCard';
 import { native } from '../../lib/native';
+import { useLocale, useT } from '../../lib/i18n';
+import { CREDITS_TITLE } from './nav';
 
 function CreditRow({ credit }: { credit: Credit }) {
+  const t = useT();
   const byline = creditByline(credit);
   return (
     <div className={SETTINGS_ROW}>
@@ -24,7 +27,7 @@ function CreditRow({ credit }: { credit: Credit }) {
         {credit.url ? (
           <Button
             size="sm" variant="ghost" iconRight={ExternalLink} className="max-w-[15rem] shrink-0 text-muted"
-            aria-label={`Open ${credit.name}`}
+            aria-label={t('prefs.credits.open', { name: credit.name })}
             onClick={() => void native().openExternal(credit.url!)}
           >
             <span className="truncate">{creditLinkText(credit.url)}</span>
@@ -36,20 +39,22 @@ function CreditRow({ credit }: { credit: Credit }) {
 }
 
 export function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const groups = useMemo(() => creditGroups(), []);
+  const t = useT();
+  const locale = useLocale();
+  const groups = useMemo(() => creditGroups(), [locale]); // eslint-disable-line react-hooks/exhaustive-deps
   // this build's own file of licences: none in a browser preview, or a build that was never packaged with one
   const [noFile, setNoFile] = useState(false);
   return (
     <Dialog
-      open={open} onClose={onClose} size="lg" title="Credits"
-      description="AppuBot stands on other people’s work. Thank you to everyone who made it."
+      open={open} onClose={onClose} size="lg" title={CREDITS_TITLE}
+      description={t('prefs.credits.desc')}
       footer={(
         <>
-          <span className="mr-auto min-w-0 text-note text-muted">
-            {noFile ? 'This build has no licence file. It is in every installed copy.' : 'Every package in the app, with its licence.'}
+          <span className="me-auto min-w-0 text-note text-muted">
+            {noFile ? t('prefs.credits.noFile') : t('prefs.credits.everyPackage')}
           </span>
           <Button size="sm" variant="outline" icon={FileText} onClick={() => void native().openNotices().then((ok) => setNoFile(!ok), () => setNoFile(true))}>
-            Open licences
+            {t('prefs.credits.openLicences')}
           </Button>
         </>
       )}

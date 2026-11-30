@@ -4,6 +4,7 @@ import { Check, ChevronDown, Plus, Trash2 } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { disconnect, startConnect, useAppsUi } from './appsData';
+import { useT } from '../../lib/i18n';
 
 /** A logo tile (40px in a row): brand marks sit on white (they're drawn for light backgrounds); no logo, the initial. */
 export function AppLogo({ toolkit, size = 40 }: { toolkit: Pick<AppToolkit, 'name' | 'logo'>; size?: number }) {
@@ -46,6 +47,7 @@ const PILL =
  * in its menu). In the list of connected apps (`listed`) a working one says "Connected", in green.
  */
 export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppToolkit; conns: AppConnection[]; listed?: boolean }) {
+  const tr = useT();
   const pending = useStore((s) => !!s.apps?.pending.includes(t.slug));
   const starting = useAppsUi((s) => !!s.starting[t.slug]);
   // Add was pressed while signed out of Composio: its sign-in is open in the browser, and this app follows it
@@ -55,8 +57,8 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
 
   if (pending || starting || signingIn) {
     return (
-      <Tooltip label={pending || signingIn ? 'Finish signing in, or click to start over' : 'Connecting…'}>
-        <button type="button" aria-label={`Connecting ${t.name}`} className={cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
+      <Tooltip label={pending || signingIn ? tr('apps.row.finishSignIn') : tr('apps.conn.connecting')}>
+        <button type="button" aria-label={tr('apps.row.connecting', { name: t.name })} className={cn(PILL, 'min-w-[60px]')} onClick={() => { if (pending || signingIn) void startConnect(t); }}>
           <Spinner size={13} />
         </button>
       </Tooltip>
@@ -67,8 +69,8 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
       <Menu
         items={[
           // a second Gmail, a work calendar: Composio's page again, and the account in use stays the default
-          ...(isDirectApp(t.slug) || t.authKind === 'none' ? [] : [{ label: 'Add another account', icon: Plus, onSelect: () => void startConnect(t) }]),
-          { label: 'Disconnect', icon: Trash2, danger: true, onSelect: () => disconnect(t, conns) },
+          ...(isDirectApp(t.slug) || t.authKind === 'none' ? [] : [{ label: tr('apps.row.addAccount'), icon: Plus, onSelect: () => void startConnect(t) }]),
+          { label: tr('apps.disconnect'), icon: Trash2, danger: true, onSelect: () => disconnect(t, conns) },
         ]}
         className="min-w-[160px]"
         trigger={(p) => (
@@ -78,11 +80,11 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
             className={cn(
               'ab-pill squircle no-drag group/added inline-flex h-8 shrink-0 items-center gap-1 rounded-[9px] px-2 text-ui hover:bg-surface-2 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
               // the word ends at the row's edge, like the pills above and below it
-              listed ? '-mr-2 font-medium text-success' : 'text-muted hover:text-fg',
+              listed ? '-me-2 font-medium text-success' : 'text-muted hover:text-fg',
             )}
           >
             {listed ? null : <Icon icon={Check} size={14} />}
-            {listed ? 'Connected' : 'Added'}
+            {listed ? tr('apps.row.connected') : tr('apps.row.added')}
             {/* in the connected list its menu (Add another account, Disconnect) is the row's only control: the arrow always shows */}
             <Icon icon={ChevronDown} size={12} className={listed ? 'opacity-80' : 'opacity-0 transition-opacity group-hover/added:opacity-100 group-aria-expanded/added:opacity-100'} />
           </button>
@@ -93,13 +95,13 @@ export function AppAction({ toolkit: t, conns, listed = false }: { toolkit: AppT
   // Composio's no-sign-in apps are every bot's as they are; one on its own server is added first (it is the person's pick)
   if (t.authKind === 'none' && !isDirectApp(t.slug)) {
     return (
-      <Tooltip label="Works without signing in">
-        <span className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted"><Icon icon={Check} size={14} />Ready</span>
+      <Tooltip label={tr('apps.row.noSignIn')}>
+        <span className="inline-flex h-7 shrink-0 items-center gap-1 px-2 text-ui text-muted"><Icon icon={Check} size={14} />{tr('apps.row.ready')}</span>
       </Tooltip>
     );
   }
   // an expired or failed connection: sign in again
-  const label = conns.length ? 'Reconnect' : t.authKind === 'oauth' || isDirectApp(t.slug) ? 'Add' : 'Connect';
+  const label = conns.length ? tr('apps.row.reconnect') : t.authKind === 'oauth' || isDirectApp(t.slug) ? tr('apps.row.add') : tr('apps.row.connect');
   return <button type="button" className={PILL} onClick={() => void startConnect(t)}>{label}</button>;
 }
 

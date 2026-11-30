@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useT } from '../../lib/i18n';
 import { EASE_OUT } from '../../lib/motion';
 import { MockAway, MockChat, MockLive } from './mocks';
 import { Cta, Headline, Lead, PageDots, QuietButton, TopBar } from './ui';
 
 const SLIDES = [
-  { key: 'job', title: 'Text a bot a job', body: 'Ask in plain words. It does the work on a computer and sends you the result.', Mock: MockChat },
-  { key: 'live', title: 'Watch it live, take over any time', body: 'See the computer’s screen from here or your phone, and step in with one click.', Mock: MockLive },
-  { key: 'away', title: 'It keeps working while you’re away', body: 'Routines on a schedule, chats on Telegram, and jobs that take hours.', Mock: MockAway },
+  { key: 'job', Mock: MockChat },
+  { key: 'live', Mock: MockLive },
+  { key: 'away', Mock: MockAway },
 ] as const;
 
 const MOCK_WIDTH = 420;
@@ -18,6 +19,7 @@ const MOCK_WIDTH = 420;
  * Next or the arrow keys; dots at the top; Skip on the right. Then the demo bot.
  */
 export function TourStep({ onNext, onBack }: { onNext: () => void; onBack: () => void }) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState(1);
   const last = index === SLIDES.length - 1;
@@ -35,14 +37,16 @@ export function TourStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
     window.addEventListener('keydown', f);
     return () => window.removeEventListener('keydown', f);
   });
-  const { title, body, Mock } = SLIDES[index]!;
+  const { key, Mock } = SLIDES[index]!;
+  const title = t(`onboarding.tour.${key}`);
+  const body = t(`onboarding.tour.${key}.body`);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <TopBar
         onBack={() => go(index - 1)}
         center={<PageDots index={index} count={SLIDES.length} />}
-        right={last ? undefined : <QuietButton title="Skip" onClick={onNext} />}
+        right={last ? undefined : <QuietButton title={t('onboarding.skip')} onClick={onNext} />}
       />
       <div className="flex min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-10">
         <AnimatePresence mode="wait" custom={dir} initial={false}>
@@ -61,7 +65,7 @@ export function TourStep({ onNext, onBack }: { onNext: () => void; onBack: () =>
         </AnimatePresence>
       </div>
       <footer className="flex shrink-0 flex-col items-center px-10 pt-3 pb-7 [@media(max-height:760px)]:pb-4">
-        <Cta title={last ? 'Try the demo bot' : 'Next'} onClick={() => go(index + 1)} />
+        <Cta title={last ? t('onboarding.tour.tryDemo') : t('onboarding.next')} onClick={() => go(index + 1)} />
       </footer>
     </div>
   );

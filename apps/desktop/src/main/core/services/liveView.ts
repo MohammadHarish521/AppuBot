@@ -31,6 +31,7 @@ import type { CoreCtx, ScreenFrame, ScreenSource } from '../context';
 import type { HelperTransport } from './nativeHelper';
 import type { ComputerService } from './computer';
 import { RpcError, errMsg } from '../util';
+import { t } from '../i18n';
 
 export interface LiveTier { maxDim: number; quality: number }
 
@@ -811,7 +812,7 @@ export class LiveViewService {
       // a phone from before Take control (`legacy`: its connection never called computer.control, so it has no pill)
       // keeps its hand as before: its input takes control while nobody holds it
       if (legacy && watcherId !== undefined && !c) computer.control.take({ key: controlKey(watcherId), name: legacy.name, via: 'live' });
-      else throw new RpcError(c ? 'in_control' : 'not_in_control', c ? `${c.name} is in control of the screen right now.` : 'You’re watching: take control first (update AppuBot on this device if it has no Take control).');
+      else throw new RpcError(c ? 'in_control' : 'not_in_control', c ? t('main.liveView.inControl', { name: c.name }) : t('main.liveView.takeControlFirst'));
     }
     for (const fn of this.inputListeners) { try { fn(i, this.bounds); } catch { /* a listener's own trouble */ } }
     try {
@@ -840,11 +841,11 @@ export class LiveViewService {
   private async apply(i: LiveInput): Promise<{ ok: true; text?: string }> {
     const h = this.helper();
     if (!h) {
-      if (!this.supported) throw new RpcError('unavailable', 'Live view isn’t available on this computer');
+      if (!this.supported) throw new RpcError('unavailable', t('main.liveView.unavailable'));
       return this.applyOnComputer(i);
     }
     const b = this.bounds ?? (await this.readBounds());
-    if (!b && 'x' in i) throw new RpcError('unavailable', 'The screen is not available right now');
+    if (!b && 'x' in i) throw new RpcError('unavailable', t('main.liveView.noScreen'));
     const at = (fx: number, fy: number) => toPoint(b!, fx, fy);
     switch (i.kind) {
       // a double tap's second press: its first tap already clicked, so only the click carrying the count goes out
@@ -875,7 +876,7 @@ export class LiveViewService {
    */
   private async applyOnComputer(i: LiveInput): Promise<{ ok: true; text?: string }> {
     const b = this.bounds ?? (await this.readBounds());
-    if (!b && 'x' in i) throw new RpcError('unavailable', 'The screen is not available right now');
+    if (!b && 'x' in i) throw new RpcError('unavailable', t('main.liveView.noScreen'));
     const at = (fx: number, fy: number) => toPoint(b!, fx, fy);
     const computer = this.computer();
     const run = async (a: ComputerAction) => computer.userAct(a);

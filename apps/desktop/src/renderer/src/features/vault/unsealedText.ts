@@ -4,18 +4,12 @@
  * until 2026-11-15 no computer could make a key on its host whatever its version, and the pages told people on the
  * newest one to update all the same.
  */
+import { t } from '../../lib/i18n';
+
 export type UnsealedPlace = 'carry' | 'page';
 
-const UPDATE_PATH = 'Settings › Account › Manage';
-
 export function unsealedVaultText(cap: string, upToDate: boolean | undefined, place: UnsealedPlace): string {
-  const lead = place === 'carry'
-    ? `${cap} doesn’t encrypt its Vault yet, so nothing is sent to it.`
-    : `${cap} doesn’t encrypt its Vault yet, so what you save here is kept as typed.`;
-  if (upToDate === false) {
-    return place === 'carry'
-      ? `${lead} Update it first (${UPDATE_PATH} › Update), then come back.`
-      : `${lead} Update it (${UPDATE_PATH} › Update) to have everything in it encrypted, and to import passwords.`;
-  }
-  return `${lead} The update that encrypts it isn’t out for this computer yet: ${UPDATE_PATH} will offer it.`;
+  const lead = place === 'carry' ? t('vault.unsealed.carry', { computer: cap }) : t('vault.unsealed.page', { computer: cap });
+  if (upToDate === false) return `${lead} ${place === 'carry' ? t('vault.unsealed.updateFirst') : t('vault.unsealed.updateToEncrypt')}`;
+  return `${lead} ${t('vault.unsealed.notOut')}`;
 }

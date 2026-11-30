@@ -21,12 +21,14 @@ import { BotAvatar, Button, Dialog, Icon, cn } from '../../components/ui';
 import { createBot } from '../../lib/actions';
 import { getState, useStore } from '../../lib/store';
 import { GenerateTab, ImageTab, LOOK_TABS, type LookTab } from './CharacterPicker';
-import { SHAPE_LABEL, newBotForm, normalize, randomLook } from './botForm';
+import { newBotForm, normalize, randomLook, shapeLabel } from './botForm';
+import { useT } from '../../lib/i18n';
 import { LookTile } from './LookTile';
 
 const botNames = () => getState().bots.map((b) => b.name);
 
 export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
   const providers = useStore((s) => s.providers);
   const settings = useStore((s) => s.settings);
   const [name, setName] = useState(() => randomBotName(botNames()));
@@ -86,11 +88,11 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
       onClose={onClose}
       size="sm"
       className="w-[520px]"
-      title="Create new bot"
+      title={t('bots.new.title')}
       footer={(
         <>
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={() => create()}>Create</Button>
+          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" onClick={() => create()}>{t('bots.new.create')}</Button>
         </>
       )}
     >
@@ -107,22 +109,22 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
               value={name}
               onChange={(e) => setName(e.target.value)}
               onFocus={(e) => e.currentTarget.select()}
-              placeholder="Name your bot"
-              aria-label="Name"
+              placeholder={t('bots.new.namePlaceholder')}
+              aria-label={t('bots.name')}
               maxLength={60}
               className="ab-pill squircle h-9 w-full rounded-control bg-transparent px-10 text-center text-lead text-fg outline-none placeholder:text-muted hover:bg-fg/[.04] focus:bg-fg/[.05]"
             />
             <button
               type="button"
               onClick={reroll}
-              aria-label="Another name"
-              className="ab-pill ab-press squircle absolute top-1/2 right-1 grid size-7 -translate-y-1/2 place-items-center rounded-control-sm text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+              aria-label={t('bots.new.anotherName')}
+              className="ab-pill ab-press squircle absolute top-1/2 end-1 grid size-7 -translate-y-1/2 place-items-center rounded-control-sm text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
             >
               <Icon icon={Dice} size={16} />
             </button>
           </div>
 
-          {charactersOn ? <div className="mt-4"><PanelTabs<LookTab> items={LOOK_TABS} value={tab} onChange={setTab} /></div> : null}
+          {charactersOn ? <div className="mt-4"><PanelTabs<LookTab> items={LOOK_TABS()} value={tab} onChange={setTab} /></div> : null}
           {/* one height for the three tabs, so the dialog never changes size between them (the shapes scroll inside it
               once saved characters add rows) */}
           {/* 4px inside the scroller each way, so a field's focus ring or a tile's outline is never cut at its edge */}
@@ -132,9 +134,9 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
           ) : tab === 'image' && charactersOn ? (
             <div className="w-full"><ImageTab onPicked={wear} /></div>
           ) : (
-            <div role="radiogroup" aria-label="Shape" className="mx-auto grid w-max grid-cols-6 gap-x-1.5 gap-y-1">
+            <div role="radiogroup" aria-label={t('bots.look.shape')} className="mx-auto grid w-max grid-cols-6 gap-x-1.5 gap-y-1">
               {shapes.map((s) => (
-                <LookTile key={s} figure={s} color={look.color} size={32} label={SHAPE_LABEL[s]} selected={!characterId && s === look.shape} onClick={() => picked({ shape: s })} />
+                <LookTile key={s} figure={s} color={look.color} size={32} label={shapeLabel(s)} selected={!characterId && s === look.shape} onClick={() => picked({ shape: s })} />
               ))}
               {charactersOn ? characters.map((c) => (
                 <LookTile key={c.id} figure={c} color={look.color} size={32} label={c.name} selected={c.id === characterId} onClick={() => wear(c.id)} />
@@ -143,7 +145,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
           )}
           </div>
 
-          <div role="radiogroup" aria-label="Colour" className="mt-4 grid shrink-0 grid-cols-5 gap-2">
+          <div role="radiogroup" aria-label={t('bots.look.colour')} className="mt-4 grid shrink-0 grid-cols-5 gap-2">
             {BOT_COLORS.map((c) => {
               const on = look.color.toLowerCase() === c.toLowerCase();
               return (
@@ -152,7 +154,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  aria-label={`Colour ${c}`}
+                  aria-label={t('bots.look.colourValue', { color: c })}
                   onClick={() => picked({ color: c })}
                   className="flex size-8 items-center justify-center rounded-full outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
                 >

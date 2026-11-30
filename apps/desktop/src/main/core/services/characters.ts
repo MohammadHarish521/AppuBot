@@ -21,6 +21,7 @@ import {
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
+import { t } from '../i18n';
 import { writeFileAtomic } from '../store';
 
 /** The whole generation, agent start to last reply. */
@@ -35,7 +36,7 @@ const PREFERRED = ['claude-code', 'codex'];
 
 interface Generation { cancelled: boolean; sessionId?: string; stop: (e: Error) => void }
 
-const cancelledError = () => new RpcError('cancelled', 'Stopped.');
+const cancelledError = () => new RpcError('cancelled', t('telegram.reply.stopped'));
 
 export class CharactersService {
   private items: Character[];
@@ -74,7 +75,7 @@ export class CharactersService {
 
   /** Keep one in the library: read, fitted and its face placed again here, whatever the caller did. */
   save(p: MethodParams<'characters.save'>): Character {
-    if (this.items.length >= CHARACTERS_MAX) throw new RpcError('limit', `You have ${CHARACTERS_MAX} characters already. Delete one to keep another.`);
+    if (this.items.length >= CHARACTERS_MAX) throw new RpcError('limit', t('main.characters.limit', { count: CHARACTERS_MAX }));
     const r = normalizeCharacter({ body: p.body, face: p.face ?? null }, { limits: CHARACTER_STORED_LIMITS });
     if (!r.ok) throw new RpcError('invalid_params', r.error);
     const c = CharacterSchema.parse({ id: newId('chr'), name: cleanCharacterName(p.name), body: r.body, face: r.face, source: p.source, createdAt: Date.now() });
@@ -90,12 +91,12 @@ export class CharactersService {
    * device that predates pictures draws a round bot instead.
    */
   savePhoto(p: MethodParams<'characters.savePhoto'>): Character {
-    if (this.items.length >= CHARACTERS_MAX) throw new RpcError('limit', `You have ${CHARACTERS_MAX} characters already. Delete one to keep another.`);
+    if (this.items.length >= CHARACTERS_MAX) throw new RpcError('limit', t('main.characters.limit', { count: CHARACTERS_MAX }));
     const bytes = Buffer.from(p.image.replace(/^data:image\/jpeg;base64,/, ''), 'base64');
     const size = imageSize(new Uint8Array(bytes));
     const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-    if (!jpeg || !size || bytes.length > CHARACTER_PHOTO_BYTES) throw new RpcError('invalid_params', 'That picture couldn’t be read. Try another one.');
-    if (Math.min(size.width, size.height) < 64 || Math.max(size.width, size.height) > 1024) throw new RpcError('invalid_params', 'That picture is the wrong size. Try another one.');
+    if (!jpeg || !size || bytes.length > CHARACTER_PHOTO_BYTES) throw new RpcError('invalid_params', t('main.characters.unreadable'));
+    if (Math.min(size.width, size.height) < 64 || Math.max(size.width, size.height) > 1024) throw new RpcError('invalid_params', t('main.characters.wrongSize'));
     const c = CharacterSchema.parse({ id: newId('chr'), name: cleanCharacterName(p.name, 'Picture'), ...CHARACTER_PHOTO_FIGURE, source: 'imported', photo: true, createdAt: Date.now() });
     writeFileAtomic(this.photoFile(c.id), bytes);
     this.items = [...this.items, c];
@@ -159,15 +160,15 @@ export class CharactersService {
     }
     const rest = all.filter((x) => this.usable(x)).sort((a, b) => rank(a.id) - rank(b.id));
     if (rest[0]) return rest[0].id;
-    throw new RpcError('unavailable', 'Drawing characters uses one of your agents, like Claude Code or Codex, and none is installed and signed in on this computer. Set one up in Settings › Agents, then try again.');
+    throw new RpcError('unavailable', t('main.characters.noAgent'));
   }
 
   /** A few new characters from `prompt`, drawn by the user's own agent in a hidden session (none saved). */
   async generate(p: MethodParams<'characters.generate'>, device: string): Promise<MethodResult<'characters.generate'>> {
     const now = Date.now();
     this.started = this.started.filter((t) => now - t < 60_000);
-    if (this.started.length >= GENERATE_PER_MINUTE) throw new RpcError('rate_limited', 'That’s a lot of characters in a minute. Try again shortly.');
-    if (this.running.size >= GENERATE_AT_ONCE) throw new RpcError('busy', 'Already drawing characters. Wait for those, or stop them.');
+    if (this.started.length >= GENERATE_PER_MINUTE) throw new RpcError('rate_limited', t('main.characters.rateLimited'));
+    if (this.running.size >= GENERATE_AT_ONCE) throw new RpcError('busy', t('main.characters.busy'));
     const providerId = this.agentFor(p);
     this.started.push(now);
     const key = `${device}:${p.requestId ?? newId('gen')}`;
@@ -177,7 +178,7 @@ export class CharactersService {
     stopped.catch(() => undefined);
     const gen: Generation = { cancelled: false, stop: (e) => { gen.cancelled = true; stop(e); } };
     this.running.set(key, gen);
-    const timer = setTimeout(() => gen.stop(new RpcError('timeout', 'Your agent took too long to draw. Try again, maybe with a simpler description.')), GENERATE_TIMEOUT_MS);
+    const timer = setTimeout(() => gen.stop(new RpcError('timeout', t('main.characters.tooSlow'))), GENERATE_TIMEOUT_MS);
     timer.unref?.();
     try {
       // the model picked beside it, when it is that agent's
@@ -248,7 +249,7 @@ export class CharactersService {
         this.ctx.log.info(`characters: try ${i + 1} gave nothing usable (${lastError})`);
         prompt = characterRetryPrompt(lastError, CHARACTER_CANDIDATES);
       }
-      throw new RpcError('invalid_reply', 'Your agent’s drawings couldn’t be used. Try again, or describe it another way.');
+      throw new RpcError('invalid_reply', t('main.characters.unusable'));
     } finally {
       off();
     }
@@ -276,7 +277,7 @@ const rank = (id: string) => {
 function agentError(e: unknown, agent: string): RpcError {
   if (e instanceof RpcError) return e;
   const code = (e as { code?: unknown })?.code;
-  if (code === 'needs_auth') return new RpcError('needs_auth', `${agent} isn’t signed in. Sign in to it in Settings › Agents, then try again.`);
-  if (code === 'not_installed') return new RpcError('unavailable', `${agent} isn’t installed on this computer.`);
-  return new RpcError('agent_error', `${agent} couldn’t draw right now: ${errMsg(e)}`);
+  if (code === 'needs_auth') return new RpcError('needs_auth', t('main.characters.signIn', { agent }));
+  if (code === 'not_installed') return new RpcError('unavailable', t('main.characters.notInstalled', { agent }));
+  return new RpcError('agent_error', t('main.characters.agentFailed', { agent, error: errMsg(e) }));
 }

@@ -1,11 +1,12 @@
 import { Check, ChevronsUpDown, Cloud, Laptop, Plus } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, cn, type MenuItem } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 import { useMacName } from '../../lib/macName';
 import { ui } from '../../lib/store';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { paywallStart, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
-import { ADD_COMPUTER_LABEL, listsThisComputer, teamTint } from '@appubot/chat-core';
+import { cloudText, listsThisComputer, teamTint } from '@appubot/chat-core';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useCloudOnly } from './cloudOnly';
 import { cloudPhase, cloudTargets, hasPersonalPlan, ownComputerName, targetName, type CloudTarget } from './cloudView';
@@ -48,6 +49,7 @@ export function ComputerMenu({ inSettings = false }: {
    */
   inSettings?: boolean;
 } = {}) {
+  const t = useT();
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
   const computer = useCloudLink((s) => s.computer);
@@ -92,7 +94,7 @@ export function ComputerMenu({ inSettings = false }: {
     ...(own ? [row(own)] : []),
     ...(ownPending ? [{ label: ownComputerName(view), leading: <Spinner size={14} className="shrink-0 text-muted" />, disabled: true, onSelect: () => {} }] : []),
     ...teams.map(row),
-    ...(addOwn ? [{ label: ADD_COMPUTER_LABEL, leading: <AddComputerIcon />, onSelect: addComputer }] : []),
+    ...(addOwn ? [{ label: cloudText('addComputer'), leading: <AddComputerIcon />, onSelect: addComputer }] : []),
   ];
   const mark = busy ? <Spinner size={inSettings ? 15 : 13} className="shrink-0 text-muted" />
     : onCloud ? <CloudMark team={team ? (shown?.teamName ?? label) : undefined} size={16} warn={shown?.warn} />
@@ -111,10 +113,10 @@ export function ComputerMenu({ inSettings = false }: {
           <button
             {...p}
             type="button"
-            aria-label={`Settings for: ${label}`}
+            aria-label={t('cloud.menu.settingsFor', { name: label })}
             className={cn(
               // Settings' nav row (SettingsView), with a hairline round it: it picks whose settings these are
-              'no-drag flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] pr-2 pl-[9px] text-left outline-none shadow-[inset_0_0_0_1px_var(--st-field-edge)]',
+              'no-drag flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] pe-2 ps-[9px] text-start outline-none shadow-[inset_0_0_0_1px_var(--st-field-edge)]',
               'hover:bg-[var(--st-hover)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', p['aria-expanded'] && 'bg-[var(--st-selected)] hover:bg-[var(--st-selected)]',
             )}
           >
@@ -139,7 +141,7 @@ export function ComputerMenu({ inSettings = false }: {
         <button
           {...p}
           type="button"
-          aria-label={`Computer: ${label}`}
+          aria-label={t('cloud.menu.computer', { name: label })}
           title={label}
           className={cn(
             'ab-edge ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control bg-surface-2 outline-none',
@@ -147,7 +149,7 @@ export function ComputerMenu({ inSettings = false }: {
           )}
         >
           {mark}
-          <span aria-hidden className="absolute top-px right-px size-2 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />
+          <span aria-hidden className="absolute top-px end-px size-2 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />
         </button>
       )}
     />

@@ -1,4 +1,5 @@
 import { Button, cn } from '../../../components/ui';
+import { tn, useT } from '../../../lib/i18n';
 import { ui, useStore } from '../../../lib/store';
 import { AppLogoStack } from '../../apps/AppRow';
 import { activeSlugs } from '@appubot/chat-core';
@@ -13,6 +14,7 @@ import { ConnectorsGroup } from './Connectors';
  * the Connect apps popup's own flow. The apps themselves, and the bots that may use each, are in that popup.
  */
 export function AppsSection() {
+  const t = useT();
   // signed in to the apps service, or apps connected on their own servers (those need no sign-in)
   const signedIn = useStore((s) => !!s.apps?.configured);
   const error = useStore((s) => s.apps?.error);
@@ -24,21 +26,21 @@ export function AppsSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title="Connected apps" description="Choose which bots use each app." bare>
+      <SettingsGroup title={t('prefs.apps.connected')} description={t('prefs.apps.connected.desc')} bare>
         <SettingsCard>
           {total ? (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
               <AppLogoStack toolkits={connected.toolkits} ring="var(--ab-surface)" />
               <div className="min-w-0 flex-1">
-                <h3 className={SETTINGS_ROW_TITLE}>{total} {total === 1 ? 'app' : 'apps'}</h3>
-                <p className={cn('truncate', SETTINGS_ROW_DESCRIPTION)}>{connected.toolkits.map((t) => (working.includes(t.slug) ? t.name : `${t.name} (signed out)`)).join(', ')}</p>
+                <h3 className={SETTINGS_ROW_TITLE}>{tn('prefs.apps.count', total)}</h3>
+                <p className={cn('truncate', SETTINGS_ROW_DESCRIPTION)}>{connected.toolkits.map((k) => (working.includes(k.slug) ? k.name : t('prefs.apps.signedOut', { name: k.name }))).join(', ')}</p>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => ui.openApps('connected')}>Manage</Button>
+              <Button size="sm" variant="secondary" onClick={() => ui.openApps('connected')}>{t('prefs.apps.manage')}</Button>
             </div>
           ) : (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
-              <p className={cn('min-w-0 flex-1', SETTINGS_ROW_DESCRIPTION)}>No apps connected yet. Connect Gmail, Slack, GitHub and more.</p>
-              <Button size="sm" variant="secondary" onClick={() => ui.openApps()}>Connect apps</Button>
+              <p className={cn('min-w-0 flex-1', SETTINGS_ROW_DESCRIPTION)}>{t('prefs.apps.none')}</p>
+              <Button size="sm" variant="secondary" onClick={() => ui.openApps()}>{t('prefs.apps.connect')}</Button>
             </div>
           )}
           {/* the apps can't be reached, or their sign-in ended: said here too, not only in the Connect apps popup */}
@@ -48,8 +50,8 @@ export function AppsSection() {
 
       {signedIn ? (
         <SettingsCard>
-          <SettingRow title={DISCONNECT_APPS_TITLE} description="Your bots lose access to every connected app until you connect one again.">
-            <Button size="sm" variant="ghost" onClick={signOut}>Disconnect all</Button>
+          <SettingRow title={DISCONNECT_APPS_TITLE} description={t('prefs.apps.disconnectAll.desc')}>
+            <Button size="sm" variant="ghost" onClick={signOut}>{t('prefs.apps.disconnectAll')}</Button>
           </SettingRow>
         </SettingsCard>
       ) : null}

@@ -9,25 +9,26 @@ import { openCloudDesktop } from '../cloud/DesktopView';
 import { useCloudLink } from '../cloud/cloudClient';
 import { setState, ui, useStore } from '../../lib/store';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
+import { t, useT } from '../../lib/i18n';
 
 /** the three steps, worded for the bot being taught (`Who`: its name at the start of a sentence) */
 const steps = (who: string, Who: string) => [
-  { icon: PenLine, title: 'Name the task', body: 'Say what you are about to show.' },
-  { icon: MousePointerClick, title: 'Do it once', body: `Work normally while ${who} watches.` },
-  { icon: Sparkles, title: `${Who} writes a skill`, body: 'Next time, just ask.' },
+  { icon: PenLine, title: t('skills.teach.step.name'), body: t('skills.teach.step.name.body') },
+  { icon: MousePointerClick, title: t('skills.teach.step.once'), body: t('skills.teach.step.once.body', { name: who }) },
+  { icon: Sparkles, title: t('skills.teach.step.writes', { name: Who }), body: t('skills.teach.step.writes.body') },
 ];
 
 /** your AppuBot computer: it records what you do on its screen, shown here */
 const screenSteps = (who: string, Who: string) => [
-  { icon: PenLine, title: 'Name the task', body: 'Say what you are about to show.' },
-  { icon: MousePointerClick, title: 'Do it on its screen', body: `Its screen opens here; ${who} watches what you do on it.` },
+  { icon: PenLine, title: t('skills.teach.step.name'), body: t('skills.teach.step.name.body') },
+  { icon: MousePointerClick, title: t('skills.teach.step.screen'), body: t('skills.teach.step.screen.body', { name: who }) },
   steps(who, Who)[2]!,
 ];
 
 /** where nothing can record (a Wayland session, the hooks missing): the skill comes from the description alone */
 const manualSteps = (who: string, Who: string) => [
-  { icon: PenLine, title: 'Name the task', body: 'Say what the skill is for.' },
-  { icon: ListChecks, title: 'Describe it', body: 'Write the steps, in order.' },
+  { icon: PenLine, title: t('skills.teach.step.name'), body: t('skills.teach.step.name.manual') },
+  { icon: ListChecks, title: t('skills.teach.step.describe'), body: t('skills.teach.step.describe.body') },
   steps(who, Who)[2]!,
 ];
 
@@ -36,6 +37,7 @@ const manualSteps = (who: string, Who: string) => [
  * ask the core first (`teach.support`): where it can't record, the dialog asks for the steps in writing instead.
  */
 export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useT();
   const bots = useStore((s) => s.bots);
   const selectedBotId = useStore((s) => s.selectedBotId);
   const perms = useStore((s) => s.computer?.permissions);
@@ -63,7 +65,7 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
     if (!open || (IS_MAC && !onCloud)) { setThroughScreen(false); return; }
     let live = true;
     rpc('teach.support').then(
-      (s) => { if (live) { setNoRecording(s.recording ? null : (s.reason ?? 'Recording isn\'t available on this computer.')); setThroughScreen(s.recording && s.how === 'live'); } },
+      (s) => { if (live) { setNoRecording(s.recording ? null : (s.reason ?? t('skills.teach.noRecording'))); setThroughScreen(s.recording && s.how === 'live'); } },
       () => { if (live) setNoRecording(null); },
     );
     return () => { live = false; };
@@ -72,8 +74,8 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
   const manual = noRecording !== null;
   // the bot picked below: the dialog speaks of it, not of the default bot
   const picked = bots.find((b) => b.id === botId)?.name;
-  const who = picked ?? 'the bot';
-  const Who = picked ?? 'The bot';
+  const who = picked ?? tr('skills.teach.theBot');
+  const Who = picked ?? tr('skills.teach.theBotStart');
   const missingPerms = IS_MAC && !onCloud && (!perms || !perms.accessibility || !perms.screenRecording);
   const valid = botId.length > 0 && name.trim().length > 0 && (!manual || goal.trim().length > 0);
 
@@ -81,7 +83,7 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
     e?.preventDefault();
     if (!valid || busy) return;
     setBusy(true);
-    const session = await call('teach.start', { botId, name: name.trim(), goal: goal.trim() }, { errorTitle: manual ? 'Could not start' : 'Could not start recording' });
+    const session = await call('teach.start', { botId, name: name.trim(), goal: goal.trim() }, { errorTitle: manual ? tr('skills.teach.startFailed') : tr('skills.teach.recordFailed') });
     setBusy(false);
     if (!session) return;
     setState({ teach: session });
@@ -100,12 +102,12 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
       open={open}
       onClose={onClose}
       size="md"
-      title="Teach a task"
-      description={manual ? `Tell ${who} the steps once: it saves them as a skill.` : throughScreen ? `Show ${who} once on your AppuBot computer’s screen: it learns the steps and repeats them.` : `Show ${who} once: it learns the steps and repeats them.`}
+      title={tr('nav.palette.action.teach')}
+      description={manual ? tr('skills.teach.desc.manual', { name: who }) : throughScreen ? tr('skills.teach.desc.screen', { name: who }) : tr('skills.teach.desc', { name: who })}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} disabled={!valid} onClick={() => void start()}>{manual ? 'Write skill' : 'Start recording'}</Button>
+          <Button variant="ghost" onClick={onClose}>{tr('common.cancel')}</Button>
+          <Button variant="primary" loading={busy} disabled={!valid} onClick={() => void start()}>{manual ? tr('skills.teach.write') : tr('skills.teach.start')}</Button>
         </>
       }
     >
@@ -117,7 +119,7 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
                 <span className={cn('flex size-6 items-center justify-center rounded-full', i === 2 ? 'bg-accent-soft text-accent-strong' : 'bg-surface-2 text-fg-2')}>
                   <Icon icon={s.icon} size={14} />
                 </span>
-                <span className="text-[11px] font-medium text-muted">Step {i + 1}</span>
+                <span className="text-[11px] font-medium text-muted">{tr('skills.teach.stepN', { n: i + 1 })}</span>
               </div>
               <div>
                 <div className="text-copy font-medium leading-tight text-fg">{s.title}</div>
@@ -128,44 +130,44 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
         </ol>
 
         {missingPerms ? (
-          <div className="flex items-center gap-3 rounded-card bg-warning-soft py-2 pr-2 pl-3.5 text-warning">
+          <div className="flex items-center gap-3 rounded-card bg-warning-soft py-2 pe-2 ps-3.5 text-warning">
             <Icon icon={AlertTriangle} size={16} className="shrink-0" />
             <div className="min-w-0 flex-1 text-note leading-snug">
-              {Who} needs Accessibility and Screen Recording access to watch what you do.
+              {tr('skills.teach.needsAccess', { name: Who })}
             </div>
-            <Button size="sm" variant="secondary" onClick={openPermissions}>Set up</Button>
+            <Button size="sm" variant="secondary" onClick={openPermissions}>{tr('general.lid.setup')}</Button>
           </div>
         ) : null}
 
         {manual ? (
-          <div className="flex items-start gap-3 rounded-card bg-warning-soft py-2 pr-3 pl-3.5 text-warning">
+          <div className="flex items-start gap-3 rounded-card bg-warning-soft py-2 pe-3 ps-3.5 text-warning">
             <Icon icon={AlertTriangle} size={16} className="mt-px shrink-0" />
             <div className="min-w-0 flex-1 text-note leading-snug">
-              {noRecording} Write the steps below and {who} turns them into a skill.
+              {noRecording} {tr('skills.teach.manualNote', { name: who })}
             </div>
           </div>
         ) : null}
 
-        <Field label="Bot">
+        <Field label={tr('skills.teach.bot')}>
           <Select value={botId} onChange={(e) => setBotId(e.target.value)}>
-            {bots.length === 0 ? <option value="">No bots yet</option> : null}
+            {bots.length === 0 ? <option value="">{tr('sidebar.noBots')}</option> : null}
             {bots.map((b) => (
               <option key={b.id} value={b.id}>{b.name}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Task name" hint="Short and specific works best.">
-          <Input autoFocus data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="File this month's invoices" maxLength={80} />
+        <Field label={tr('skills.teach.taskName')} hint={tr('skills.teach.taskName.hint')}>
+          <Input autoFocus data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('skills.teach.taskName.placeholder')} maxLength={80} />
         </Field>
-        <Field label={manual ? 'Steps' : 'Goal'} hint={manual ? 'What to do, in order, and what done looks like.' : 'Optional. What does done look like?'}>
+        <Field label={manual ? tr('skills.teach.stepsLabel') : tr('skills.teach.goal')} hint={manual ? tr('skills.teach.stepsHint') : tr('skills.teach.goalHint')}>
           <Textarea
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
             minRows={manual ? 4 : 2}
             maxHeight={manual ? 220 : 140}
             placeholder={manual
-              ? 'Open Gmail and search for "invoice". Download each PDF, rename it by vendor and save it in Documents/Invoices/<month>.'
-              : 'Every PDF invoice from Gmail ends up in Documents/Invoices/<month>, renamed by vendor.'}
+              ? tr('skills.teach.stepsPlaceholder')
+              : tr('skills.teach.goalPlaceholder')}
           />
         </Field>
         <button type="submit" hidden aria-hidden tabIndex={-1} />

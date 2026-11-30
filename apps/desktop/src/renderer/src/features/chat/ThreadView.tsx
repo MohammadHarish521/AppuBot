@@ -6,7 +6,6 @@ import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/
 import { Button, EmptyState, Icon } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
-import { MACHINE, THIS_MACHINE } from '../../lib/platform';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
 import { GoalBar } from './GoalBar';
@@ -27,11 +26,14 @@ import { CloudStateNotice, useCloudNoticeKind } from '../cloud/CloudStateNotice'
 import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
+import { machineParams, tn, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 
 const NONE: PermissionRequest[] = [];
 
 /** Approvals waiting in another thread of the bot: a quiet line above the composer that opens that thread. */
 function ElsewhereNotice({ requests }: { requests: PermissionRequest[] }) {
+  const t = useT();
   const req = requests[0]!;
   const title = useStore((s) => threadTitle(s.threads.find((t) => t.id === req.threadId)));
   const more = new Set(requests.map((r) => r.threadId)).size - 1;
@@ -44,10 +46,11 @@ function ElsewhereNotice({ requests }: { requests: PermissionRequest[] }) {
     >
       <Icon icon={ShieldQuestion} size={14} className="shrink-0 text-warning" />
       <p className="min-w-0 flex-1 truncate text-fg-2">
-        Waiting for you in <span className="text-fg">“{title}”</span>
-        {more > 0 ? <span className="text-muted"> and {more} other thread{more > 1 ? 's' : ''}</span> : null}
+        {more > 0
+          ? <Trans k="chat.elsewhere.more" params={{ title: <span className="text-fg">{title}</span>, others: <span className="text-muted">{tn('chat.elsewhere.others', more)}</span> }} />
+          : <Trans k="chat.elsewhere.one" params={{ title: <span className="text-fg">{title}</span> }} />}
       </p>
-      <Button size="xs" variant="secondary" onClick={() => void openThread(req.threadId)}>Open</Button>
+      <Button size="xs" variant="secondary" onClick={() => void openThread(req.threadId)}>{t('chat.media.open')}</Button>
     </motion.div>
   );
 }
@@ -60,11 +63,12 @@ const dismissedNotices = new Set<'computer' | 'notifications'>();
  * or a new build lost the grant). The pill opens Settings › Permissions, where each one is named with its state.
  */
 function ComputerAccessPill({ botName, onDismiss, chip }: { botName: string; onDismiss: () => void; chip?: boolean }) {
+  const t = useT();
   useRecheckOnFocus();
   return (
     <SetupPill
       chip={chip}
-      icon={MonitorSmartphone} label={`Let ${botName} use your ${MACHINE}`}
+      icon={MonitorSmartphone} label={t('chat.setup.computerAccess', { name: botName, machine: machineParams().machine })}
       onAction={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))} onDismiss={onDismiss}
     />
   );
@@ -72,7 +76,8 @@ function ComputerAccessPill({ botName, onDismiss, chip }: { botName: string; onD
 
 /** The OS hides AppuBot's notifications: the user won't hear when a bot finishes, needs approval or asks something. */
 function NotificationsPill({ onDismiss, chip }: { onDismiss: () => void; chip?: boolean }) {
-  return <SetupPill chip={chip} icon={Bell} label="Turn on notifications" onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
+  const t = useT();
+  return <SetupPill chip={chip} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
 }
 
 /**
@@ -81,6 +86,7 @@ function NotificationsPill({ onDismiss, chip }: { onDismiss: () => void; chip?: 
  * other threads show as a notice that opens them.
  */
 export function ThreadView() {
+  const t = useT();
   const bot = useStore(selectSelectedBot);
   const thread = useStore(selectSelectedThread);
   const threads = useStore((s) => s.threads);
@@ -178,9 +184,9 @@ export function ThreadView() {
         <div className="drag h-16 shrink-0" />
         <EmptyState
           className="flex-1 pb-20"
-          title="Make your first bot"
-          body={`A bot is a helper with its own job, workspace and memory. It works on ${THIS_MACHINE} and answers you on your phone and on Telegram.`}
-          action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>New bot</Button>}
+          title={t('chat.firstBot.title')}
+          body={t('chat.firstBot.body', machineParams())}
+          action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>{t('chat.firstBot.new')}</Button>}
         />
       </div>
     );

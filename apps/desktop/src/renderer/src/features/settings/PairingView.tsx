@@ -8,7 +8,8 @@ import { useCloud } from '../cloud/cloudAccount';
 import { PairSignIn } from './PairSignIn';
 import { GatewayError, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
-import { THIS_MACHINE } from '../../lib/platform';
+import { machineParams, t, tn, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
 import { setState, useStore } from '../../lib/store';
 import { TailscaleGuide } from './TailscaleGuide';
 import { loadSystemInfo } from './TailscaleSettingRow';
@@ -30,7 +31,7 @@ function startPairing(): Promise<PairingInfo | 'sign_in' | undefined> {
     },
     (e: unknown) => {
       if (e instanceof GatewayError && e.code === 'sign_in_required') return 'sign_in' as const;
-      toastCallError(e, 'Could not start pairing');
+      toastCallError(e, t('prefs.pair.startFailed'));
       return undefined;
     },
   );
@@ -146,6 +147,7 @@ export function countdown(ms: number): string {
 }
 
 export function PairingView({ onConnected, className }: { onConnected?: (device: Device) => void; className?: string }) {
+  const t = useT();
   const tailscale = useStore((s) => s.system?.tailscale);
   const systemLoaded = useStore((s) => !!s.system);
   useEffect(() => { if (!systemLoaded) void loadSystemInfo(); }, [systemLoaded]);
@@ -161,13 +163,13 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         <div className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon icon={Check} size={28} />
         </div>
-        <div className="font-display text-[19px] font-medium tracking-heading text-fg">Phone connected</div>
+        <div className="font-display text-[19px] font-medium tracking-heading text-fg">{t('prefs.pair.connected')}</div>
         <div className="flex items-center gap-1.5 text-copy text-fg-2">
           <Icon icon={Smartphone} size={16} className="text-muted" />
           {live.name}
         </div>
         <p className="max-w-[320px] text-copy leading-relaxed text-muted">
-          You can now chat with your bots, approve actions and watch live from your phone.
+          {t('prefs.pair.connected.body')}
         </p>
       </div>
     );
@@ -180,27 +182,27 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
       <div className="relative">
         <div className="flex size-[212px] items-center justify-center rounded-[14px] bg-white p-2.5 shadow-[0_0_0_.5px_rgba(0,0,0,.14),0_8px_28px_-12px_rgba(0,0,0,.25)]">
           {qr && pairing ? (
-            <img src={qr} alt="Pairing QR code" width={192} height={192} className={cn('size-[192px] transition-[filter,opacity] duration-200', expired && 'opacity-25 blur-[3px]')} draggable={false} />
+            <img src={qr} alt={t('prefs.pair.qrAlt')} width={192} height={192} className={cn('size-[192px] transition-[filter,opacity] duration-200', expired && 'opacity-25 blur-[3px]')} draggable={false} />
           ) : (
             <Spinner size={20} className="text-[#999]" />
           )}
         </div>
         {expired ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-            <span className="text-ui font-medium text-[#3d3d3d]">Code expired</span>
-            <Button size="sm" variant="primary" icon={RefreshCw} loading={loading} onClick={() => void regenerate()} className="!bg-[#0d0d0d] !text-white">New code</Button>
+            <span className="text-ui font-medium text-[#3d3d3d]">{t('prefs.pair.expired')}</span>
+            <Button size="sm" variant="primary" icon={RefreshCw} loading={loading} onClick={() => void regenerate()} className="!bg-[#0d0d0d] !text-white">{t('prefs.pair.newCode')}</Button>
           </div>
         ) : null}
       </div>
 
       <div className="flex flex-col items-center gap-2">
-        <div className="selectable flex items-center gap-1" aria-label={pairing ? `Pairing code ${pairing.code}` : 'Pairing code loading'}>
+        <div className="selectable flex items-center gap-1" aria-label={pairing ? t('prefs.pair.codeAria', { code: pairing.code }) : t('prefs.pair.codeLoading')}>
           {(digits.length ? digits : Array.from({ length: 6 }, () => '')).map((d, i) => (
             <span
               key={i}
               className={cn(
                 'ab-pill flex h-10 w-8 items-center justify-center rounded-[8px] bg-surface-2 font-mono text-[20px] font-medium text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline),inset_0_-1px_0_var(--ab-hairline)]',
-                i === 3 && 'ml-2',
+                i === 3 && 'ms-2',
                 expired && 'text-muted line-through',
               )}
             >
@@ -211,25 +213,25 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         <div className="flex h-6 items-center gap-2 text-note text-muted">
           {pairing && !expired ? (
             <>
-              <span>Expires in <span className="tabular-nums text-fg-2">{countdown(remaining)}</span></span>
+              <span><Trans k="prefs.pair.expiresIn" params={{ time: <span className="tabular-nums text-fg-2">{countdown(remaining)}</span> }} /></span>
               <span aria-hidden>·</span>
               <button type="button" className="text-fg-2 underline decoration-[var(--ab-hairline)] underline-offset-2 hover:text-fg disabled:opacity-50" disabled={loading} onClick={() => void regenerate()}>
-                New code
+                {t('prefs.pair.newCode')}
               </button>
             </>
           ) : !pairing && !loading ? (
-            <Button size="xs" variant="secondary" icon={RefreshCw} onClick={() => void regenerate()}>Generate code</Button>
+            <Button size="xs" variant="secondary" icon={RefreshCw} onClick={() => void regenerate()}>{t('prefs.pair.generate')}</Button>
           ) : expired ? (
-            <span>This code can no longer be used.</span>
+            <span>{t('prefs.pair.expired.body')}</span>
           ) : (
-            <span>Generating a code…</span>
+            <span>{t('prefs.pair.generating')}</span>
           )}
         </div>
       </div>
 
       {/* no app on the phone yet: the stores' codes */}
       <div className="flex flex-col items-center gap-1 pt-1">
-        <div className="text-note text-muted">Don’t have the app yet? Point your phone’s camera at one of these</div>
+        <div className="text-note text-muted">{t('prefs.pair.noApp')}</div>
         <PhoneAppCodes size={64} />
       </div>
 
@@ -241,13 +243,13 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
       ) : null}
 
       <p className="max-w-[340px] text-center text-copy leading-relaxed text-fg-2">
-        Open AppuBot on your phone → <span className="font-medium text-fg">Pair</span> → scan this code, or type the 6 digits.
+        <Trans k="prefs.pair.how" params={{ pair: <span className="font-medium text-fg">{t('prefs.pair.pairButton')}</span> }} />
       </p>
 
       {pairing?.hosts.length ? (
         <div className="flex w-full flex-col gap-2">
-          <SettingsCard className="text-left">
-            <div className="px-3.5 pt-2.5 pb-2 text-note font-medium text-muted">Your phone will try</div>
+          <SettingsCard className="text-start">
+            <div className="px-3.5 pt-2.5 pb-2 text-note font-medium text-muted">{t('prefs.pair.willTry')}</div>
             {pairing.hosts.map((h) => (
               <div key={`${h.kind}-${h.host}-${h.port}`} className="flex h-9 items-center gap-2.5 px-3.5">
                 <Badge tone={HOST_TONE[h.kind]} className="w-[72px] justify-center">{HOST_LABEL[h.kind]}</Badge>
@@ -257,24 +259,24 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
             {pairing.connectId ? (
               <div className="flex h-9 items-center gap-2.5 px-3.5">
                 <Badge tone="accent" className="w-[72px] justify-center">Connect</Badge>
-                <span className="min-w-0 truncate text-note text-fg-2">From anywhere, encrypted end to end</span>
+                <span className="min-w-0 truncate text-note text-fg-2">{t('prefs.pair.connectLine')}</span>
               </div>
             ) : null}
           </SettingsCard>
           {pairing.connectId ? (
-            <p className="px-1 text-center text-note leading-snug text-muted">Your phone reaches {THIS_MACHINE} from anywhere through AppuBot Connect, and directly on the same Wi-Fi.</p>
+            <p className="px-1 text-center text-note leading-snug text-muted">{t('prefs.pair.viaConnect', machineParams())}</p>
           ) : (tailscale ? !tailscale.running : !pairing.hosts.some((h) => h.kind === 'tailscale' || h.kind === 'magicdns')) ? (
             <div className="flex items-start gap-2.5 rounded-card bg-warning-soft px-3.5 py-2.5 text-note leading-snug text-warning">
               <Icon icon={Wifi} size={15} className="mt-px shrink-0" />
               <span>
                 {tailscale?.installed === false
-                  ? `Your phone can connect while it’s on ${THIS_MACHINE}’s Wi-Fi. To reach it from anywhere, set up Tailscale on ${THIS_MACHINE} and your phone.`
-                  : `Tailscale is off on ${THIS_MACHINE}, so for now your phone connects only on the same Wi-Fi. Turn it on here and on your phone to reach it from anywhere.`}
+                  ? t('prefs.pair.wifiOnly', machineParams())
+                  : t('prefs.pair.tailscaleOff', machineParams())}
               </span>
             </div>
           ) : (
             <p className="px-1 text-center text-note leading-snug text-muted">
-              On the same Wi-Fi your phone connects directly; elsewhere it goes over Tailscale.
+              {t('prefs.pair.viaTailscale')}
             </p>
           )}
         </div>
@@ -287,5 +289,5 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
 
 /** Shown over the code while this computer keeps the most devices it allows (`PAIRED_DEVICES_MAX`). */
 export function pairedFullText(): string {
-  return `${PAIRED_DEVICES_MAX} devices are paired, the most ${THIS_MACHINE} keeps. Remove one in Settings › Devices to add a new one; a phone paired before can pair again.`;
+  return tn('prefs.pair.full', PAIRED_DEVICES_MAX, machineParams());
 }

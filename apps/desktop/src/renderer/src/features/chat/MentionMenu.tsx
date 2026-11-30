@@ -6,6 +6,7 @@ import { memo } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { Users } from '../../components/ui/icons';
 import { BotAvatar, Icon, MENU_ITEM, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 
 /** one row: a bot, or everyone in a group room */
 export type MentionItem = { kind: 'bot'; bot: Bot } | { kind: 'everyone' };
@@ -14,11 +15,12 @@ export const mentionName = (it: MentionItem): string => (it.kind === 'bot' ? it.
 
 /** The choices for what was typed after @, floating over the @ itself (`at`: from the composer's left and bottom). */
 export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick, onHover }: { items: MentionItem[]; active: number; at: { left: number; bottom: number }; onPick: (it: MentionItem) => void; onHover: (i: number) => void }) {
+  const t = useT();
   if (!items.length) return null;
   return (
     <div
       role="listbox"
-      aria-label="Mention a bot"
+      aria-label={t('chat.mention.label')}
       style={{ left: at.left, bottom: at.bottom }}
       className="glass-popover absolute z-20 max-h-[min(318px,50vh)] w-max max-w-[280px] min-w-[200px] overflow-y-auto overscroll-contain rounded-pop p-1.5"
     >
@@ -34,7 +36,7 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
           className={cn(MENU_ITEM, 'text-fg', ROW_PRESS, i === active && ROW_ON)}
         >
           {it.kind === 'bot' ? <BotAvatar bot={it.bot} size={16} still /> : <Icon icon={Users} size={16} className="text-muted" />}
-          <span className="flex-1 truncate">Ask {mentionName(it)}</span>
+          <span className="flex-1 truncate">{it.kind === 'bot' ? t('chat.mention.ask', { name: it.bot.name }) : t('chat.mention.askEveryone')}</span>
         </button>
       ))}
     </div>

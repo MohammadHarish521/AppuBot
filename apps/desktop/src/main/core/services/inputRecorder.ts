@@ -14,6 +14,7 @@
  * Pure (no Electron), so it runs in tests.
  */
 import type { InputEvent } from './teach';
+import { t } from '../i18n';
 
 export interface Point { x: number; y: number }
 export interface Mods { ctrl: boolean; alt: boolean; shift: boolean; meta: boolean }
@@ -158,9 +159,9 @@ export function modifierNames(m: Mods, platform: string): string[] {
 export function linuxSessionProblem(env: Record<string, string | undefined>): string | null {
   const type = (env.XDG_SESSION_TYPE ?? '').toLowerCase();
   if (type === 'wayland' || (type !== 'x11' && env.WAYLAND_DISPLAY)) {
-    return 'Recording needs an X11 (Xorg) session: on Wayland, AppuBot can\'t see clicks and keys in other apps.';
+    return t('main.inputRecorder.wayland');
   }
-  if (!env.DISPLAY) return 'Recording needs an X11 display, and none was found.';
+  if (!env.DISPLAY) return t('main.inputRecorder.noDisplay');
   return null;
 }
 
@@ -214,7 +215,7 @@ export class InputRecorder {
 
   async start(): Promise<void> {
     const a = await this.host.available();
-    if (!a.ok) throw new Error(a.reason ?? 'recording is not available on this computer');
+    if (!a.ok) throw new Error(a.reason ?? t('main.inputRecorder.unavailable'));
     this.running = true;
     try {
       await this.host.start((e) => this.input(e));

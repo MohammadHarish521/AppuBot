@@ -1,12 +1,14 @@
 import { useRef, type PointerEvent } from 'react';
 import { cn } from '../ui';
+import { useT } from '../../lib/i18n';
 
 /** Vertical drag handle. `side` = which edge of the resized pane it sits on. */
-export function ResizeHandle({ width, onWidth, min, max, side, onReset, label = 'Resize' }: {
+export function ResizeHandle({ width, onWidth, min, max, side, onReset, label }: {
   width: number; onWidth: (w: number) => void; min: number; max: number; side: 'left' | 'right'; onReset?: () => void;
   /** what it resizes, for screen readers ("Resize sidebar") */
   label?: string;
 }) {
+  const t = useT();
   const start = useRef<{ x: number; w: number } | null>(null);
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -23,7 +25,7 @@ export function ResizeHandle({ width, onWidth, min, max, side, onReset, label = 
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={label}
+      aria-label={label ?? t('nav.resize')}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}

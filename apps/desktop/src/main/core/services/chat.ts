@@ -24,6 +24,7 @@ import { systemDirOf } from '../context';
 import type { FileRecord } from '../store';
 import { writeFileAtomic } from '../store';
 import { errMsg, RpcError, notFound, type Logger } from '../util';
+import { t, tn } from '../i18n';
 import { agentKind } from './analytics';
 import { readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderCleanupPrompt, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
 import { buildBridgeServer } from './bridgeEnv';
@@ -340,7 +341,7 @@ export class ChatService {
     if (p.voice) {
       const rec = this.ctx.s.files.getRecord(p.voice.recordingId);
       if (!rec) throw notFound('File', p.voice.recordingId);
-      if (!text.trim()) throw new RpcError('invalid_params', 'Nothing was heard in the recording');
+      if (!text.trim()) throw new RpcError('invalid_params', t('main.chat.nothingHeard'));
       parts.push({ type: 'voice', file: this.ctx.s.files.toAttachment(rec), durationMs: p.voice.durationMs, kind: 'recording', transcript: text });
     }
     for (const img of images) parts.push({ type: 'image', mimeType: img.mimeType, data: img.data });
@@ -556,8 +557,8 @@ export class ChatService {
   /** One of the bot's earlier threads becomes its current one (Telegram's /chats), the one it replaces is left. */
   useThread(threadId: string): Thread {
     const thread = this.ctx.s.threads.require(threadId);
-    if (thread.source === 'channel') throw new RpcError('invalid_params', 'That chat is from an older Telegram conversation and cannot be continued');
-    if (thread.source === 'group') throw new RpcError('invalid_params', "That is the bot's thread for a group and cannot be continued on its own");
+    if (thread.source === 'channel') throw new RpcError('invalid_params', t('main.chat.oldTelegram'));
+    if (thread.source === 'group') throw new RpcError('invalid_params', t('main.chat.groupThread'));
     this.makeCurrent(thread, Date.now());
     return this.ctx.s.threads.require(threadId);
   }
@@ -648,7 +649,7 @@ export class ChatService {
       const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: renderCleanupPrompt(bot, groups) }]);
       if (result.stopReason === 'cancelled') return;
       const found = this.ctx.s.bots.saveSuggestions(bot.id, parseCleanup(splitFollowUps(run.hidden.text).text, groups));
-      if (found) this.appendPart(thread.id, { type: 'system', text: `${bot.name} has ${found} suggestion${found === 1 ? '' : 's'} to tidy its memory: they're in its Memory tab`, level: 'info' });
+      if (found) this.appendPart(thread.id, { type: 'system', text: tn('main.chat.memorySuggestions', found, { name: bot.name }), level: 'info' });
     } catch (e) {
       this.ctx.log.info(`thread ${thread.id}: asking ${bot.name} to tidy its memory failed`, errMsg(e));
     } finally {
@@ -924,7 +925,7 @@ export class ChatService {
     // the thread went (its bot deleted mid-turn): whoever waits on the turn (a group, a bot's message) still hears
     if (!thread) { this.tellTurnEnded({ threadId: run.threadId, message: structuredClone(msg), via: run.job?.via ?? 'desktop', status }); return; }
     threads.flush(run.threadId);
-    const preview = (!nothingNew && messagePreview(msg)) || (error ? `Error: ${error}` : thread.lastMessagePreview);
+    const preview = (!nothingNew && messagePreview(msg)) || (error ? t('main.chat.errorPreview', { error }) : thread.lastMessagePreview);
     threads.update(run.threadId, { status: error ? 'error' : 'idle', lastMessagePreview: preview.slice(0, 200) });
     if (error) void this.ctx.s.providers.refreshQuiet(thread.providerId);
 
@@ -933,7 +934,7 @@ export class ChatService {
     // every finished turn is a notice: an OS notification while the app is away, else a toast, which the app skips
     // while that thread is on screen (renderer `events.ts`)
     if (bot && status !== 'cancelled' && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew) {
-      const body = error ? `Error: ${error}` : (messagePreview(msg) || 'Done');
+      const body = error ? t('main.chat.errorPreview', { error }) : (messagePreview(msg) || t('notify.push.done'));
       this.ctx.s.notifications.notify({
         title: bot.name,
         body,
@@ -1159,7 +1160,7 @@ export class ChatService {
       await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
       live.splice(live.indexOf(r), 1);
     }
-    if (live.length >= cap) throw new RpcError('busy', `Your cloud computer is already running ${cap} bots at once. Wait for one to finish, or stop it, and try again.`);
+    if (live.length >= cap) throw new RpcError('busy', t('main.chat.cloudBusy', { count: cap }));
   }
 
   /**
@@ -1670,7 +1671,7 @@ export class ChatService {
   ownTurn(threadId: string, text: string): string {
     // a stopped version, or an AppuBot computer the backend paused, runs nothing of its own
     if (this.ctx.s.appUpdate?.stopped) throw new RpcError('update_required', this.ctx.s.appUpdate.stopped.message);
-    if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', 'This AppuBot computer is paused');
+    if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', t('main.chat.computerPaused'));
     const agentMessageId = newId('msg');
     // after whatever the thread holds now (the notice or the answer this turn follows), which may be stamped ahead of
     // the clock: messages made within the same millisecond are stamped one after another
@@ -1718,7 +1719,7 @@ export class ChatService {
           threads.touchMessage(w.threadId);
           this.ctx.bus.emit('message.completed', { threadId: w.threadId, messageId: cut.id, status: 'cancelled', stopReason: 'restarted' });
         }
-        const notice = this.appendPart(w.threadId, { type: 'system', text: `AppuBot updated to ${version} and picked up where it left off.`, level: 'info' });
+        const notice = this.appendPart(w.threadId, { type: 'system', text: t('main.chat.resumedAfterUpdate', { version }), level: 'info' });
         const at = threads.findMessage(w.threadId, notice.messageId)?.createdAt ?? Date.now();
         if (w.interrupted) {
           this.start(w.threadId, { agentMessageId: newId('msg'), text: RESUME_PROMPT, images: [], attachments: [], via: w.via === 'channel' ? 'channel' : 'system', after: at });
@@ -1979,7 +1980,7 @@ export class ChatService {
     // decides what it asks about, and whatever it asks waits for you, like in its own CLI.
     const kind = ToolKind.safeParse(ask.kind).success ? (ask.kind as PermissionRequest['kind']) : 'other';
     const req: PermissionRequest = {
-      id: newId('perm'), threadId: thread.id, botId: bot.id, toolCallId: ask.toolCallId, title: ask.title || 'Tool call', kind,
+      id: newId('perm'), threadId: thread.id, botId: bot.id, toolCallId: ask.toolCallId, title: ask.title || t('main.chat.toolCall'), kind,
       content: ask.content ?? [], rawInput: ask.rawInput, options: ask.options, createdAt: Date.now(),
     };
     return new Promise<string | null>((resolve) => {
@@ -1987,8 +1988,8 @@ export class ChatService {
       this.ctx.s.threads.update(thread.id, { status: 'waiting' });
       this.ctx.bus.emit('permission.requested', structuredClone(req));
       this.ctx.s.notifications.notify({
-        title: `Approval needed: ${req.title}`, body: bot.name, threadId: thread.id, level: 'warning', kind: 'approval',
-        push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: `Approval needed: ${req.title}` },
+        title: t('notify.chat.approval', { title: req.title }), body: bot.name, threadId: thread.id, level: 'warning', kind: 'approval',
+        push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: t('notify.chat.approval', { title: req.title }) },
       });
     });
   }

@@ -28,9 +28,11 @@ import { saveVaultItems } from '../vault/vaultCarry';
 import { TRANSFER_FILES_TITLE, TRANSFER_GIT_TITLE, TRANSFER_VAULT_TITLE } from '../settings/nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup } from '../settings/sections/shared';
 import { carryLine, carrySave, defaultCarryPicks, itemsCount, planVaultCarry } from './vaultCarryPlan';
+import { t, tn, useT } from '../../lib/i18n';
 
 const isOld = (e: unknown): boolean => /unknown[_ ]method/i.test(errorMessage(e));
-const NEEDS_UPDATE_HERE = 'AppuBot on this Mac needs a restart to do this (Settings › About).';
+const needsUpdateHere = (): string => t('transfer.needsRestart');
+const needsUpdateThere = (): string => t('transfer.needsUpdate');
 
 function Note({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'warn' | 'ok' }) {
   return (
@@ -51,6 +53,7 @@ function useThere(): () => Promise<GatewayLike> {
 /* ------------------------------------------------------------------ Vault */
 
 export function VaultCarryGroup() {
+  const tr = useT();
   const macName = useMacName();
   const target = useThisComputer();
   const upToDate = useCloudUpToDate();
@@ -70,7 +73,7 @@ export function VaultCarryGroup() {
       setMac(m.items);
       setDst(d);
     } catch (e) {
-      setError(`Couldn’t read the Vaults: ${errorMessage(e)}`);
+      setError(tr('transfer.vault.readFailed', { error: errorMessage(e) }));
     }
   }, [there]);
   useEffect(() => { void load(); }, [load]);
@@ -99,7 +102,7 @@ export function VaultCarryGroup() {
       setPicked(null);
       await load();
     } catch (e) {
-      setError(isOld(e) ? NEEDS_UPDATE_HERE : `Couldn’t bring them over: ${errorMessage(e)}`);
+      setError(isOld(e) ? needsUpdateHere() : tr('transfer.vault.bringFailed', { error: errorMessage(e) }));
     } finally {
       setBusy(null);
     }
@@ -108,13 +111,13 @@ export function VaultCarryGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_VAULT_TITLE}
-      description={`The logins, API keys and contact info saved in ${macName}’s Vault, saved on ${target.name} too. They go straight from this window to it, encrypted all the way, and it locks them with a key of its own that its bots can’t reach. ${macName} keeps its own.`}
+      description={tr('transfer.vault.desc', { mac: macName, computer: target.name })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
-      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />Reading both Vaults…</div>) : !dst.encrypted ? (
+      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.vault.reading')}</div>) : !dst.encrypted ? (
         <Note tone="warn">{unsealedVaultText(target.cap, upToDate, 'carry')}</Note>
       ) : !rows.length ? (
-        <Note>Nothing is saved in {macName}’s Vault yet. To bring your browser’s saved passwords, use Import passwords in Settings › Vault.</Note>
+        <Note>{tr('transfer.vault.empty', { mac: macName })}</Note>
       ) : (
         <>
           <div className="max-h-[300px] overflow-y-auto">
@@ -122,13 +125,13 @@ export function VaultCarryGroup() {
               const locked = !!r.blocked || !!busy;
               return (
                 <label key={r.item.id} className={cn(SETTINGS_ROW, 'flex items-center gap-3', locked ? 'cursor-default' : 'cursor-pointer')}>
-                  <Checkbox disabled={locked} checked={!r.blocked && ticks.has(r.item.id)} onChange={() => toggle(r.item.id)} aria-label={`Bring ${r.item.name}`} />
+                  <Checkbox disabled={locked} checked={!r.blocked && ticks.has(r.item.id)} onChange={() => toggle(r.item.id)} aria-label={tr('transfer.vault.bringItem', { name: r.item.name })} />
                   <div className={cn('min-w-0 flex-1', r.blocked && 'opacity-55')}>
                     <div className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{r.item.name}</div>
                     <p className={cn(SETTINGS_ROW_DESCRIPTION, 'truncate')}>{carryLine(r.item)}</p>
                   </div>
                   <span className="shrink-0 text-note text-muted">
-                    {r.blocked ?? (r.existing ? (ticks.has(r.item.id) ? `Replaces “${r.existing.name}” there` : 'Already there') : '')}
+                    {r.blocked ? tr(r.blocked) : r.existing ? (ticks.has(r.item.id) ? tr('transfer.vault.replaces', { name: r.existing.name }) : tr('transfer.vault.already')) : ''}
                   </span>
                 </label>
               );
@@ -136,11 +139,11 @@ export function VaultCarryGroup() {
           </div>
           <div className={cn(SETTINGS_ROW, 'flex items-center justify-between gap-3')}>
             <span className="text-ui text-muted">
-              {busy ? <span className="flex items-center gap-2"><Spinner size={13} />Sealing {busy.done} of {busy.total} there…</span>
-                : brought ? <span className="flex items-center gap-2 text-fg"><Icon icon={CircleCheck} size={14} className="text-success" />{itemsCount(brought)} in {target.of} Vault now.</span>
-                : `${itemsCount(going.length)} picked`}
+              {busy ? <span className="flex items-center gap-2"><Spinner size={13} />{tr('transfer.vault.sealing', { done: busy.done, total: busy.total })}</span>
+                : brought ? <span className="flex items-center gap-2 text-fg"><Icon icon={CircleCheck} size={14} className="text-success" />{tr('transfer.vault.broughtNow', { items: itemsCount(brought), computer: target.name })}</span>
+                : tr('transfer.vault.picked', { items: itemsCount(going.length) })}
             </span>
-            <Button size="sm" variant="primary" loading={!!busy} disabled={!going.length} onClick={() => void run()}>Bring {itemsCount(going.length)}</Button>
+            <Button size="sm" variant="primary" loading={!!busy} disabled={!going.length} onClick={() => void run()}>{tr('transfer.vault.bring', { items: itemsCount(going.length) })}</Button>
           </div>
         </>
       )}
@@ -151,6 +154,7 @@ export function VaultCarryGroup() {
 /* ------------------------------------------------------------------ git and GitHub */
 
 export function GitCarryGroup() {
+  const tr = useT();
   const macName = useMacName();
   const target = useThisComputer();
   const there = useThere();
@@ -162,8 +166,8 @@ export function GitCarryGroup() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const m = await localGateway().call('github.local', {}).catch((e: unknown) => { throw new Error(isOld(e) ? NEEDS_UPDATE_HERE : errorMessage(e)); });
-      const d = await there().then((g) => g.call('github.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? 'It needs an update first (Settings › Account › Manage › Update).' : errorMessage(e)); });
+      const m = await localGateway().call('github.local', {}).catch((e: unknown) => { throw new Error(isOld(e) ? needsUpdateHere() : errorMessage(e)); });
+      const d = await there().then((g) => g.call('github.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? needsUpdateThere() : errorMessage(e)); });
       setMac(m);
       setDst(d);
     } catch (e) {
@@ -180,9 +184,9 @@ export function GitCarryGroup() {
       const token = mac.hasToken ? (await localGateway().call('github.localToken', {})).token : undefined;
       const g = await there();
       setDst(await g.call('github.setup', { ...(mac.name ? { name: mac.name } : {}), ...(mac.email ? { email: mac.email } : {}), ...(token ? { token } : {}) }, { timeoutMs: 60_000 }));
-      pushToast({ title: token ? 'git and GitHub are set up there' : 'git is set up there', level: 'success' });
+      pushToast({ title: token ? tr('transfer.git.setUpGh') : tr('transfer.git.setUp'), level: 'success' });
     } catch (e) {
-      setError(`Couldn’t set it up there: ${errorMessage(e)}`);
+      setError(tr('transfer.git.setupFailed', { error: errorMessage(e) }));
     } finally {
       setBusy(null);
     }
@@ -193,45 +197,45 @@ export function GitCarryGroup() {
     try {
       setDst(await (await there()).call('github.setup', { sshKey: true }, { timeoutMs: 60_000 }));
     } catch (e) {
-      setError(`Couldn’t make a key there: ${errorMessage(e)}`);
+      setError(tr('transfer.git.keyFailed', { error: errorMessage(e) }));
     } finally {
       setBusy(null);
     }
   };
   const copyKey = async () => {
     if (!dst?.sshKey) return;
-    try { await navigator.clipboard.writeText(dst.sshKey); pushToast({ title: 'Copied the public key', level: 'success' }); } catch { /* the key is on screen to copy by hand */ }
+    try { await navigator.clipboard.writeText(dst.sshKey); pushToast({ title: tr('transfer.git.copied'), level: 'success' }); } catch { /* the key is on screen to copy by hand */ }
   };
 
-  const who = (g: { name?: string; email?: string } | null) => (g?.name || g?.email ? [g.name, g.email && `<${g.email}>`].filter(Boolean).join(' ') : 'Not set');
+  const who = (g: { name?: string; email?: string } | null) => (g?.name || g?.email ? [g.name, g.email && `<${g.email}>`].filter(Boolean).join(' ') : tr('transfer.git.notSet'));
   const nothing = mac && !mac.name && !mac.email && !mac.hasToken;
 
   return (
     <SettingsGroup
       title={TRANSFER_GIT_TITLE}
-      description={`So the bots on ${target.name} can clone, commit and push as you do on ${macName}. The sign-in goes straight from this window to it; git there keeps it where its bots use it, so only bring one you’d let them use.`}
+      description={tr('transfer.git.desc', { computer: target.name, mac: macName })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
-      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />Looking at git on both…</div>) : !dst.git ? (
-        <Note tone="warn">git isn’t installed on {target.name}.</Note>
+      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.git.looking')}</div>) : !dst.git ? (
+        <Note tone="warn">{tr('transfer.git.notInstalledOn', { computer: target.name })}</Note>
       ) : (
         <>
-          <SettingRow title="Name and email for commits" description={`On ${macName}: ${mac.git ? who(mac) : 'git isn’t installed'}. On ${target.name}: ${who(dst)}.`} />
+          <SettingRow title={tr('transfer.git.identity')} description={tr('transfer.git.onBoth', { mac: macName, here: mac.git ? who(mac) : tr('transfer.git.notInstalled'), computer: target.name, there: who(dst) })} />
           <SettingRow
-            title="GitHub sign-in"
-            description={`On ${macName}: ${mac.hasToken ? `found (${mac.via === 'gh' ? 'the GitHub CLI' : 'git’s saved sign-in'})` : 'none found (sign in with gh auth login, then come back)'}. On ${target.name}: ${dst.login ? `signed in as ${dst.login}` : 'not signed in'}.`}
+            title={tr('transfer.git.signIn')}
+            description={tr('transfer.git.onBoth', { mac: macName, here: mac.hasToken ? tr('transfer.git.found', { via: mac.via === 'gh' ? tr('transfer.git.viaGh') : tr('transfer.git.viaGit') }) : tr('transfer.git.noneFound'), computer: target.name, there: dst.login ? tr('transfer.git.signedInAs', { login: dst.login }) : tr('transfer.git.notSignedIn') })}
           >
             <Button size="sm" variant="primary" loading={busy === 'carry'} disabled={!!busy || !!nothing} onClick={() => void carry()}>
-              {dst.login || dst.name ? 'Bring again' : 'Bring over'}
+              {dst.login || dst.name ? tr('transfer.git.bringAgain') : tr('transfer.git.bringOver')}
             </Button>
           </SettingRow>
           <SettingRow
-            title="An SSH key of its own"
+            title={tr('transfer.git.sshTitle')}
             description={dst.sshKey
-              ? 'Its public half, to add wherever it should be trusted. GitHub itself already works through the sign-in above.'
-              : `Your private SSH key stays on ${macName}. For servers and other git hosts, ${target.name} can make a key of its own that you add there.`}
+              ? tr('transfer.git.sshHave')
+              : tr('transfer.git.sshNone', { mac: macName, computer: target.name })}
           >
-            {dst.sshKey ? <Button size="sm" variant="ghost" icon={Copy} onClick={() => void copyKey()}>Copy</Button> : <Button size="sm" variant="ghost" loading={busy === 'key'} disabled={!!busy} onClick={() => void makeKey()}>Make a key</Button>}
+            {dst.sshKey ? <Button size="sm" variant="ghost" icon={Copy} onClick={() => void copyKey()}>{tr('transfer.git.copy')}</Button> : <Button size="sm" variant="ghost" loading={busy === 'key'} disabled={!!busy} onClick={() => void makeKey()}>{tr('transfer.git.makeKey')}</Button>}
           </SettingRow>
           {dst.sshKey ? <div className={cn(SETTINGS_ROW, 'selectable break-all font-mono text-note leading-snug text-muted')}>{dst.sshKey}</div> : null}
         </>
@@ -245,6 +249,7 @@ export function GitCarryGroup() {
 const tilde = (path: string): string => path.replace(/^\/Users\/[^/]+(?=\/|$)/, '~').replace(/^\/home\/[^/]+(?=\/|$)/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/, '~');
 
 export function MacFilesGroup() {
+  const tr = useT();
   const macName = useMacName();
   const target = useThisComputer();
   const there = useThere();
@@ -258,8 +263,8 @@ export function MacFilesGroup() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const m = await localGateway().call('macLink.status', {}).catch((e: unknown) => { throw new Error(isOld(e) ? NEEDS_UPDATE_HERE : errorMessage(e)); });
-      const d = await there().then((g) => g.call('macFiles.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? 'It needs an update first (Settings › Account › Manage › Update).' : errorMessage(e)); });
+      const m = await localGateway().call('macLink.status', {}).catch((e: unknown) => { throw new Error(isOld(e) ? needsUpdateHere() : errorMessage(e)); });
+      const d = await there().then((g) => g.call('macFiles.status', {})).catch((e: unknown) => { throw new Error(isOld(e) ? needsUpdateThere() : errorMessage(e)); });
       setMac(m);
       setDst(d);
     } catch (e) {
@@ -290,7 +295,7 @@ export function MacFilesGroup() {
     } catch (e) {
       // the other computer didn't take it: nothing is left holding a token here
       await src.call('macLink.revoke', { id: grant.id }).catch(() => undefined);
-      throw new Error(`${target.cap} couldn’t be linked: ${errorMessage(e)}`);
+      throw new Error(tr('transfer.files.linkFailed', { computer: target.cap, error: errorMessage(e) }));
     }
   });
   const turnOff = () => act(async () => {
@@ -309,7 +314,8 @@ export function MacFilesGroup() {
     try {
       const r = await (await there()).call('macFiles.check', {}, { timeoutMs: 45_000 });
       const saves = r.folders?.filter((f) => f.writable).length ?? 0;
-      setChecked(r.ok ? { ok: true, text: `${target.cap} reached ${macName} and sees ${r.folders?.length ?? 0} folder${r.folders?.length === 1 ? '' : 's'}${saves ? `, ${saves} taking its bots’ changes` : ''}.` } : { ok: false, text: r.error ?? 'It couldn’t reach this Mac.' });
+      const folders = tn('transfer.files.n.folders', r.folders?.length ?? 0);
+      setChecked(r.ok ? { ok: true, text: saves ? tr('transfer.files.reachedSaves', { computer: target.cap, mac: macName, folders, saves }) : tr('transfer.files.reached', { computer: target.cap, mac: macName, folders }) } : { ok: false, text: r.error ?? tr('transfer.files.cantReach') });
     } catch (e) {
       setChecked({ ok: false, text: errorMessage(e) });
     } finally {
@@ -320,13 +326,13 @@ export function MacFilesGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_FILES_TITLE}
-      description={`Let the bots on ${target.name} use the folders you pick on ${macName}, so your files don’t have to move. They can always look and copy a file over to work on. They can save changes only in a folder you switch on, and a file they replace goes to the Trash first. Nothing here is ever deleted, and they reach it only while ${macName} is on with AppuBot open.`}
+      description={tr('transfer.files.desc', { computer: target.name, mac: macName })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
-      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />Checking…</div>) : (
+      {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.files.checking')}</div>) : (
         <>
-          <SettingRow title={`Let its bots read files on ${macName}`} description={on ? `On. ${link?.lastUsedAt ? `Last read ${new Date(link.lastUsedAt).toLocaleString()}.` : 'Nothing read yet.'}${link?.lastSavedAt ? ` Last saved ${link.lastSavedName ?? 'a file'} ${new Date(link.lastSavedAt).toLocaleString()}.` : ''}` : 'Off: its bots can’t see anything on this Mac.'}>
-            <Switch checked={on} disabled={busy} onChange={(v) => void (v ? turnOn() : turnOff())} label={`Let its bots read files on ${macName}`} />
+          <SettingRow title={tr('transfer.files.allow', { mac: macName })} description={on ? tr('transfer.files.on', { read: link?.lastUsedAt ? tr('transfer.files.lastRead', { when: new Date(link.lastUsedAt).toLocaleString() }) : tr('transfer.files.nothingRead'), saved: link?.lastSavedAt ? ` ${tr('transfer.files.lastSaved', { name: link.lastSavedName ?? tr('transfer.files.aFile'), when: new Date(link.lastSavedAt).toLocaleString() })}` : '' }) : tr('transfer.files.off')}>
+            <Switch checked={on} disabled={busy} onChange={(v) => void (v ? turnOn() : turnOff())} label={tr('transfer.files.allow', { mac: macName })} />
           </SettingRow>
           {mac.folders.length ? mac.folders.map((f) => (
             <div key={f} className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
@@ -334,26 +340,26 @@ export function MacFilesGroup() {
               <span className="selectable min-w-0 flex-1 truncate text-copy text-fg" title={f}>{tilde(f)}</span>
               {mac.writable ? (
                 <span className="flex shrink-0 items-center gap-2 text-ui text-muted">
-                  Bots can save changes here
-                  <Switch checked={mac.writable.includes(f)} disabled={busy} onChange={(v) => void setWritable(f, v)} label={`Bots can save changes in ${tilde(f)}`} />
+                  {tr('transfer.files.canSave')}
+                  <Switch checked={mac.writable.includes(f)} disabled={busy} onChange={(v) => void setWritable(f, v)} label={tr('transfer.files.canSaveIn', { folder: tilde(f) })} />
                 </span>
               ) : null}
-              <Button size="icon-sm" variant="ghost" icon={X} aria-label={`Stop lending ${tilde(f)}`} disabled={busy} onClick={() => void setFolders(mac.folders.filter((x) => x !== f))} />
+              <Button size="icon-sm" variant="ghost" icon={X} aria-label={tr('transfer.files.stopLending', { folder: tilde(f) })} disabled={busy} onClick={() => void setFolders(mac.folders.filter((x) => x !== f))} />
             </div>
-          )) : <Note>No folders picked yet{on ? ': its bots see nothing until you add one' : ''}.</Note>}
+          )) : <Note>{on ? tr('transfer.files.noneOn') : tr('transfer.files.none')}</Note>}
           <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center justify-between gap-3')}>
-            <span className="text-note leading-snug text-muted">Folders that hold sign-ins or keys (like ~/.ssh and the Keychains) are never lent, whatever you pick.</span>
+            <span className="text-note leading-snug text-muted">{tr('transfer.files.neverLent')}</span>
             <span className="flex shrink-0 gap-2">
-              {on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => void check()}>Check now</Button> : null}
-              <Button size="sm" variant="ghost" icon={FolderOpen} disabled={busy} onClick={() => void addFolders()}>Add folder…</Button>
+              {on ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => void check()}>{tr('transfer.files.checkNow')}</Button> : null}
+              <Button size="sm" variant="ghost" icon={FolderOpen} disabled={busy} onClick={() => void addFolders()}>{tr('transfer.files.addFolder')}</Button>
             </span>
           </div>
           {on && mac.blocked ? <Note tone="warn">{mac.blocked}</Note> : null}
           {checked ? <Note tone={checked.ok ? 'ok' : 'warn'}>{checked.text}</Note> : null}
           {others.map((l) => (
             <div key={l.id} className={cn(SETTINGS_ROW, 'flex items-center justify-between gap-3')}>
-              <span className="min-w-0 text-ui text-muted">Also lent to “{l.name}” since {new Date(l.createdAt).toLocaleDateString()}.</span>
-              <Button size="xs" variant="ghost" disabled={busy} onClick={() => void act(async () => { await localGateway().call('macLink.revoke', { id: l.id }); })}>Remove</Button>
+              <span className="min-w-0 text-ui text-muted">{tr('transfer.files.alsoLent', { name: l.name, date: new Date(l.createdAt).toLocaleDateString() })}</span>
+              <Button size="xs" variant="ghost" disabled={busy} onClick={() => void act(async () => { await localGateway().call('macLink.revoke', { id: l.id }); })}>{tr('transfer.files.remove')}</Button>
             </div>
           ))}
         </>

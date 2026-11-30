@@ -16,17 +16,16 @@ import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { setState, useStore } from '../../lib/store';
 import { Slider } from '../settings/Slider';
-import { SHAPE_LABEL } from './botForm';
+import { shapeLabel } from './botForm';
 import { LookTile } from './LookTile';
-
-export { SHAPE_LABEL };
+import { t, tn, useT } from '../../lib/i18n';
 
 
 export interface Look { shape: BotShape; characterId: string; color: string }
 export type LookTab = 'bot' | 'generate' | 'image';
 type Tab = LookTab;
 /** the look pickers' switcher (New bot, the side panel's avatar): the side panel's own tabs */
-export const LOOK_TABS: { id: LookTab; label: string }[] = [{ id: 'bot', label: 'Shapes' }, { id: 'generate', label: 'Generate' }, { id: 'image', label: 'Image' }];
+export const LOOK_TABS = (): { id: LookTab; label: string }[] => [{ id: 'bot', label: t('bots.look.tab.shapes') }, { id: 'generate', label: t('bots.look.tab.generate') }, { id: 'image', label: t('bots.look.tab.image') }];
 
 /** How long Generate may take on the computer (its own limit is 90 s), with room for the trip. */
 const GENERATE_WAIT_MS = 110_000;
@@ -50,6 +49,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
   /** the picker is open (closing it stops a drawing) */
   open: boolean;
 }) {
+  const t = useT();
   const characters = useStore((s) => s.characters);
   const supported = useStore((s) => s.charactersSupported);
   const [tab, setTab] = useState<Tab>('bot');
@@ -64,7 +64,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {supported ? <div className="self-start"><PanelTabs<Tab> items={LOOK_TABS} value={tab} onChange={setTab} /></div> : null}
+      {supported ? <div className="self-start"><PanelTabs<Tab> items={LOOK_TABS()} value={tab} onChange={setTab} /></div> : null}
 
       {/* one height for the three tabs, so the popover never changes size between them */}
       <div className={cn(supported && '-m-1 h-[184px] overflow-y-auto p-1')}>
@@ -77,7 +77,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
       )}
       </div>
 
-      <div role="radiogroup" aria-label="Colour" className="flex flex-wrap items-center gap-2.5 px-1 py-1">
+      <div role="radiogroup" aria-label={t('bots.look.colour')} className="flex flex-wrap items-center gap-2.5 px-1 py-1">
         {BOT_COLORS.map((c) => {
           const on = value.color.toLowerCase() === c.toLowerCase();
           return (
@@ -86,7 +86,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
               type="button"
               role="radio"
               aria-checked={on}
-              aria-label={`Colour ${c}`}
+              aria-label={t('bots.look.colourValue', { color: c })}
               onClick={() => onChange({ color: c })}
               className={cn(
                 'size-[22px] rounded-full outline-none transition-shadow duration-150 focus-visible:shadow-[0_0_0_2px_var(--ab-popover),0_0_0_4px_var(--ab-ring)]',
@@ -104,6 +104,7 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
 function BotTab({ value, characters, supported, onChange }: {
   value: Look; characters: Character[]; supported: boolean; onChange: (patch: Partial<Look>) => void;
 }) {
+  const t = useT();
   const [managing, setManaging] = useState<string | null>(null);
   const managed = managing ? characters.find((c) => c.id === managing) : undefined;
   // only the shapes the computer on screen takes (one from before 2026-11-18 refuses the newer ones)
@@ -112,20 +113,20 @@ function BotTab({ value, characters, supported, onChange }: {
   return (
     <div className="flex flex-col gap-2">
       {/* every look at once, seven to a row (scrolling past a few rows of saved characters); Generate and Image are tabs */}
-      <div className="grid grid-cols-7 items-center gap-1" role="radiogroup" aria-label="Look">
+      <div className="grid grid-cols-7 items-center gap-1" role="radiogroup" aria-label={t('bots.look.look')}>
         {shapes.map((s) => (
-          <LookTile key={s} figure={s} color={value.color} size={30} label={SHAPE_LABEL[s]}
+          <LookTile key={s} figure={s} color={value.color} size={30} label={shapeLabel(s)}
             selected={!value.characterId && s === value.shape} onClick={() => onChange({ shape: s, characterId: '' })} />
         ))}
         {characters.map((c) => {
           const on = value.characterId === c.id;
           return (
             <span key={c.id} className="group/ch relative inline-flex">
-              <LookTile figure={c} color={value.color} size={30} label={c.name} title={`${c.name} (right-click to rename or delete)`}
+              <LookTile figure={c} color={value.color} size={30} label={c.name} title={t('bots.char.tileTitle', { name: c.name })}
                 selected={on || managing === c.id} onClick={() => onChange({ characterId: c.id })}
                 onContextMenu={(e) => { e.preventDefault(); setManaging(c.id); }} />
-              <button type="button" aria-label={`Rename or delete ${c.name}`} onClick={() => setManaging(c.id)}
-                className="absolute -top-1 -right-1 hidden size-[18px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_12%,var(--ab-surface))] text-muted shadow-[0_0_0_.5px_var(--ab-hairline),0_1px_3px_rgba(0,0,0,.15)] hover:text-fg group-hover/ch:flex">
+              <button type="button" aria-label={t('bots.char.manage', { name: c.name })} onClick={() => setManaging(c.id)}
+                className="absolute -top-1 -end-1 hidden size-[18px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_12%,var(--ab-surface))] text-muted shadow-[0_0_0_.5px_var(--ab-hairline),0_1px_3px_rgba(0,0,0,.15)] hover:text-fg group-hover/ch:flex">
                 <Icon icon={Pencil} size={10} />
               </button>
             </span>
@@ -140,6 +141,7 @@ function BotTab({ value, characters, supported, onChange }: {
 
 /** Rename or delete a saved character, in place (a confirm dialog would close the picker). */
 function ManageCharacter({ character, wornHere, onClose, onDeleted }: { character: Character; wornHere: boolean; onClose: () => void; onDeleted: () => void }) {
+  const t = useT();
   const [name, setName] = useState(character.name);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -168,11 +170,11 @@ function ManageCharacter({ character, wornHere, onClose, onDeleted }: { characte
       {asking ? (
         <>
           <div className="text-ui leading-snug text-fg">
-            Delete “{character.name}”? {wearers ? `${wearers === 1 ? 'The bot' : `The ${wearers} bots`} wearing it go${wearers === 1 ? 'es' : ''} back to ${wearers === 1 ? 'its shape' : 'their shapes'}.` : wornHere ? 'This bot goes back to its shape.' : 'No bot is wearing it.'}
+            {wearers ? tn('bots.char.delete.wearers', wearers, { name: character.name }) : wornHere ? t('bots.char.delete.here', { name: character.name }) : t('bots.char.delete.none', { name: character.name })}
           </div>
           <div className="flex justify-end gap-1">
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => setAsking(false)}>Cancel</Button>
-            <Button size="xs" variant="danger" loading={busy} onClick={() => void remove()}>Delete</Button>
+            <Button size="xs" variant="ghost" disabled={busy} onClick={() => setAsking(false)}>{t('common.cancel')}</Button>
+            <Button size="xs" variant="danger" loading={busy} onClick={() => void remove()}>{t('common.delete')}</Button>
           </div>
         </>
       ) : (
@@ -180,7 +182,7 @@ function ManageCharacter({ character, wornHere, onClose, onDeleted }: { characte
           <Input
             value={name}
             maxLength={CHARACTER_NAME_MAX}
-            aria-label="Character name"
+            aria-label={t('bots.char.name')}
             autoFocus
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
@@ -189,9 +191,9 @@ function ManageCharacter({ character, wornHere, onClose, onDeleted }: { characte
             }}
             className="h-7 flex-1"
           />
-          <Button size="xs" variant="secondary" loading={busy} onClick={() => void rename()}>Rename</Button>
-          <Button size="xs" variant="ghost" className="text-muted hover:text-danger" disabled={busy} onClick={() => setAsking(true)}>Delete</Button>
-          <Button size="icon-xs" variant="ghost" icon={X} aria-label="Close" onClick={onClose} />
+          <Button size="xs" variant="secondary" loading={busy} onClick={() => void rename()}>{t('common.rename')}</Button>
+          <Button size="xs" variant="ghost" className="text-muted hover:text-danger" disabled={busy} onClick={() => setAsking(true)}>{t('common.delete')}</Button>
+          <Button size="icon-xs" variant="ghost" icon={X} aria-label={t('common.close')} onClick={onClose} />
         </div>
       )}
       {error ? <div className="text-note leading-snug text-danger">{error}</div> : null}
@@ -208,13 +210,14 @@ type Drawing =
   | { phase: 'error'; message: string };
 
 /** Ideas to start from: one fills the description. */
-const IDEAS = ['A sleepy cat', 'A cactus', 'A teapot'];
+const IDEAS = ['bots.generate.idea.cat', 'bots.generate.idea.cactus', 'bots.generate.idea.teapot'] as const;
 
 /** A drawing's tile: LookTile's shape, a rounded rect whose light fill shows the pointer and the one being saved. */
 const TILE = 'squircle flex h-[84px] min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] px-1.5';
 const TILE_FILL = 'bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]';
 
 export function GenerateTab({ color, providerId, modelId, botId, open, onPicked }: { color: string; providerId: string; modelId?: string; botId?: string; open: boolean; onPicked: (id: string) => void }) {
+  const t = useT();
   const [prompt, setPrompt] = useState('');
   const [state, setDrawing] = useState<Drawing>({ phase: 'idle' });
   const [saving, setSaving] = useState<number | null>(null);
@@ -245,10 +248,10 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
     } catch (e) {
       // stopped here: `cancel` let go of it first, so nothing is said
       if (live.current !== requestId) return;
-      if (unsupported(e)) { setDrawing({ phase: 'error', message: 'This computer can’t draw characters yet. Update it, then try again.' }); return; }
+      if (unsupported(e)) { setDrawing({ phase: 'error', message: t('bots.generate.unsupported') }); return; }
       // stopped there without anyone here pressing Stop (the computer restarted, another device stopped it): say so,
       // never fall back to the empty box as if nothing had been asked
-      if (e instanceof GatewayError && e.code === 'cancelled') { setDrawing({ phase: 'error', message: 'The drawing stopped before it was done. Try again.' }); return; }
+      if (e instanceof GatewayError && e.code === 'cancelled') { setDrawing({ phase: 'error', message: t('bots.generate.stopped') }); return; }
       setDrawing({ phase: 'error', message: errorMessage(e) });
     } finally {
       if (live.current === requestId) live.current = null;
@@ -281,31 +284,31 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={onKey}
           maxLength={CHARACTER_PROMPT_MAX}
-          placeholder="Describe a character"
-          aria-label="Describe a character"
+          placeholder={t('bots.generate.describe')}
+          aria-label={t('bots.generate.describe')}
           disabled={drawing}
           className="min-w-0 flex-1"
         />
         {drawing
-          ? <Button variant="secondary" onClick={cancel} className="shrink-0">Stop</Button>
-          : <Button variant={ready && state.phase !== 'done' ? 'primary' : 'secondary'} icon={Sparkles} disabled={!ready} onClick={() => void generate()} className="shrink-0">{state.phase === 'done' ? 'Again' : 'Generate'}</Button>}
+          ? <Button variant="secondary" onClick={cancel} className="shrink-0">{t('bots.generate.stop')}</Button>
+          : <Button variant={ready && state.phase !== 'done' ? 'primary' : 'secondary'} icon={Sparkles} disabled={!ready} onClick={() => void generate()} className="shrink-0">{state.phase === 'done' ? t('bots.generate.again') : t('bots.generate.button')}</Button>}
       </div>
 
       {state.phase === 'idle' ? (
         <div className="flex flex-col items-center gap-2.5 pt-4 text-center">
-          <p className="max-w-[320px] text-note leading-snug text-muted">Your agent draws three bots shaped like what you describe. Pick one to wear it.</p>
+          <p className="max-w-[320px] text-note leading-snug text-muted">{t('bots.generate.hint')}</p>
           <div className="flex flex-wrap justify-center gap-1.5">
-            {IDEAS.map((idea) => <Button key={idea} size="xs" variant="secondary" onClick={() => { setPrompt(idea); field.current?.focus(); }}>{idea}</Button>)}
+            {IDEAS.map((k) => { const idea = t(k); return <Button key={k} size="xs" variant="secondary" onClick={() => { setPrompt(idea); field.current?.focus(); }}>{idea}</Button>; })}
           </div>
         </div>
       ) : state.phase === 'error' ? (
         <div role="alert" className="flex flex-col items-center gap-2.5 pt-4 text-center">
           <p className="flex max-w-[340px] items-start gap-1.5 text-note leading-snug text-danger"><Icon icon={AlertTriangle} size={14} className="mt-px shrink-0" />{state.message}</p>
-          <Button size="xs" variant="secondary" disabled={!ready} onClick={() => void generate()}>Try again</Button>
+          <Button size="xs" variant="secondary" disabled={!ready} onClick={() => void generate()}>{t('bots.generate.tryAgain')}</Button>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-3 gap-2" role={drawing ? undefined : 'radiogroup'} aria-label={drawing ? undefined : 'Drawings'} aria-busy={drawing || undefined}>
+          <div className="grid grid-cols-3 gap-2" role={drawing ? undefined : 'radiogroup'} aria-label={drawing ? undefined : t('bots.generate.drawings')} aria-busy={drawing || undefined}>
             {drawing
               ? [0, 1, 2].map((i) => (
                 <span key={i} className={cn(TILE, TILE_FILL)}>
@@ -321,7 +324,7 @@ export function GenerateTab({ color, providerId, modelId, botId, open, onPicked 
               ))}
           </div>
           <span className="flex items-center justify-center gap-1.5 text-note text-muted">
-            {drawing ? <><Spinner size={12} /><DrawingFor since={state.startedAt} /></> : saveError ? <span className="text-danger">{saveError}</span> : 'Pick one to wear it.'}
+            {drawing ? <><Spinner size={12} /><DrawingFor since={state.startedAt} /></> : saveError ? <span className="text-danger">{saveError}</span> : t('bots.generate.pick')}
           </span>
         </div>
       )}
@@ -345,27 +348,27 @@ interface View { z: number; x: number; y: number }
 
 /** Read a picked file into something to crop, or say in words why it can't be. */
 async function openPhoto(file: File): Promise<Opened | string> {
-  if (file.size > IMAGE_SOURCE_MAX) return 'That photo is too big to open.';
-  const name = file.name.replace(/\.[^.]+$/, '').slice(0, CHARACTER_NAME_MAX) || 'Photo';
+  if (file.size > IMAGE_SOURCE_MAX) return t('bots.photo.tooBigToOpen');
+  const name = file.name.replace(/\.[^.]+$/, '').slice(0, CHARACTER_NAME_MAX) || t('bots.photo.defaultName');
   let url: string;
   let revoke = false;
   if (isHeic(file.name, file.type)) {
     // the window can't decode HEIC: main turns it into a JPEG
     const path = native().pathForFile(file);
     const jpeg = path ? await native().imageToJpeg(path).catch(() => null) : null;
-    if (!jpeg) return 'This computer can’t open HEIC photos. Save it as a JPEG or PNG, then try again.';
+    if (!jpeg) return t('bots.photo.noHeic');
     url = `data:${jpeg.mimeType};base64,${jpeg.data}`;
   } else if (/^image\/(png|jpeg|webp)$/.test(file.type)) {
     url = URL.createObjectURL(file);
     revoke = true;
   } else {
-    return 'Pick a PNG, JPEG, WebP or HEIC photo.';
+    return t('bots.photo.wrongType');
   }
   const img = document.createElement('img');
   img.src = url;
   try { await img.decode(); } catch {
     if (revoke) URL.revokeObjectURL(url);
-    return 'That photo couldn’t be opened.';
+    return t('bots.photo.openFailed');
   }
   return { url, w: img.naturalWidth, h: img.naturalHeight, name, revoke };
 }
@@ -392,7 +395,7 @@ async function croppedJpeg(p: Opened, v: View): Promise<string> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = CHARACTER_PHOTO_PX;
   const g = canvas.getContext('2d');
-  if (!g) throw new Error('The photo couldn’t be cropped.');
+  if (!g) throw new Error(t('bots.photo.cropFailed'));
   g.fillStyle = '#fff';
   g.fillRect(0, 0, CHARACTER_PHOTO_PX, CHARACTER_PHOTO_PX);
   g.imageSmoothingQuality = 'high';
@@ -401,7 +404,7 @@ async function croppedJpeg(p: Opened, v: View): Promise<string> {
     const url = canvas.toDataURL('image/jpeg', q);
     if ((url.length - url.indexOf(',') - 1) * 0.75 <= CHARACTER_PHOTO_BYTES) return url;
   }
-  throw new Error('That photo is too big to save.');
+  throw new Error(t('bots.photo.tooBigToSave'));
 }
 
 /** The photo at a crop, d px across: the square's view scaled down (the crop itself at CROP). */
@@ -415,6 +418,7 @@ function Framed({ photo, view, d }: { photo: Opened; view: View; d: number }) {
 
 /** Crop a photo to a circle: drag it (or the arrow keys) to move it, scroll (or the slider, + and -) to zoom; round previews beside it. */
 function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: boolean; onCancel: () => void; onUse: (v: View) => void }) {
+  const t = useT();
   const [view, setView] = useState<View>(() => fitView(photo, 1, null));
   const drag = useRef<{ x: number; y: number; from: View } | null>(null);
   const zoomTo = (z: number) => setView((v) => fitView(photo, z, v));
@@ -439,7 +443,7 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
       <div
         role="img"
         tabIndex={0}
-        aria-label="Your photo: drag to move it, scroll to zoom"
+        aria-label={t('bots.photo.cropAria')}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={() => { drag.current = null; }}
@@ -460,12 +464,12 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
           ))}
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-note text-muted">Zoom</span>
-          <Slider value={view.z} min={1} max={ZOOM_MAX} step={0.01} onChange={zoomTo} label="Zoom" className="w-full" />
+          <span className="text-note text-muted">{t('bots.photo.zoom')}</span>
+          <Slider value={view.z} min={1} max={ZOOM_MAX} step={0.01} onChange={zoomTo} label={t('bots.photo.zoom')} className="w-full" />
         </div>
         <div className="flex gap-1.5">
-          <Button size="sm" variant="primary" loading={busy} onClick={() => onUse(view)}>Use photo</Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
+          <Button size="sm" variant="primary" loading={busy} onClick={() => onUse(view)}>{t('bots.photo.use')}</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>{t('common.cancel')}</Button>
         </div>
       </div>
     </div>
@@ -477,6 +481,7 @@ function PhotoCrop({ photo, busy, onCancel, onUse }: { photo: Opened; busy: bool
  * circle here, saved as a CHARACTER_PHOTO_PX JPEG (`characters.savePhoto`) and worn. It shows round wherever the bot does.
  */
 export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Opened | null>(null);
   const [opening, setOpening] = useState(false);
@@ -506,7 +511,7 @@ export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
       onPicked(c.id);
     } catch (e) {
       // a computer with characters but from before photos: say so, and keep its other characters
-      setError(e instanceof GatewayError && e.code === 'unknown_method' ? 'This computer can’t take photos yet. Update it, then try again.' : errorMessage(e));
+      setError(e instanceof GatewayError && e.code === 'unknown_method' ? t('bots.photo.unsupported') : errorMessage(e));
     } finally { setBusy(false); }
   };
   const onDrop = (e: DragEvent) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files[0]); };
@@ -536,8 +541,8 @@ export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
         <span className="ab-pill squircle mb-0.5 flex size-10 items-center justify-center rounded-[13px] bg-surface text-muted shadow-raised">
           {opening ? <Spinner size={18} /> : <Icon icon={Image} size={20} />}
         </span>
-        <span className="text-ui font-medium text-fg">Drop a photo, or choose one</span>
-        <span className="max-w-[300px] text-note leading-snug text-muted">PNG, JPEG, WebP or HEIC. You crop it to a circle next.</span>
+        <span className="text-ui font-medium text-fg">{t('bots.photo.drop')}</span>
+        <span className="max-w-[300px] text-note leading-snug text-muted">{t('bots.photo.dropHint')}</span>
       </button>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void take(f); }} />
       {note}
@@ -547,7 +552,8 @@ export function ImageTab({ onPicked }: { onPicked: (id: string) => void }) {
 
 /** "Drawing… 12s": how long the agent has been at it (it takes up to a minute or two). */
 function DrawingFor({ since }: { since: number }) {
+  const t = useT();
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
-  return <>Drawing… {Math.max(0, Math.round((now - since) / 1000))}s</>;
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  return <>{t('bots.generate.drawingFor', { seconds: Math.max(0, Math.round((now - since) / 1000)) })}</>;
 }

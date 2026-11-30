@@ -18,9 +18,9 @@ describe('the chat column', () => {
   it("keeps a bot's bubble of words to 58% of it, rounded 16px, joined at 4px on the bot's side in a run", () => {
     expect(REPLY_BUBBLE).toContain('max-w-[58%]');
     expect(BUBBLE_CORNERS.only).toBe('squircle rounded-[16px]');
-    expect(BUBBLE_CORNERS.first).toContain('rounded-bl-[4px]');
-    expect(BUBBLE_CORNERS.middle).toContain('rounded-l-[4px]');
-    expect(BUBBLE_CORNERS.last).toContain('rounded-tl-[4px]');
+    expect(BUBBLE_CORNERS.first).toContain('rounded-es-[4px]');
+    expect(BUBBLE_CORNERS.middle).toContain('rounded-s-[4px]');
+    expect(BUBBLE_CORNERS.last).toContain('rounded-ss-[4px]');
   });
 
   it('sets chat text in the system face', () => {

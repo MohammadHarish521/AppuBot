@@ -24,6 +24,7 @@ import { errMsg, RpcError } from '../util';
 import { EXCLUDED_BOT_DIRS, ZipWriter, walk } from './cloudExport';
 import { safeName } from './files';
 import { parseSkillMd } from './skills';
+import { t, tn } from '../i18n';
 
 /** the bundle's own name: `<slug>.appubot-bot.zip` */
 export const BUNDLE_SUFFIX = '.appubot-bot.zip';
@@ -69,7 +70,7 @@ export class BotBundleService {
     const inc = resolveInclude(opts.include);
     // shared skills come only from this computer's own list, by name (never a path a caller names)
     const shared = opts.sharedSkills?.length ? this.sharedSkillDirs().filter((x) => opts.sharedSkills!.includes(x.skill.name)) : [];
-    if (member && bot.memberId && bot.memberId !== member) throw new RpcError('forbidden', 'Only the person whose bot this is (or an admin) can move it.');
+    if (member && bot.memberId && bot.memberId !== member) throw new RpcError('forbidden', t('main.botBundle.notYours'));
     const { paths } = this.ctx;
     // the previous bundle of this bot goes: the new one replaces it
     for (const rec of this.ctx.store.files.get()) {
@@ -176,7 +177,7 @@ export class BotBundleService {
     } catch (e) {
       try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
       if (e instanceof RpcError) throw e;
-      throw new RpcError('internal', `Packing the bot failed: ${errMsg(e)}`);
+      throw new RpcError('internal', t('main.botBundle.packFailed', { error: errMsg(e) }));
     }
   }
 
@@ -254,7 +255,7 @@ export class BotBundleService {
   /** One shared skill's SKILL.md (Settings › Transfer gives it to bots already on the other computer). */
   sharedSkill(name: string): SharedSkillText {
     const found = this.sharedSkillDirs().find((x) => x.skill.name === name);
-    if (!found) throw new RpcError('not_found', `There’s no shared skill “${name}” on this computer.`);
+    if (!found) throw new RpcError('not_found', t('main.botBundle.noSkill', { name }));
     const p = parseSkillMd(readFileSync(join(found.dir, 'SKILL.md'), 'utf8'));
     return { name, description: p.description || name, body: p.body.trim(), files: found.skill.files };
   }
@@ -275,14 +276,14 @@ export class BotBundleService {
    */
   async import(o: { fileId: string; name?: string; routines?: boolean; member?: string }): Promise<BotImportResult> {
     const rec = this.ctx.s.files.getRecord(o.fileId);
-    if (!rec) throw new RpcError('not_found', 'That bundle isn’t on this computer (upload it first).');
-    if (rec.size > BUNDLE_MAX) throw new RpcError('invalid_params', 'That bundle is too large to be a bot.');
+    if (!rec) throw new RpcError('not_found', t('main.botBundle.notHere'));
+    if (rec.size > BUNDLE_MAX) throw new RpcError('invalid_params', t('main.botBundle.tooLarge'));
     let zip: ZipReader;
-    try { zip = new ZipReader(readFileSync(rec.storedPath)); } catch (e) { throw new RpcError('invalid_params', `That isn’t a bot bundle: ${errMsg(e)}`); }
+    try { zip = new ZipReader(readFileSync(rec.storedPath)); } catch (e) { throw new RpcError('invalid_params', t('main.botBundle.notBundleWhy', { error: errMsg(e) })); }
     const json = <T>(entry: string): T | undefined => { const b = zip.read(entry); return b ? (JSON.parse(b.toString('utf8')) as T) : undefined; };
     const manifest = BotBundleManifestSchema.safeParse(json('manifest.json'));
     const fields = json<BundleBot>('bot.json');
-    if (!manifest.success || !fields || typeof fields.name !== 'string') throw new RpcError('invalid_params', 'That isn’t a bot bundle (no manifest).');
+    if (!manifest.success || !fields || typeof fields.name !== 'string') throw new RpcError('invalid_params', t('main.botBundle.noManifest'));
     const notes: string[] = [];
     // the agent: the same one when this computer has it, else the default here
     const providers = this.ctx.s.providers.list();
@@ -291,9 +292,9 @@ export class BotBundleService {
     const agentName = (id: string) => providers.find((p) => p.id === id)?.name ?? id;
     if (!agent) {
       providerId = this.ctx.s.settings.get().defaultProviderId;
-      notes.push(`It used ${agentName(fields.providerId)} there, which this computer doesn’t have: it runs on ${agentName(providerId)} here. Change it in its settings.`);
-    } else if (!agent.installed) notes.push(`Install ${agent.name} here (Settings › Agents): the bot runs on it.`);
-    else if (agent.authStatus === 'needs_auth') notes.push(`Sign in to ${agent.name} here (Settings › Agents): logins stay with each computer.`);
+      notes.push(t('main.botBundle.otherAgent', { was: agentName(fields.providerId), now: agentName(providerId) }));
+    } else if (!agent.installed) notes.push(t('main.botBundle.installAgent', { name: agent.name }));
+    else if (agent.authStatus === 'needs_auth') notes.push(t('main.botBundle.signInAgent', { name: agent.name }));
     const bot = this.ctx.s.bots.create({
       name: o.name?.trim() || fields.name, emoji: fields.emoji, color: fields.color, shape: BotSchema.shape.shape.safeParse(fields.shape).success ? (fields.shape as Bot['shape']) : undefined,
       job: fields.job ?? '', instructions: fields.instructions ?? '', providerId,
@@ -373,13 +374,13 @@ export class BotBundleService {
         try {
           this.ctx.s.routines.create({ botId: bot.id, name: r.data.name, prompt: r.data.prompt, schedule: r.data.schedule, enabled: o.routines === false ? false : r.data.enabled, deliverTo: r.data.deliverTo });
           counts.routines++;
-        } catch (e) { notes.push(`The routine “${r.data.name}” couldn’t be set up here: ${errMsg(e)}`); }
+        } catch (e) { notes.push(t('main.botBundle.routineFailed', { name: r.data.name, error: errMsg(e) })); }
       }
-      if (counts.routines && o.routines === false) notes.push('Its routines are here but off: turn them on when this computer should run them.');
+      if (counts.routines && o.routines === false) notes.push(t('main.botBundle.routinesOff'));
       const m = manifest.data;
-      if (m.telegram) notes.push(`On Telegram it answered as @${m.telegram.handle} there. To move that too, disconnect it there and connect it here (Settings › Channels).`);
-      if (m.apps.length) notes.push(`It used ${listWords(m.apps)} there. Apps connect per computer and person: connect ${m.apps.length === 1 ? 'it' : 'them'} here (Apps) for it to keep using ${m.apps.length === 1 ? 'it' : 'them'}.`);
-      if (m.from.cloud !== !!this.ctx.deps.cloud) notes.push('The Vault’s logins and the agents’ keys stayed where they were: they never travel.');
+      if (m.telegram) notes.push(t('main.botBundle.telegram', { handle: m.telegram.handle }));
+      if (m.apps.length) notes.push(tn('main.botBundle.apps', m.apps.length, { apps: listWords(m.apps) }));
+      if (m.from.cloud !== !!this.ctx.deps.cloud) notes.push(t('main.botBundle.secretsStayed'));
       this.ctx.bus.emit('bot.updated', this.ctx.s.bots.require(bot.id));
       this.ctx.store.flush();
       this.ctx.log.info(`bot bundle: ${bot.name} unpacked, ${counts.threads} chats, ${counts.messages} messages, ${counts.files} files, ${counts.routines} routines`);
@@ -388,7 +389,7 @@ export class BotBundleService {
       // half a bot is worse than none
       await this.ctx.s.bots.delete(bot.id, true).catch(() => undefined);
       if (e instanceof RpcError) throw e;
-      throw new RpcError('internal', `Unpacking the bot failed: ${errMsg(e)}`);
+      throw new RpcError('internal', t('main.botBundle.unpackFailed', { error: errMsg(e) }));
     } finally {
       // the uploaded bundle is scratch once read
       try { rmSync(join(this.ctx.paths.filesDir, rec.id), { recursive: true, force: true }); } catch { /* ignore */ }

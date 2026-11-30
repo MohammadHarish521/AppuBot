@@ -33,6 +33,7 @@ import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import { writeFileAtomic } from '../store';
 import { errMsg, RpcError } from '../util';
+import { t } from '../i18n';
 
 /** the first look after launch */
 export const FIRST_CHECK_MS = 8_000;
@@ -193,17 +194,17 @@ export class PromoService {
 
   /** Start: one at a time (a second press joins the first). */
   begin(): Promise<PromoStatus> {
-    if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Your AppuBot computer’s Claude is already free while the launch gift lasts.');
+    if (this.ctx.deps.cloud) throw new RpcError('unsupported', t('main.promo.cloudFree'));
     if (this.job) return this.job;
     if (this.active()) return Promise.resolve(this.status()!);
-    if (!this.ctx.s.cloudAccount.isSignedIn()) throw new RpcError('sign_in_required', 'Sign in to AppuBot to open your launch gift.');
+    if (!this.ctx.s.cloudAccount.isSignedIn()) throw new RpcError('sign_in_required', t('main.promo.signIn'));
     this.error = undefined;
     const done = () => { this.job = null; this.step = undefined; };
     const job: Promise<PromoStatus> = this.run().then(
       () => { done(); this.changed(); return this.status()!; },
       (e: unknown) => {
         done();
-        this.error = e instanceof RpcError ? e.message : `Couldn’t start it: ${errMsg(e)}`;
+        this.error = e instanceof RpcError ? e.message : t('main.promo.startFailed', { error: errMsg(e) });
         this.ctx.log.warn('promo: starting the free day failed', errMsg(e));
         this.changed();
         throw e instanceof RpcError ? e : new RpcError('internal', this.error);
@@ -222,9 +223,9 @@ export class PromoService {
     const credit = await s.cloudAccount.startPromo();
     if (!credit.enabled || !credit.token || !credit.baseUrl) {
       if (this.stored) this.save({ ...this.stored, open: false, checkedAt: Date.now() });
-      throw new RpcError('unavailable', 'AppuBot’s launch gift has ended.');
+      throw new RpcError('unavailable', t('main.promo.ended'));
     }
-    if (credit.exhausted) throw new RpcError('unavailable', 'This account has reached the launch gift’s fair-use limit.');
+    if (credit.exhausted) throw new RpcError('unavailable', t('main.promo.fairUse'));
     const model = credit.defaultModel ?? this.stored?.model ?? PROMO_DEFAULT_MODEL;
     const day: StoredPromo = { ...(this.stored?.id === credit.promo ? this.stored : {}), id: credit.promo ?? this.stored?.id ?? 'free-claude-day', model, open: true, checkedAt: Date.now(), ...(credit.endsAt !== undefined ? { endsAt: credit.endsAt } : {}) };
     delete day.finishedAt; delete day.why; delete day.overSeen;
@@ -235,12 +236,12 @@ export class PromoService {
     if (s.providers.list().find((p) => p.id === CLAUDE)?.installed === false) {
       this.ctx.log.info('promo: installing Claude Code');
       const r = await s.providers.install(CLAUDE, { quiet: true }).catch((e: unknown) => ({ ok: false, output: errMsg(e) }));
-      if (!r.ok) throw new RpcError('unavailable', `Claude Code couldn’t be installed here (${lastLine(r.output) ?? 'no reason given'}). Install it from Settings › Agents, then press Start again.`);
+      if (!r.ok) throw new RpcError('unavailable', t('main.promo.installFailed', { reason: lastLine(r.output) ?? t('main.promo.noReason') }));
     }
 
     // the token: AppuBot AI is offered from here on
     s.credit.apply(credit);
-    if (!s.credit.active()) throw new RpcError('internal', 'AppuBot AI couldn’t be set up here.');
+    if (!s.credit.active()) throw new RpcError('internal', t('main.promo.setupFailed'));
     await s.providers.refresh([APPUBOT_AI_PROVIDER_ID]).catch(() => undefined);
 
     // nothing moves by itself: the agent is there to pick, bot by bot (the model picker, or `useBot`). What the
@@ -281,10 +282,10 @@ export class PromoService {
 
   /** The gift's last page: put one bot on the gift, or back on what it used (the agent for new bots when nothing is known). */
   useBot(botId: string, on: boolean): Bot {
-    if (!this.active()) throw new RpcError('unavailable', 'AppuBot’s launch gift isn’t on.');
+    if (!this.active()) throw new RpcError('unavailable', t('main.promo.notOn'));
     const s = this.ctx.s;
     const bot = s.bots.get(botId);
-    if (!bot) throw new RpcError('not_found', 'That bot isn’t here any more.');
+    if (!bot) throw new RpcError('not_found', t('main.promo.botGone'));
     if (on) return bot.providerId === APPUBOT_AI_PROVIDER_ID ? bot : s.bots.update(botId, { providerId: APPUBOT_AI_PROVIDER_ID, modelId: s.credit.giftModel() });
     if (bot.providerId !== APPUBOT_AI_PROVIDER_ID) return bot;
     const { providerId, modelId, fast } = this.backTo(bot.id);
@@ -384,8 +385,8 @@ export class PromoService {
     this.save({ ...p, open: why === 'ended' ? false : p.open, finishedAt: Date.now(), why });
     try {
       s.notifications.notify({
-        title: why === 'used-up' ? 'You’ve reached the launch gift’s fair-use limit' : 'AppuBot’s launch gift has ended',
-        body: back ? 'The bots you put on it are back on what they used before.' : '', level: 'info',
+        title: t(why === 'used-up' ? 'notify.promo.fairUseTitle' : 'notify.promo.endedTitle'),
+        body: back ? t('notify.promo.backBody') : '', level: 'info',
       });
     } catch (e) { this.ctx.log.debug('promo: the notice failed', errMsg(e)); }
   }

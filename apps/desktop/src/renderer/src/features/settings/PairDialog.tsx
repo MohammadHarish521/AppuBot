@@ -1,6 +1,7 @@
 import { Button, Dialog } from '../../components/ui';
 import { useThisComputer } from '../cloud/thisComputer';
 import { PairingView } from './PairingView';
+import { machineParams, useT } from '../../lib/i18n';
 
 /**
  * Pairing a phone with this Mac: the QR and code (PairingView). A remote computer (your AppuBot computer, a team's)
@@ -8,19 +9,20 @@ import { PairingView } from './PairingView';
  * computer's own addresses, which no phone can reach.
  */
 export function PairDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
   const computer = useThisComputer();
   return (
     <Dialog
       open={open}
       onClose={onClose}
       size="sm"
-      title="Pair a phone"
-      description={computer.remote ? `Your phone reaches ${computer.name} through your account.` : 'Chat with your bots and approve actions from anywhere.'}
-      footer={<Button variant="primary" data-autofocus onClick={onClose}>Done</Button>}
+      title={t('prefs.pair.title')}
+      description={computer.remote ? t('prefs.pair.remote.desc', { name: computer.name }) : t('prefs.pair.desc')}
+      footer={<Button variant="primary" data-autofocus onClick={onClose}>{t('prefs.common.done')}</Button>}
     >
       {computer.remote ? (
         <p className="pt-2 pb-1 text-copy leading-relaxed text-fg-2">
-          Install AppuBot on your phone and sign in with the same account in its Settings › Account: {computer.name} shows up there, no code needed. Pairing here is for this Mac.
+          {t('prefs.pair.remote.body', { name: computer.name, ...machineParams() })}
         </p>
       ) : <PairingView className="pt-2 pb-1" />}
     </Dialog>

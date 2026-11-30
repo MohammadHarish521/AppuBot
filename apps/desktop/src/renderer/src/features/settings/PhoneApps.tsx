@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { ANDROID_APP_URL, IOS_APP_URL, PHONE_DOWNLOAD_URL } from '../../lib/links';
 import { native } from '../../lib/native';
 import { Dialog, cn } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 import appStoreBadge from '../../assets/store-badges/app-store.svg';
 import googlePlayBadge from '../../assets/store-badges/google-play.png';
 
@@ -27,18 +28,19 @@ export function useQrDataUrl(text: string, px = 320): string | null {
 }
 
 const APPS = [
-  { key: 'ios', url: IOS_APP_URL, device: 'iPhone', via: 'App Store', on: 'the App Store' },
-  { key: 'android', url: ANDROID_APP_URL, device: 'Android', via: 'Google Play', on: 'Google Play' },
+  { key: 'ios', url: IOS_APP_URL, device: 'iPhone', via: 'App Store', get: 'prefs.phoneApps.get.ios' },
+  { key: 'android', url: ANDROID_APP_URL, device: 'Android', via: 'Google Play', get: 'prefs.phoneApps.get.android' },
 ] as const;
 
-function PhoneAppCode({ url, device, via, on, size }: { url: string; device: string; via: string; on: string; size: number }) {
+function PhoneAppCode({ url, device, via, get, size }: { url: string; device: string; via: string; get: string; size: number }) {
+  const t = useT();
   const qr = useQrDataUrl(url, size * 3);
   return (
     <button
       type="button"
       onClick={() => void native().openExternal(url)}
       title={`${device}: ${url}`}
-      aria-label={`Get AppuBot for ${device} on ${on}`}
+      aria-label={t(get)}
       className="group flex flex-col items-center gap-1.5 rounded-card p-1.5 text-center hover:bg-[var(--ab-ink-tint)]"
     >
       <span className="flex items-center justify-center rounded-[10px] bg-white p-1.5 shadow-[0_0_0_.5px_rgba(0,0,0,.14)]" style={{ width: size + 12, height: size + 12 }}>
@@ -54,7 +56,7 @@ function PhoneAppCode({ url, device, via, on, size }: { url: string; device: str
 export function PhoneAppCodes({ size = 88, className }: { size?: number; className?: string }) {
   return (
     <div className={cn('flex items-start justify-center gap-3', className)}>
-      {APPS.map((a) => <PhoneAppCode key={a.key} url={a.url} device={a.device} via={a.via} on={a.on} size={size} />)}
+      {APPS.map((a) => <PhoneAppCode key={a.key} url={a.url} device={a.device} via={a.via} get={a.get} size={size} />)}
     </div>
   );
 }
@@ -67,27 +69,28 @@ export function PhoneAppCodes({ size = 88, className }: { size?: number; classNa
 const BADGE_H = 40;
 const PLAY = { h: 250, badge: 168, pad: 41 } as const;
 const STORES = [
-  { key: 'ios', url: IOS_APP_URL, label: 'Download on the App Store', src: appStoreBadge, height: BADGE_H, margin: 0 },
-  { key: 'android', url: ANDROID_APP_URL, label: 'Get it on Google Play', src: googlePlayBadge, height: (BADGE_H * PLAY.h) / PLAY.badge, margin: -(BADGE_H * PLAY.pad) / PLAY.badge },
+  { key: 'ios', url: IOS_APP_URL, label: 'prefs.phoneApps.badge.ios', src: appStoreBadge, height: BADGE_H, margin: 0 },
+  { key: 'android', url: ANDROID_APP_URL, label: 'prefs.phoneApps.badge.android', src: googlePlayBadge, height: (BADGE_H * PLAY.h) / PLAY.badge, margin: -(BADGE_H * PLAY.pad) / PLAY.badge },
 ] as const;
 
 /** Get AppuBot on a phone: a code to scan, and the two stores' badges, each opening its store. */
 export function PhoneAppDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
   const qr = useQrDataUrl(PHONE_DOWNLOAD_URL, 528);
   return (
-    <Dialog open={open} onClose={onClose} size="sm" title="Get AppuBot for mobile" description="Scan with your phone’s camera to download it.">
+    <Dialog open={open} onClose={onClose} size="sm" title={t('prefs.phoneApps.title')} description={t('prefs.phoneApps.desc')}>
       <div className="flex flex-col items-center gap-6 pt-3 pb-2">
         <span className="flex size-[200px] items-center justify-center rounded-card bg-white shadow-[0_0_0_1px_var(--ab-hairline)]">
-          {qr ? <img src={qr} alt={`Code for ${PHONE_DOWNLOAD_URL}`} width={176} height={176} draggable={false} /> : <span className="block size-[176px] rounded-[4px] bg-[#f0f0f0]" />}
+          {qr ? <img src={qr} alt={t('prefs.phoneApps.qrAlt', { url: PHONE_DOWNLOAD_URL })} width={176} height={176} draggable={false} /> : <span className="block size-[176px] rounded-[4px] bg-[#f0f0f0]" />}
         </span>
         <div className="flex items-center justify-center gap-3">
           {STORES.map((s) => (
             <a
-              key={s.key} href={s.url} aria-label={s.label} title={s.label}
+              key={s.key} href={s.url} aria-label={t(s.label)} title={t(s.label)}
               onClick={(e) => { e.preventDefault(); void native().openExternal(s.url); }}
               className="flex rounded-[8px] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] focus-visible:outline-none"
             >
-              <img src={s.src} alt={s.label} draggable={false} style={{ height: s.height, margin: s.margin }} />
+              <img src={s.src} alt={t(s.label)} draggable={false} style={{ height: s.height, margin: s.margin }} />
             </a>
           ))}
         </div>

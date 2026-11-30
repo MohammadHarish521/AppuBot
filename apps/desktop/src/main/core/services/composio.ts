@@ -29,9 +29,8 @@ import { listedDirectory, unavailableReason, type AppsDirectory, type Unavailabl
 import { DirectApps } from './directApps';
 import directoryJson from './composioDirectory.json';
 import unavailableJson from './composioUnavailable.json';
+import { t } from '../i18n';
 
-export const NEEDS_SIGN_IN = 'Sign in once in Apps to connect apps';
-const SIGNED_OUT = 'Your apps sign-in ended. Sign in again in Apps.';
 const DIRECTORY = listedDirectory(directoryJson as AppsDirectory, (unavailableJson as { unavailable: Record<string, UnavailableReason> }).unavailable);
 /** a browser sign-in may sit open while the user finds their password */
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
@@ -121,9 +120,9 @@ function plainReason(said: string): string {
 
 /** Why an app can't be connected, in words for the person who pressed Add. */
 export function cantConnectText(name: string, why: UnavailableReason): string {
-  if (why === 'needs-setup') return `${name} can't be connected from AppuBot yet: there is no sign-in of its own for it.`;
-  if (why === 'retired') return `${name} has been retired and can't be connected any more.`;
-  return `${name} isn't offered for AppuBot.`;
+  if (why === 'needs-setup') return t('main.composio.needsSetup', { name });
+  if (why === 'retired') return t('main.composio.retired', { name });
+  return t('main.composio.notOffered', { name });
 }
 
 /** The code AppuBot runs in Composio's sandbox to get a link to a file there (its own `upload_local_file` helper). */
@@ -235,10 +234,10 @@ export class ComposioService {
    * page to open there (`url`) and hands back what came back with `apps.finishSignIn`.
    */
   async signIn(deviceUri?: string): Promise<AppsStatus & { url?: string }> {
-    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', 'That return address isn’t an AppuBot app’s.');
+    if (deviceUri !== undefined && !isDeviceRedirect(deviceUri)) throw new RpcError('invalid_params', t('main.composio.badReturn'));
     // an AppuBot Cloud computer has no browser of the user's and no loopback page they could reach: the device signing
     // in (the phone, or the desktop app with its own `appubot://` link) names its own return address, always
-    if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', 'Sign in to apps from AppuBot on your phone or computer: it opens the sign-in there and hands the result to your cloud computer.');
+    if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', t('main.composio.signInElsewhere'));
     const redirectUri = deviceUri ?? this.redirectUri();
     const client = await this.clientFor(redirectUri, deviceUri !== undefined);
     if (this.signingIn) clearTimeout(this.signingIn.timer);
@@ -260,7 +259,7 @@ export class ComposioService {
     if (known) return { clientId: known };
     let clientId: string;
     try { ({ clientId } = await this.api.register(redirectUri)); }
-    catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach the apps service: ${errMsg(e)}`); }
+    catch (e) { throw new RpcError('apps_unavailable', t('main.composio.unreachable', { error: errMsg(e) })); }
     // a computer's: another gateway port is another client; a device's: kept by address (a few at most)
     this.file.update((v) => device
       ? { ...v, deviceClients: Object.fromEntries([...Object.entries(v.deviceClients ?? {}), [redirectUri, clientId]].slice(-8)) }
@@ -289,7 +288,7 @@ export class ComposioService {
     try { tokens = await this.api.exchange({ clientId: s.clientId, redirectUri: s.redirectUri, code: q.code, verifier: s.verifier }); }
     catch (e) {
       this.ctx.log.warn('apps: the Composio sign-in did not finish', errMsg(e));
-      this.setError(`The apps sign-in did not finish: ${errMsg(e)}`);
+      this.setError(t('main.composio.signInFailed', { error: errMsg(e) }));
       this.emit();
       return false;
     }
@@ -299,7 +298,7 @@ export class ComposioService {
     this.file.update((f) => ({ ...f, auth, connected: [], watched: [], sweptAt: undefined }));
     this.error = undefined;
     this.signedInOrOut();
-    this.ctx.s.notifications.notify({ title: 'Apps are ready', body: 'Connect apps for your bots in Apps.', level: 'success', native: false });
+    this.ctx.s.notifications.notify({ title: t('notify.composio.readyTitle'), body: t('notify.composio.readyBody'), level: 'success', native: false });
     // apps connected before (here or in Claude.ai, Codex…) show up and reach the bots
     void this.sweep().catch((e: unknown) => this.ctx.log.warn('apps: could not look for connected apps', errMsg(e)));
     return true;
@@ -333,7 +332,7 @@ export class ComposioService {
   /** A valid access token, renewed when it is about to run out. */
   private token(force = false): Promise<string> {
     const auth = this.auth();
-    if (!auth) return Promise.reject(new RpcError('apps_not_configured', NEEDS_SIGN_IN));
+    if (!auth) return Promise.reject(new RpcError('apps_not_configured', t('main.composio.needsSignIn')));
     if (!force && auth.expiresAt - REFRESH_EARLY_MS > Date.now()) return Promise.resolve(auth.accessToken);
     this.refreshing ??= (async () => {
       if (!auth.refreshToken) throw this.ended();
@@ -341,10 +340,10 @@ export class ComposioService {
       try { next = await this.api.refresh({ clientId: auth.clientId, refreshToken: auth.refreshToken }); }
       catch (e) {
         if (e instanceof ComposioHttpError && (e.status === 400 || e.status === 401)) throw this.ended();
-        throw new RpcError('apps_unavailable', `Couldn't reach the apps service: ${errMsg(e)}`);
+        throw new RpcError('apps_unavailable', t('main.composio.unreachable', { error: errMsg(e) }));
       }
       // signed out (or in again) meanwhile: these tokens are stale
-      if (this.auth()?.refreshToken !== auth.refreshToken) throw new RpcError('apps_not_configured', NEEDS_SIGN_IN);
+      if (this.auth()?.refreshToken !== auth.refreshToken) throw new RpcError('apps_not_configured', t('main.composio.needsSignIn'));
       const renewed: StoredComposioAuth = { ...auth, ...next, refreshToken: next.refreshToken ?? auth.refreshToken, account: next.account ?? auth.account };
       this.file.update((f) => ({ ...f, auth: renewed }));
       return renewed.accessToken;
@@ -357,9 +356,9 @@ export class ComposioService {
     this.ctx.log.warn('apps: the Composio sign-in ended');
     this.forgetConnections();
     this.file.update(({ auth: _a, ...rest }) => rest);
-    this.error = SIGNED_OUT;
+    this.error = t('main.composio.signedOut');
     this.signedInOrOut();
-    return new RpcError('apps_not_configured', SIGNED_OUT);
+    return new RpcError('apps_not_configured', t('main.composio.signedOut'));
   }
 
   /** One of Composio's tools; a rejected token is renewed once. */
@@ -368,13 +367,13 @@ export class ComposioService {
       const token = await this.token(attempt > 0);
       try {
         const r = await this.api.callTool(token, name, args);
-        if (this.error && this.error !== SIGNED_OUT) this.setError(undefined);
+        if (this.error && this.error !== t('main.composio.signedOut')) this.setError(undefined);
         return r;
       } catch (e) {
         if (e instanceof ComposioHttpError && e.status === 401 && attempt === 0) continue;
         if (e instanceof ComposioHttpError && e.status === 401) throw this.ended();
         if (e instanceof RpcError) throw e;
-        const msg = `Couldn't reach the apps service: ${errMsg(e)}`;
+        const msg = t('main.composio.unreachable', { error: errMsg(e) });
         this.setError(msg);
         throw new RpcError('apps_unavailable', msg);
       }
@@ -409,7 +408,7 @@ export class ComposioService {
     for (let i = 0; i < batches.length; i += LIST_PARALLEL) {
       await Promise.all(batches.slice(i, i + LIST_PARALLEL).map(async (batch) => {
         const r = await this.call('COMPOSIO_MANAGE_CONNECTIONS', { toolkits: batch.map((name) => ({ name, action: 'list' })) });
-        if (r.isError) throw new RpcError('apps_unavailable', `Couldn't list the connections: ${r.text.slice(0, 200)}`);
+        if (r.isError) throw new RpcError('apps_unavailable', t('main.composio.listFailed', { error: r.text.slice(0, 200) }));
         const found = accountsIn(r.text);
         for (const s of batch) out.set(s, found.get(s) ?? []);
       }));
@@ -488,7 +487,7 @@ export class ComposioService {
     if (!this.auth()) {
       // signed out of Composio, the apps on their own servers are still there
       if (this.direct.offered) return own;
-      throw new RpcError('apps_not_configured', NEEDS_SIGN_IN);
+      throw new RpcError('apps_not_configured', t('main.composio.needsSignIn'));
     }
     // listed before (at launch, `warm`): answered at once, and looked at again behind the answer when it's old
     if (!this.listedAt) await this.refresh();
@@ -556,13 +555,13 @@ export class ComposioService {
       }
       if (!r.isError && !redirectUrl && String(res?.status ?? '').toLowerCase() === 'active') {
         // asked for another account and given the one there is: said, rather than nothing happening
-        if (alias) throw new RpcError('apps_unavailable', `No sign-in opened for another ${name} account. Try again in a moment.`);
+        if (alias) throw new RpcError('apps_unavailable', t('main.composio.noOtherSignIn', { name }));
         // connected already (somewhere else): nothing to sign in to, and it shows as connected
         await this.refreshSlugs([slug]);
         this.emit();
         return {};
       }
-      throw new RpcError('apps_unavailable', plainReason(said) || `${name}'s sign-in didn't start. Try again in a moment.`);
+      throw new RpcError('apps_unavailable', plainReason(said) || t('main.composio.signInNotStarted', { name }));
     }
     // another account of an app that has one: the one in use stays the default until the user picks the new one
     const listed = accountsIn(r.text).get(slug);
@@ -607,9 +606,9 @@ export class ComposioService {
       if (stopped) return;
       // back from the browser to AppuBot, where the app now shows as added
       if (outcome === 'active') { if (!onCaller) this.ctx.deps.showApp?.(); this.connected(slug, name, accountId); return; }
-      if (outcome === 'failed') this.ctx.s.notifications.notify({ title: `${name} isn't connected`, body: 'The sign-in did not finish.', level: 'warning' });
+      if (outcome === 'failed') this.ctx.s.notifications.notify({ title: t('notify.composio.notConnectedTitle', { name }), body: t('notify.composio.notFinishedBody'), level: 'warning' });
       // nobody finished the page within its ten minutes: said quietly, in the app only
-      else this.ctx.s.notifications.notify({ title: `${name} wasn't connected`, body: 'The sign-in page was left unfinished. Add it again to try once more.', level: 'info', native: false });
+      else this.ctx.s.notifications.notify({ title: t('notify.composio.wasntConnectedTitle', { name }), body: t('notify.composio.leftUnfinishedBody'), level: 'info', native: false });
       this.emit();
     })();
   }
@@ -631,8 +630,8 @@ export class ComposioService {
     const kept = this.defaultOf(slug);
     if (working.length > 1 && kept && kept.connectedAccountId !== accountId) {
       // nothing is swapped: the account the bots were using is still the one they use
-      this.ctx.s.notifications.notify({ title: `Another ${name} account connected`, body: `Your bots keep using ${accountNames(working).get(kept.connectedAccountId)} unless they are told to use the new one. Change the default in Apps.`, level: 'success', native: false });
-    } else this.ctx.s.notifications.notify({ title: `${name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
+      this.ctx.s.notifications.notify({ title: t('notify.composio.anotherTitle', { name }), body: t('notify.composio.anotherBody', { account: accountNames(working).get(kept.connectedAccountId) ?? '' }), level: 'success', native: false });
+    } else this.ctx.s.notifications.notify({ title: t('notify.composio.connectedTitle', { name }), body: t('notify.composio.connectedBody'), level: 'success', native: false });
     this.emit();
     // older broken or unfinished accounts of the same app only clutter the list
     void this.list([slug])
@@ -649,7 +648,7 @@ export class ComposioService {
     const listed = await this.list([slug]);
     if (!listed.get(slug)?.some((a) => a.connectedAccountId === connectedAccountId)) throw notFound('Connection', connectedAccountId);
     const r = await this.remove(slug, connectedAccountId);
-    if (r.isError) throw new RpcError('apps_unavailable', `Couldn't disconnect ${this.appName(slug)}`);
+    if (r.isError) throw new RpcError('apps_unavailable', t('main.composio.disconnectFailed', { name: this.appName(slug) }));
     this.note(await this.list([slug]));
     this.emit();
     return { ok: true };

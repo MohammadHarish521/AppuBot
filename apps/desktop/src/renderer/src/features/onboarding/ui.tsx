@@ -6,6 +6,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { ArrowLeft, type IconComponent } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
+import { useT } from '../../lib/i18n';
 import { IS_MAC } from '../../lib/platform';
 import { PHASES, phaseOf, type OnboardingStep } from './setupFlow';
 
@@ -18,8 +19,9 @@ const RIGHT = IS_MAC ? 'right-5' : 'right-[150px]';
 
 /** The stage dots: the current one a short capsule, the rest small dots. */
 export function PageDots({ index, count }: { index: number; count: number }) {
+  const t = useT();
   return (
-    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={count} aria-valuenow={index + 1} aria-label={`Step ${index + 1} of ${count}`}>
+    <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={count} aria-valuenow={index + 1} aria-label={t('onboarding.step', { at: index + 1, of: count })}>
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className={cn('h-1.5 rounded-full transition-[width,background-color] duration-300 ease-out', i === index ? 'w-[18px] bg-fg' : 'w-1.5 bg-[color-mix(in_srgb,var(--ab-fg)_20%,transparent)]')} />
       ))}
@@ -29,12 +31,13 @@ export function PageDots({ index, count }: { index: number; count: number }) {
 
 /** The window's top: draggable, with Back, the dots (the step's stage, unless the page has its own) and an action on the right. */
 export function TopBar({ onBack, center, right }: { onBack?: () => void; center?: ReactNode; right?: ReactNode }) {
+  const t = useT();
   const step = useContext(StepContext);
   return (
     <div className="drag relative flex h-16 shrink-0 items-center justify-center">
       {onBack ? (
         <button
-          type="button" onClick={onBack} aria-label="Back"
+          type="button" onClick={onBack} aria-label={t('common.back')}
           className={cn('ab-press no-drag absolute top-3 flex size-10 items-center justify-center rounded-full bg-surface-2 text-fg hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', LEFT)}
         >
           <Icon icon={ArrowLeft} size={18} />

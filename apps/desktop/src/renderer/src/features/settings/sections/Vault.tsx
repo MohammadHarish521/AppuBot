@@ -6,6 +6,7 @@ import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../../comp
 import { call } from '../../../lib/actions';
 import { useCloudUpToDate, useThisComputer } from '../../cloud/thisComputer';
 import { VAULT_TITLE } from '../nav';
+import { t, useT } from '../../../lib/i18n';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { ImportPasswordsDialog } from '../../vault/ImportPasswordsDialog';
 import { unsealedVaultText } from '../../vault/unsealedText';
@@ -18,28 +19,31 @@ import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCar
  * bot reads). The list filters by kind; an item opens in its editor, where a saved secret only shows on request.
  */
 
-const KINDS: { kind: VaultKind; label: string; one: string; icon: LucideIcon }[] = [
-  { kind: 'login', label: 'Logins', one: 'Login', icon: LockKeyhole },
-  { kind: 'card', label: 'Cards', one: 'Card', icon: CreditCard },
-  { kind: 'contact', label: 'Contact info', one: 'Contact info', icon: Contact },
-  { kind: 'apiKey', label: 'API keys', one: 'API key', icon: KeyRound },
+/** each kind's words, as keys: `prefs.vault.<kind>.many` (the tab), `.one` (the New item menu), `.none`, `.new` */
+const KINDS: { kind: VaultKind; icon: LucideIcon }[] = [
+  { kind: 'login', icon: LockKeyhole },
+  { kind: 'card', icon: CreditCard },
+  { kind: 'contact', icon: Contact },
+  { kind: 'apiKey', icon: KeyRound },
 ];
+const kindText = (k: VaultKind, form: 'many' | 'one' | 'none' | 'new'): string => t(`prefs.vault.${k}.${form}`);
 const kindOf = (k: VaultKind) => KINDS.find((x) => x.kind === k)!;
 
 /** The line under an item's name: what it's for, never a secret. */
 function itemLine(i: VaultItem): string {
   const c = i.contact;
   const parts = i.kind === 'login' ? [i.site, i.username]
-    : i.kind === 'card' ? [i.brand, i.hint && `ending ${i.hint}`, i.expiry && `expires ${i.expiry}`]
+    : i.kind === 'card' ? [i.brand, i.hint && t('prefs.vault.card.ending', { digits: i.hint }), i.expiry && t('prefs.vault.card.expires', { date: i.expiry })]
     : i.kind === 'apiKey' ? [i.envName, i.hint && `…${i.hint}`]
     : [c?.email, c?.phone, [c?.city, c?.country].filter(Boolean).join(', ')];
-  return parts.filter(Boolean).join(' · ') || kindOf(i.kind).one;
+  return parts.filter(Boolean).join(' · ') || kindText(i.kind, 'one');
 }
 
 function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => void; onRemove: () => void }) {
+  const t = useT();
   return (
     <div className={cn(SETTINGS_ROW, 'group flex items-center gap-3')}>
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-start focus-visible:outline-none">
         <span className="ab-pill squircle flex size-[34px] shrink-0 items-center justify-center rounded-control bg-surface-2 text-fg-2">
           <Icon icon={kindOf(item.kind).icon} size={16} />
         </span>
@@ -48,8 +52,8 @@ function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => vo
           <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>{itemLine(item)}</span>
         </span>
       </button>
-      <Button size="xs" variant="ghost" onClick={onOpen}>Edit</Button>
-      <DeleteButton label={`Remove ${item.name}`} onConfirm={onRemove} />
+      <Button size="xs" variant="ghost" onClick={onOpen}>{t('prefs.vault.edit')}</Button>
+      <DeleteButton label={t('prefs.vault.remove', { name: item.name })} onConfirm={onRemove} />
     </div>
   );
 }
@@ -57,6 +61,7 @@ function ItemRow({ item, onOpen, onRemove }: { item: VaultItem; onOpen: () => vo
 type Filter = VaultKind | 'all';
 
 export function VaultSection() {
+  const t = useT();
   const [items, setItems] = useState<VaultItem[] | null>(null);
   const [encrypted, setEncrypted] = useState(true);
   const [filter, setFilter] = useState<Filter>('all');
@@ -70,47 +75,47 @@ export function VaultSection() {
   const unsealedRemote = computer.remote && !encrypted;
 
   const load = useCallback(async () => {
-    const r = await call('vault.list', {}, { errorTitle: 'Could not read the Vault' });
+    const r = await call('vault.list', {}, { errorTitle: t('prefs.vault.readFailed') });
     if (r) { setItems(r.items); setEncrypted(r.encrypted); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
   // asked in place by the row's own bin (Rare UI's delete button): no dialog
   const remove = async (i: VaultItem) => {
-    if (await call('vault.delete', { id: i.id }, { errorTitle: `Could not remove ${i.name}`, success: `Removed ${i.name}` })) await load();
+    if (await call('vault.delete', { id: i.id }, { errorTitle: t('prefs.vault.removeFailed', { name: i.name }), success: t('prefs.vault.removed', { name: i.name }) })) await load();
   };
 
   const count = (k: Filter) => (items ?? []).filter((i) => k === 'all' || i.kind === k).length;
   const shown = (items ?? []).filter((i) => filter === 'all' || i.kind === filter).sort((a, b) => a.name.localeCompare(b.name));
-  const tabs: { id: Filter; label: string }[] = [{ id: 'all', label: 'All' }, ...kinds.map((k) => ({ id: k.kind, label: k.label }))];
+  const tabs: { id: Filter; label: string }[] = [{ id: 'all', label: t('prefs.vault.all') }, ...kinds.map((k) => ({ id: k.kind, label: kindText(k.kind, 'many') }))];
 
   return (
     <div>
       <SettingsGroup
         bare
         title={VAULT_TITLE}
-        description="Every bot can use these items. AppuBot types passwords, card numbers and security codes into the app itself, so bots never see them. Bots read API keys from a private file, not from the chat. Each item asks for your Allow the first time a chat uses it."
+        description={t('prefs.vault.desc')}
         action={(
           <span className="flex items-center gap-2">
             {/* on a remote computer whose Vault can't seal yet, a file of passwords stays out (one typed in is the person's call) */}
-            {items && !unsealedRemote ? <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>Import passwords</Button> : null}
+            {items && !unsealedRemote ? <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>{t('prefs.vault.import')}</Button> : null}
             <Menu
               align="end"
-              trigger={(t) => <Button size="sm" variant="accent" iconRight={ChevronDown} {...t}>New item</Button>}
-              items={kinds.map((k) => ({ label: k.one, icon: k.icon, onSelect: () => setEditing({ kind: k.kind }) }))}
+              trigger={(p) => <Button size="sm" variant="accent" iconRight={ChevronDown} {...p}>{t('prefs.vault.newItem')}</Button>}
+              items={kinds.map((k) => ({ label: kindText(k.kind, 'one'), icon: k.icon, onSelect: () => setEditing({ kind: k.kind }) }))}
             />
           </span>
         )}
       >
         <div className="flex flex-col gap-3">
-          <div role="tablist" aria-label="Show" className={cn(SEGMENT_TRACK, 'w-fit flex-wrap')}>
-            {tabs.map((t) => (
+          <div role="tablist" aria-label={t('prefs.vault.show')} className={cn(SEGMENT_TRACK, 'w-fit flex-wrap')}>
+            {tabs.map((tab) => (
               <button
-                key={t.id} type="button" role="tab" aria-selected={filter === t.id} onClick={() => setFilter(t.id)}
-                className={cn(SEGMENT, SEGMENT_SIZE.md, filter === t.id ? 'text-fg' : 'text-muted hover:text-fg')}
+                key={tab.id} type="button" role="tab" aria-selected={filter === tab.id} onClick={() => setFilter(tab.id)}
+                className={cn(SEGMENT, SEGMENT_SIZE.md, filter === tab.id ? 'text-fg' : 'text-muted hover:text-fg')}
               >
-                {filter === t.id ? <SegmentChip /> : null}
-                <span className="relative inline-flex items-center gap-2">{t.label}<span className="font-medium tabular-nums text-muted">{count(t.id)}</span></span>
+                {filter === tab.id ? <SegmentChip /> : null}
+                <span className="relative inline-flex items-center gap-2">{tab.label}<span className="font-medium tabular-nums text-muted">{count(tab.id)}</span></span>
               </button>
             ))}
           </div>
@@ -118,14 +123,14 @@ export function VaultSection() {
             <SettingsCard>{shown.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setEditing({ kind: i.kind, item: i })} onRemove={() => void remove(i)} />)}</SettingsCard>
           ) : (
             <SettingsEmptyState>
-              {items.length ? `No ${kindOf(filter as VaultKind).label.toLowerCase()} saved yet.` : 'Nothing saved yet. Add a login, card, contact info or API key with New item.'}
+              {items.length ? kindText(filter as VaultKind, 'none') : t('prefs.vault.empty')}
             </SettingsEmptyState>
           )}
           {!encrypted ? (
             <p className="px-1 text-note leading-normal text-muted">
               {unsealedRemote
                 ? unsealedVaultText(computer.cap, upToDate, 'page')
-                : `${computer.cap} has no keychain AppuBot can use, so secrets are kept in a file only your account can read rather than encrypted.`}
+                : t('prefs.vault.noKeychain', { computer: computer.cap })}
             </p>
           ) : null}
         </div>
@@ -140,11 +145,12 @@ export function VaultSection() {
 function SecretInput({ item, field, value, onChange, placeholder, mono = true }: {
   item?: VaultItem; field: VaultSecretField; value: string | undefined; onChange: (v: string) => void; placeholder?: string; mono?: boolean;
 }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   const saved = !!item?.secrets.includes(field);
   const toggle = async () => {
     if (!shown && value === undefined && saved && item) {
-      const r = await call('vault.reveal', { id: item.id, field }, { errorTitle: 'Could not show it' });
+      const r = await call('vault.reveal', { id: item.id, field }, { errorTitle: t('prefs.vault.revealFailed') });
       if (!r) return;
       onChange(r.value);
     }
@@ -155,11 +161,11 @@ function SecretInput({ item, field, value, onChange, placeholder, mono = true }:
       <Input
         type={shown ? 'text' : 'password'} autoComplete="off" spellCheck={false}
         value={value ?? ''} onChange={(e) => onChange(e.target.value)}
-        placeholder={saved && value === undefined ? 'Saved: type a new one to replace it' : placeholder}
-        className={cn('pr-9', mono && 'font-mono text-copy')}
+        placeholder={saved && value === undefined ? t('prefs.vault.savedPlaceholder') : placeholder}
+        className={cn('pe-9', mono && 'font-mono text-copy')}
       />
       {saved || value ? (
-        <button type="button" onClick={() => void toggle()} aria-label={shown ? 'Hide' : 'Show'} title={shown ? 'Hide' : 'Show'} className="absolute top-1/2 right-2 ab-pill flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg">
+        <button type="button" onClick={() => void toggle()} aria-label={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} title={shown ? t('prefs.vault.hideSecret') : t('prefs.vault.showSecret')} className="absolute top-1/2 end-2 ab-pill flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg">
           <Icon icon={shown ? EyeOff : Eye} size={14} />
         </button>
       ) : null}
@@ -167,22 +173,24 @@ function SecretInput({ item, field, value, onChange, placeholder, mono = true }:
   );
 }
 
-const CONTACT_FIELDS: { key: keyof VaultContact; label: string; half?: boolean; type?: string }[] = [
-  { key: 'fullName', label: 'Full name' },
-  { key: 'email', label: 'Email', half: true, type: 'email' },
-  { key: 'phone', label: 'Phone', half: true, type: 'tel' },
-  { key: 'company', label: 'Company' },
-  { key: 'address1', label: 'Address' },
-  { key: 'address2', label: 'Address line 2' },
-  { key: 'city', label: 'City', half: true },
-  { key: 'region', label: 'State or region', half: true },
-  { key: 'postalCode', label: 'Postal code', half: true },
-  { key: 'country', label: 'Country', half: true },
+/** the contact fields, each labelled by `prefs.vault.contact.<key>` */
+const CONTACT_FIELDS: { key: keyof VaultContact; half?: boolean; type?: string }[] = [
+  { key: 'fullName' },
+  { key: 'email', half: true, type: 'email' },
+  { key: 'phone', half: true, type: 'tel' },
+  { key: 'company' },
+  { key: 'address1' },
+  { key: 'address2' },
+  { key: 'city', half: true },
+  { key: 'region', half: true },
+  { key: 'postalCode', half: true },
+  { key: 'country', half: true },
 ];
 
 const EMPTY_CONTACT: VaultContact = { fullName: '', email: '', phone: '', company: '', address1: '', address2: '', city: '', region: '', postalCode: '', country: '' };
 
 function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: VaultItem; onClose: () => void; onSaved: () => void }) {
+  const t = useT();
   const k = kindOf(kind);
   const [name, setName] = useState(item?.name ?? '');
   const [site, setSite] = useState(item?.site ?? '');
@@ -200,9 +208,9 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
   const brand = secrets.number ? cardBrand(secrets.number) : item?.brand;
 
   const save = async () => {
-    if (!name.trim()) return setError('Give it a name.');
+    if (!name.trim()) return setError(t('prefs.vault.needName'));
     const missing = VAULT_SECRETS[kind].filter((f) => f !== 'cvc' && !item?.secrets.includes(f) && !secrets[f]?.trim());
-    if (missing.length) return setError(kind === 'login' ? 'Enter the password.' : kind === 'card' ? 'Enter the card number.' : 'Enter the key.');
+    if (missing.length) return setError(kind === 'login' ? t('prefs.vault.needPassword') : kind === 'card' ? t('prefs.vault.needNumber') : t('prefs.vault.needKey'));
     setBusy(true);
     setError(undefined);
     const params: MethodParams<'vault.save'> = {
@@ -213,7 +221,7 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
       ...(kind === 'apiKey' ? { envName: envName.trim() } : {}),
       secrets: Object.fromEntries(Object.entries(secrets).filter(([, v]) => v !== undefined)),
     };
-    const r = await call('vault.save', params, { errorTitle: `Could not save ${name.trim()}`, success: item ? `Saved ${name.trim()}` : `Added ${name.trim()}` });
+    const r = await call('vault.save', params, { errorTitle: t('prefs.vault.saveFailed', { name: name.trim() }), success: item ? t('prefs.vault.saved', { name: name.trim() }) : t('prefs.vault.added', { name: name.trim() }) });
     setBusy(false);
     if (r) onSaved();
   };
@@ -226,47 +234,47 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
       title={
         <span className="flex items-center gap-3">
           <span className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-control-lg bg-accent-soft text-accent-strong"><Icon icon={k.icon} size={18} /></span>
-          {item ? item.name : `New ${k.one.toLowerCase()}`}
+          {item ? item.name : kindText(k.kind, 'new')}
         </span>
       }
-      description={kind === 'contact' ? 'Bots may read contact info to fill in forms and write addresses.' : kind === 'apiKey' ? 'Bots get it in a private file they load from, never in the chat.' : 'Bots never see it: AppuBot types it into the app for them.'}
+      description={kind === 'contact' ? t('prefs.vault.contact.desc') : kind === 'apiKey' ? t('prefs.vault.apiKey.desc') : t('prefs.vault.secret.desc')}
       footer={(
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy} onClick={() => void save()}>{item ? 'Save' : 'Add'}</Button>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="primary" loading={busy} onClick={() => void save()}>{item ? t('prefs.common.save') : t('prefs.common.add')}</Button>
         </>
       )}
     >
       <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Field label="Name" hint="How you and your bots tell it apart.">
+        <Field label={t('prefs.vault.name')} hint={t('prefs.vault.name.hint')}>
           <Input
             value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus
-            placeholder={kind === 'login' ? 'GitHub' : kind === 'card' ? 'Work card' : kind === 'contact' ? 'Home' : 'OpenAI'}
+            placeholder={kind === 'login' ? 'GitHub' : kind === 'card' ? t('prefs.vault.card.example') : kind === 'contact' ? t('prefs.vault.contact.example') : 'OpenAI'}
           />
         </Field>
         {kind === 'login' ? (
           <>
-            <Field label="Website or app"><Input value={site} onChange={(e) => setSite(e.target.value)} placeholder="github.com" spellCheck={false} /></Field>
-            <Field label="Username or email"><Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" spellCheck={false} /></Field>
-            <Field label="Password"><SecretInput item={item} field="password" value={secrets.password} onChange={setSecret('password')} /></Field>
+            <Field label={t('prefs.vault.site')}><Input value={site} onChange={(e) => setSite(e.target.value)} placeholder="github.com" spellCheck={false} /></Field>
+            <Field label={t('prefs.vault.username')}><Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" spellCheck={false} /></Field>
+            <Field label={t('prefs.vault.password')}><SecretInput item={item} field="password" value={secrets.password} onChange={setSecret('password')} /></Field>
           </>
         ) : null}
         {kind === 'card' ? (
           <>
-            <Field label="Card number" hint={brand ? brand : undefined}>
+            <Field label={t('prefs.vault.number')} hint={brand ? brand : undefined}>
               <SecretInput item={item} field="number" value={secrets.number} onChange={setSecret('number')} placeholder="1234 5678 9012 3456" />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Expiry"><Input value={expiry} onChange={(e) => setExpiry(e.target.value)} placeholder="MM/YY" maxLength={5} className="font-mono text-copy" /></Field>
-              <Field label="Security code"><SecretInput item={item} field="cvc" value={secrets.cvc} onChange={setSecret('cvc')} placeholder="CVC" /></Field>
+              <Field label={t('prefs.vault.expiry')}><Input value={expiry} onChange={(e) => setExpiry(e.target.value)} placeholder={t('prefs.vault.expiry.placeholder')} maxLength={5} className="font-mono text-copy" /></Field>
+              <Field label={t('prefs.vault.cvc')}><SecretInput item={item} field="cvc" value={secrets.cvc} onChange={setSecret('cvc')} placeholder="CVC" /></Field>
             </div>
-            <Field label="Name on card"><Input value={cardholder} onChange={(e) => setCardholder(e.target.value)} /></Field>
+            <Field label={t('prefs.vault.cardholder')}><Input value={cardholder} onChange={(e) => setCardholder(e.target.value)} /></Field>
           </>
         ) : null}
         {kind === 'contact' ? (
           <div className="grid grid-cols-2 gap-3">
             {CONTACT_FIELDS.map((f) => (
-              <Field key={f.key} label={f.label} className={f.half ? undefined : 'col-span-2'}>
+              <Field key={f.key} label={t(`prefs.vault.contact.${f.key}`)} className={f.half ? undefined : 'col-span-2'}>
                 <Input type={f.type} value={contact[f.key]} onChange={(e) => setContact((c) => ({ ...c, [f.key]: e.target.value }))} />
               </Field>
             ))}
@@ -274,13 +282,13 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
         ) : null}
         {kind === 'apiKey' ? (
           <>
-            <Field label="Variable name" hint="The environment variable programs read it from.">
+            <Field label={t('prefs.vault.envName')} hint={t('prefs.vault.envName.hint')}>
               <Input value={envName} onChange={(e) => setEnvName(e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '_'))} placeholder="OPENAI_API_KEY" spellCheck={false} className="font-mono text-copy" />
             </Field>
-            <Field label="Key"><SecretInput item={item} field="key" value={secrets.key} onChange={setSecret('key')} placeholder="sk-…" /></Field>
+            <Field label={t('prefs.vault.key')}><SecretInput item={item} field="key" value={secrets.key} onChange={setSecret('key')} placeholder="sk-…" /></Field>
           </>
         ) : null}
-        <Field label="Notes (optional)" hint="Bots can read these: never put a secret here.">
+        <Field label={t('prefs.vault.notes')} hint={t('prefs.vault.notes.hint')}>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} minRows={2} maxLength={1000} />
         </Field>
         {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}

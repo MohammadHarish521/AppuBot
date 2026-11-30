@@ -5,6 +5,7 @@
  */
 import { CloudPersonalPlanId, type CloudAccountView, type CloudWorkPlanId } from '@appubot/protocol';
 import { hasPersonalPlan, planName } from '../../features/cloud/cloudView';
+import { t } from '../../lib/i18n';
 
 /** the top plan of each kind: there is nothing to upgrade to from it */
 const TOP_PERSONAL = CloudPersonalPlanId.options[CloudPersonalPlanId.options.length - 1];
@@ -28,7 +29,7 @@ export function accountPlan(v: CloudAccountView | null | undefined): AccountPlan
     : team ? (team.team.plan === TOP_WORK || !team.team.canManage ? null : 'work')
     : 'personal';
   return {
-    name: own ? planName(v, own) : team?.team.plan ? planName(v, team.team.plan) : 'Free',
+    name: own ? planName(v, own) : team?.team.plan ? planName(v, team.team.plan) : t('nav.account.free'),
     upgrade,
     inviteTeam: admin?.team.id ?? null,
   };

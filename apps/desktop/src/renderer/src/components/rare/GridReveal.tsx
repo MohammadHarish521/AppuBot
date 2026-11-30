@@ -593,7 +593,7 @@ export function GridReveal({
       {caption ? (
         <motion.div
           layout
-          className="pointer-events-none absolute bottom-3 left-3 flex h-6 items-center overflow-hidden bg-black/45 px-2.5 backdrop-blur-md"
+          className="pointer-events-none absolute bottom-3 start-3 flex h-6 items-center overflow-hidden bg-black/45 px-2.5 backdrop-blur-md"
           style={{ borderRadius: 9999 }}
           animate={{ opacity: finished ? 0 : 1 }}
           transition={{ opacity: { duration: 0.28, ease: [0.4, 0, 0.2, 1] }, layout: { duration: 0.28, ease: [0.4, 0, 0.2, 1] } }}

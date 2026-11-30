@@ -13,6 +13,7 @@ import {
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError, todayStamp } from '../util';
+import { t } from '../i18n';
 import { writeFileAtomic } from '../store';
 import { checkCreditPick, isAppubotAi } from './credit';
 
@@ -371,7 +372,7 @@ export class BotsService {
 
   /** `extra.memberId`: on a team's cloud computer, the person whose device (or bot) made it (§6.11) */
   create(p: MethodParams<'bots.create'>, extra: { memberId?: string } = {}): Bot {
-    if (!cleanBotName(p.name ?? '')) throw new RpcError('invalid_params', 'Bot name is required');
+    if (!cleanBotName(p.name ?? '')) throw new RpcError('invalid_params', t('main.bots.nameRequired'));
     const now = Date.now();
     const slug = this.uniqueSlug(p.name);
     const look = randomLook();
@@ -410,13 +411,13 @@ export class BotsService {
 
   update(id: string, patch: MethodParams<'bots.update'>['patch']): Bot {
     const prev = this.require(id);
-    if (patch.name !== undefined && !cleanBotName(patch.name)) throw new RpcError('invalid_params', 'Bot name is required');
+    if (patch.name !== undefined && !cleanBotName(patch.name)) throw new RpcError('invalid_params', t('main.bots.nameRequired'));
     const next = BotSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: cleanBotName(patch.name) } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() });
     // whose logins it runs on ('' takes the person off: an admin assigns it again); only a team's cloud computer sorts by person
     if (patch.memberId !== undefined && (!patch.memberId || !this.ctx.deps.cloud)) delete next.memberId;
-    if (patch.memberId && !this.ctx.s.logins.members().some((m) => m.id === patch.memberId)) throw new RpcError('invalid_params', 'That person has no device on this computer');
+    if (patch.memberId && !this.ctx.s.logins.members().some((m) => m.id === patch.memberId)) throw new RpcError('invalid_params', t('main.bots.noSuchMember'));
     // a character from the library ('' takes it off: the bot wears its shape again)
-    if (patch.characterId && !this.ctx.s.characters?.get(patch.characterId)) throw new RpcError('invalid_params', 'That character isn’t in the library any more');
+    if (patch.characterId && !this.ctx.s.characters?.get(patch.characterId)) throw new RpcError('invalid_params', t('main.bots.characterGone'));
     if (!next.characterId) delete next.characterId;
     // an empty model is the agent's own default; another agent doesn't have the old one's model
     if (patch.modelId === '' || (next.providerId !== prev.providerId && patch.modelId === undefined)) delete next.modelId;

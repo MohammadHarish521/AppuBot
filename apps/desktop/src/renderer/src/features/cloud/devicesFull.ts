@@ -4,7 +4,8 @@
  * lists them here and removes one. Pure, so it is tested without a window.
  */
 import type { CloudPairedDevice } from '@appubot/protocol';
-import { timeAgo } from '@appubot/chat-core';
+import { getLocale, timeAgo } from '@appubot/chat-core';
+import { t } from '../../lib/i18n';
 
 export interface DeviceRow {
   id: string;
@@ -20,12 +21,20 @@ const DAY = 24 * 60 * 60_000;
 /** a device not used this long is pointed out as the one to remove */
 export const STALE_AFTER_MS = 7 * DAY;
 
-export function seenText(lastSeenAt: number | undefined, now: number): string {
-  if (!lastSeenAt) return 'Never used';
+/** when a device was last used: never, just now, a while ago ("3d"), or on a date (a week or more, as `timeAgo` says it) */
+function lastSeen(lastSeenAt: number | undefined, now: number): { kind: 'never' } | { kind: 'justNow' } | { kind: 'ago'; ago: string } | { kind: 'on'; date: string } {
+  if (!lastSeenAt) return { kind: 'never' };
+  const s = Math.round((now - lastSeenAt) / 1000);
+  if (s < 45) return { kind: 'justNow' };
   const ago = timeAgo(lastSeenAt, now);
-  if (ago === 'now') return 'Used just now';
-  // a week or more reads as a date ("Nov 7"), under that as "3d"
-  return /^\d+[mhd]$/.test(ago) ? `Last used ${ago} ago` : `Last used ${ago}`;
+  return Math.round(s / 86_400) < 7 ? { kind: 'ago', ago } : { kind: 'on', date: ago };
+}
+
+export function seenText(lastSeenAt: number | undefined, now: number): string {
+  const l = lastSeen(lastSeenAt, now);
+  if (l.kind === 'never') return t('cloud.devices.never');
+  if (l.kind === 'justNow') return t('cloud.devices.justNow');
+  return l.kind === 'ago' ? t('cloud.devices.lastUsedAgo', { ago: l.ago }) : t('cloud.devices.lastUsedOn', { date: l.date });
 }
 
 /** the rows, the one unused longest first */
@@ -34,7 +43,7 @@ export function deviceRows(devices: CloudPairedDevice[], now: number): DeviceRow
     .sort((a, b) => (a.lastSeenAt ?? 0) - (b.lastSeenAt ?? 0))
     .map((d) => ({
       id: d.id,
-      name: d.name || 'Device',
+      name: d.name || t('cloud.devices.device'),
       kind: d.platform === 'ios' || d.platform === 'android' ? 'phone' : 'computer',
       seen: seenText(d.lastSeenAt, now),
       stale: !d.lastSeenAt || now - d.lastSeenAt >= STALE_AFTER_MS,
@@ -43,8 +52,7 @@ export function deviceRows(devices: CloudPairedDevice[], now: number): DeviceRow
 
 /** the line under the dialog's title */
 export function devicesFullLine(count: number, max: number, computer: string, thisMachine: string): string {
-  const has = count >= max ? `and ${count} are paired` : `${count} of them paired`;
-  return `${computer} keeps ${max} devices at most, ${has}. Remove one to connect ${thisMachine}; it can be paired again later.`;
+  return t(count >= max ? 'cloud.devices.line.full' : 'cloud.devices.line', { computer, max, count, thisMachine });
 }
 
 /**
@@ -52,12 +60,15 @@ export function devicesFullLine(count: number, max: number, computer: string, th
  * still uses it knows why it asks to connect again. Short: a toast shows two lines of its body.
  */
 export function madeRoomNotice(replaced: CloudPairedDevice[], max: number, computer: string, now: number): { title: string; body: string } {
-  const lower = (t: string): string => t.charAt(0).toLowerCase() + t.slice(1);
-  const name = (d: CloudPairedDevice): string => `“${d.name || 'Device'}”`;
+  const name = (d: CloudPairedDevice): string => `“${d.name || t('cloud.devices.device')}”`;
   const first = replaced[0];
   if (replaced.length === 1 && first) {
-    return { title: `${name(first)} was removed to make room`, body: `${computer} keeps ${max} devices. It was ${lower(seenText(first.lastSeenAt, now))}.` };
+    const l = lastSeen(first.lastSeenAt, now);
+    const body = l.kind === 'ago' ? t('cloud.devices.removed.ago', { computer, max, ago: l.ago })
+      : l.kind === 'on' ? t('cloud.devices.removed.on', { computer, max, date: l.date })
+        : t(`cloud.devices.removed.${l.kind}`, { computer, max });
+    return { title: t('cloud.devices.removed', { name: name(first) }), body };
   }
-  const names = replaced.map(name);
-  return { title: `${replaced.length} devices were removed to make room`, body: `${computer} keeps ${max} devices: ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} went.` };
+  const names = new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(replaced.map(name));
+  return { title: t('cloud.devices.removedMany', { count: replaced.length }), body: t('cloud.devices.removedMany.body', { computer, max, names }) };
 }

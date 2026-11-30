@@ -11,7 +11,7 @@ import type { FormField, FormValue, Part } from '@appubot/protocol';
 import { appOn, isDirectApp } from '@appubot/protocol';
 import {
   activeSlugs, appCardState, appCardText, fileValue, fileValueName, formAnswerRows, formChangeRows, formDeclinedText, formDeclineLabel, formEyebrow, formProblems,
-  codeLength, formSubmitLabel, formTitle, initialFormValues, ratingMax, TELEGRAM_CARD_STEPS, cronToHuman, type FormValues,
+  codeLength, formSubmitLabel, formTitle, initialFormValues, ratingMax, telegramCardSteps, cronToHuman, type FormValues,
 } from '@appubot/chat-core';
 import type { FormChange } from '@appubot/protocol';
 import { ArrowRight, CalendarClock, Check, Contact, Target, CreditCard, FileText, KeyRound, LockKeyhole, Paperclip, Plug, Send, ShieldCheck, Star, X } from '../../components/ui/icons';
@@ -27,6 +27,7 @@ import { useStore } from '../../lib/store';
 import { AppLogo } from '../apps/AppRow';
 import { loadConnections, setAppOn, signIn, startConnect, useAppsLive, useAppsUi } from '../apps/appsData';
 import { onCloud } from '../apps/cloudApps';
+import { useT } from '../../lib/i18n';
 
 type QuestionPart = Extract<Part, { type: 'question' }>;
 
@@ -73,11 +74,12 @@ function CodeInput({ field, id, value, onChange, invalid, disabled }: { field: F
  * turns into the bot's inbox copy.
  */
 function FileInput({ field, id, value, onChange, invalid, disabled }: { field: FormField; id: string; value: string; onChange: (v: FormValue) => void; invalid: boolean; disabled: boolean }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const remote = onCloud();
-  const filters = field.accept?.length ? [{ name: 'Files', extensions: field.accept.map((e) => e.replace(/^\./, '')) }] : undefined;
+  const filters = field.accept?.length ? [{ name: t('chat.form.filesFilter'), extensions: field.accept.map((e) => e.replace(/^\./, '')) }] : undefined;
   const pick = async () => {
     setProblem(null);
     if (!remote) {
@@ -100,12 +102,12 @@ function FileInput({ field, id, value, onChange, invalid, disabled }: { field: F
     <div className="flex min-w-0 items-center gap-2">
       <Button type="button" id={id} size="sm" variant="secondary" loading={busy} disabled={disabled} onClick={() => void pick()} aria-invalid={invalid || undefined}>
         <Icon icon={Paperclip} size={14} />
-        {value ? 'Change' : field.placeholder ?? 'Choose a file…'}
+        {value ? t('chat.form.changeFile') : field.placeholder ?? t('chat.form.chooseFile')}
       </Button>
       {value ? (
         <span className="flex min-w-0 items-center gap-1 text-ui text-fg">
           <span className="truncate" title={value}>{fileValueName(value)}</span>
-          <button type="button" aria-label="Remove file" disabled={disabled} onClick={() => onChange('')} className="ab-pill grid size-5 shrink-0 place-items-center rounded-md text-muted hover:text-fg"><Icon icon={X} size={12} /></button>
+          <button type="button" aria-label={t('chat.form.removeFile')} disabled={disabled} onClick={() => onChange('')} className="ab-pill grid size-5 shrink-0 place-items-center rounded-md text-muted hover:text-fg"><Icon icon={X} size={12} /></button>
         </span>
       ) : null}
       {problem ? <span className="text-note text-danger">{problem}</span> : null}
@@ -116,6 +118,7 @@ function FileInput({ field, id, value, onChange, invalid, disabled }: { field: F
 
 /** 1 to N stars (N = `max`, 5 by default). */
 function RatingInput({ field, id, value, onChange, disabled }: { field: FormField; id: string; value: string; onChange: (v: FormValue) => void; disabled: boolean }) {
+  const t = useT();
   const max = ratingMax(field);
   const n = Number(value) || 0;
   const [hover, setHover] = useState(0);
@@ -128,7 +131,7 @@ function RatingInput({ field, id, value, onChange, disabled }: { field: FormFiel
           type="button"
           role="radio"
           aria-checked={n === i}
-          aria-label={`${i} of ${max}`}
+          aria-label={t('chat.form.ratingOf', { n: i, max })}
           disabled={disabled}
           onMouseEnter={() => setHover(i)}
           onClick={() => onChange(n === i ? '' : String(i))}
@@ -137,12 +140,13 @@ function RatingInput({ field, id, value, onChange, disabled }: { field: FormFiel
           <Icon icon={Star} size={18} className={i <= lit ? 'fill-current' : undefined} />
         </button>
       ))}
-      {n ? <span className="ml-1.5 text-note tabular-nums text-muted">{n} of {max}</span> : null}
+      {n ? <span className="ms-1.5 text-note tabular-nums text-muted">{t('chat.form.ratingOf', { n, max })}</span> : null}
     </div>
   );
 }
 
 function FieldInput({ field, id, value, onChange, invalid, disabled }: { field: FormField; id: string; value: FormValue | undefined; onChange: (v: FormValue) => void; invalid: boolean; disabled: boolean }) {
+  const t = useT();
   const text = typeof value === 'string' ? value : '';
   const common = { id, disabled, 'aria-invalid': invalid || undefined, placeholder: field.placeholder } as const;
   switch (field.type) {
@@ -166,7 +170,7 @@ function FieldInput({ field, id, value, onChange, invalid, disabled }: { field: 
       if (field.options.length > 5) {
         return (
           <Select id={id} value={text} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-            <option value="">{field.placeholder ?? 'Choose…'}</option>
+            <option value="">{field.placeholder ?? t('chat.form.choose')}</option>
             {field.options.map((o) => <option key={o} value={o}>{o}</option>)}
           </Select>
         );
@@ -217,13 +221,14 @@ function Chip({ on, disabled, check, onClick, children }: { on: boolean; disable
  * grants the bot power (computer use, an app, Full access, another agent). Long values (instructions, a prompt) scroll.
  */
 function ChangeRows({ rows, compact }: { rows: FormChange[]; compact?: boolean }) {
+  const t = useT();
   if (!rows.length) return null;
   return (
     <dl className={cn('flex flex-col overflow-hidden rounded-card bg-surface-2', compact ? 'divide-y divide-border/60' : 'divide-y divide-border/60')}>
       {rows.map((r) => (
         <div key={r.label} className={cn('grid gap-x-3 px-3.5', compact ? 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] py-1.5' : 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] py-2')}>
           <dt className="flex min-w-0 items-center gap-1.5 text-ui text-muted">
-            {r.grants ? <Icon icon={ShieldCheck} size={13} className="shrink-0 text-[var(--ab-accent)]" aria-label="Grants more" /> : null}
+            {r.grants ? <Icon icon={ShieldCheck} size={13} className="shrink-0 text-[var(--ab-accent)]" aria-label={t('chat.form.grantsMore')} /> : null}
             <span className="truncate">{r.label}</span>
           </dt>
           <dd className="flex min-w-0 flex-col gap-0.5 text-copy">
@@ -231,7 +236,7 @@ function ChangeRows({ rows, compact }: { rows: FormChange[]; compact?: boolean }
               <span className="max-h-16 min-w-0 overflow-y-auto break-words whitespace-pre-wrap text-muted line-through decoration-muted/60">{r.was}</span>
             ) : null}
             <span className="flex min-w-0 items-start gap-1.5">
-              {r.was !== undefined ? <Icon icon={ArrowRight} size={12} className="mt-1 shrink-0 text-muted" aria-label="becomes" /> : null}
+              {r.was !== undefined ? <Icon icon={ArrowRight} size={12} className="mt-1 shrink-0 text-muted" aria-label={t('chat.form.becomes')} /> : null}
               <span className={cn('min-w-0 flex-1 overflow-y-auto break-words font-medium whitespace-pre-wrap text-fg', compact ? 'max-h-20' : 'max-h-40')}>{r.value}</span>
             </span>
           </dd>
@@ -243,6 +248,7 @@ function ChangeRows({ rows, compact }: { rows: FormChange[]; compact?: boolean }
 
 /** A bot card's head: the bot as it would look, who asks, its name (a field on a new bot) and its job. */
 function BotCardHead({ part, botName, expired, name, setName, problem, disabled }: { part: QuestionPart; botName: string; expired: boolean; name?: string; setName?: (v: string) => void; problem?: string; disabled: boolean }) {
+  const t = useT();
   const form = part.form!;
   const b = form.bot!;
   const look = b.characterId ? { shape: b.shape ?? 'circle', color: b.color ?? '#8E8E93', characterId: b.characterId } : undefined;
@@ -254,14 +260,14 @@ function BotCardHead({ part, botName, expired, name, setName, problem, disabled 
         <span className="text-note text-muted">{formEyebrow(form, botName, expired)}</span>
         {setName ? (
           <div className="flex flex-col gap-1">
-            <label htmlFor={id} className="sr-only">Name</label>
+            <label htmlFor={id} className="sr-only">{t('chat.form.name')}</label>
             <input
               id={id}
               value={name ?? ''}
               disabled={disabled}
               onChange={(e) => setName(e.target.value)}
               aria-invalid={!!problem || undefined}
-              placeholder="Name"
+              placeholder={t('chat.form.name')}
               className={cn(FIELD_CLASS, FIELD_SHAPE, 'max-w-64 font-semibold')}
             />
             {problem ? <span className="text-note text-danger">{problem}</span> : null}
@@ -279,12 +285,13 @@ function BotCardHead({ part, botName, expired, name, setName, problem, disabled 
  * Telegram connected, a bot, routine or goal allowed, any of them declined) leaves one quiet line.
  */
 function AnsweredForm({ part, sent, botColor }: { part: QuestionPart; sent: Sent | null; botColor?: string }) {
+  const t = useT();
   const form = part.form!;
   const declined = part.declined ?? sent?.declined ?? false;
   const values = part.values ?? sent?.values ?? {};
   if (form.kind === 'form') {
     const rows = declined ? [] : formAnswerRows(form.fields, values);
-    const answer = declined ? formDeclinedText(form) : rows.length ? rows.map((r) => `${r.label}: ${r.value}`).join('\n') : 'Sent';
+    const answer = declined ? formDeclinedText(form) : rows.length ? rows.map((r) => `${r.label}: ${r.value}`).join('\n') : t('chat.form.sent');
     return <AnsweredExchange ask={formTitle(part)} answer={answer} botColor={botColor} />;
   }
   const savedName = sent?.savedName ?? form.vault?.saved.find((s) => s.id === part.savedId)?.name;
@@ -294,15 +301,15 @@ function AnsweredForm({ part, sent, botColor }: { part: QuestionPart; sent: Sent
       : form.kind === 'goal' ? ((values.objective as string | undefined)?.trim() || form.fields.find((f) => f.id === 'objective')?.value)
         : form.kind === 'app' ? form.app?.name
           : form.kind === 'telegram' ? 'Telegram'
-            : 'the Vault';
+            : t('chat.form.theVault');
   const said = part.answer?.trim().replace(/\s*\n+\s*/g, ' ');
   const text = declined ? `${formDeclinedText(form)}${about ? ` · ${about}` : ''}`
-    : form.kind === 'vault' ? (said ?? (savedName ? `Chose “${savedName}” from the Vault` : 'Saved to the Vault'))
-      : form.kind === 'app' ? (said ?? `Connected ${form.app?.name ?? ''}`.trim())
-        : form.kind === 'telegram' ? (said ?? 'Connected')
+    : form.kind === 'vault' ? (said ?? (savedName ? t('chat.form.choseSaved', { name: savedName }) : t('chat.form.savedToVault')))
+      : form.kind === 'app' ? (said ?? (form.app?.name ? t('chat.form.connectedApp', { name: form.app.name }) : t('chat.form.connected')))
+        : form.kind === 'telegram' ? (said ?? t('chat.form.connected'))
           // the computer's own words name what was allowed ("Allowed: Weekly digest, every Thursday at 17:00"); anything
           // else (an older computer, an answer in words) is said here
-          : said && /^allowed\b.{3,}/i.test(said) ? said : `Allowed${about ? ` · ${about}` : ''}`;
+          : said && /^allowed\b.{3,}/i.test(said) ? said : `${t('chat.form.allowed')}${about ? ` · ${about}` : ''}`;
   return <AnsweredLine declined={declined} text={text} />;
 }
 
@@ -312,6 +319,7 @@ function AnsweredForm({ part, sent, botColor }: { part: QuestionPart; sent: Sent
  * the card by itself (`apps.updated`), so nothing is sent here but a decline.
  */
 function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part: QuestionPart; botName: string; botId?: string; expired: boolean; onDecline: () => void; busy: boolean }) {
+  const t = useT();
   const app = part.form!.app!;
   useAppsLive();
   const apps = useStore((s) => s.apps);
@@ -350,18 +358,18 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
           {app.reason ? <span className="text-ui leading-snug text-muted">{app.reason}</span> : null}
         </div>
       </div>
-      <p className="text-ui leading-snug text-muted">{pending ? `Finish signing in to ${app.name} in your browser…` : text.line}</p>
+      <p className="text-ui leading-snug text-muted">{pending ? t('chat.form.finishSignIn', { name: app.name }) : text.line}</p>
       {problem ? <p className="text-note text-danger" role="alert">{problem}</p> : null}
-      {expired ? <p className="text-note text-muted">This ended without an answer.</p> : (
+      {expired ? <p className="text-note text-muted">{t('chat.form.expired')}</p> : (
         <div className="flex items-center gap-2 pt-0.5">
           <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
             <Icon icon={Plug} size={13} className="shrink-0" />
-            <span className="min-w-0">You can turn it off for {botName} any time.</span>
+            <span className="min-w-0">{t('chat.form.appTurnOff', { name: botName })}</span>
           </span>
-          <Button type="button" variant="ghost" size="sm" onClick={onDecline} loading={busy} disabled={busy || working}>Decline</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={onDecline} loading={busy} disabled={busy || working}>{t('chat.form.decline')}</Button>
           {state === 'ready'
-            ? <span className="flex items-center gap-1 text-ui font-medium text-fg"><Icon icon={Check} size={14} /> Connected</span>
-            : <Button type="button" variant="primary" size="sm" onClick={() => void act()} loading={working} disabled={busy || (state === 'turn-on' && !bot)}>{pending ? 'Open the page again' : text.button}</Button>}
+            ? <span className="flex items-center gap-1 text-ui font-medium text-fg"><Icon icon={Check} size={14} /> {t('chat.form.connected')}</span>
+            : <Button type="button" variant="primary" size="sm" onClick={() => void act()} loading={working} disabled={busy || (state === 'turn-on' && !bot)}>{pending ? t('chat.form.openAgain') : text.button}</Button>}
         </div>
       )}
     </>
@@ -370,6 +378,7 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
 
 /** `expired`: the turn ended without an answer, so the card no longer goes anywhere. `botId`: the card's bot (an app card switches its apps). */
 export function FormCard({ part, botName, botId, botColor, expired }: { part: QuestionPart; botName: string; botId?: string; botColor?: string; expired: boolean }) {
+  const t = useT();
   const form = part.form!;
   const vault = form.kind === 'vault' ? form.vault : undefined;
   const [values, setValues] = useState<FormValues>(() => initialFormValues(form.fields));
@@ -400,7 +409,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
   const send = async () => {
     if (disabled) return;
     if (mode === 'saved' && vault) {
-      if (!picked) { setError('Pick one, or add a new one.'); return; }
+      if (!picked) { setError(t('chat.form.pickOne')); return; }
       setBusy('send');
       const r = await answerForm(part.questionId, {}, { savedId: picked });
       setBusy(null);
@@ -461,7 +470,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
               <span className="text-note text-muted">{formEyebrow(form, botName, expired)}</span>
               <span className="block max-h-40 overflow-y-auto text-copy leading-snug font-semibold whitespace-pre-wrap break-words text-fg">{formTitle(part)}</span>
               {reason ? <span className="text-ui leading-snug text-muted">{reason}</span> : null}
-              {form.kind === 'routine' && form.routine && !routineUpdate ? <span className="text-note text-muted">Proposed: {cronToHuman(form.routine.schedule)}</span> : null}
+              {form.kind === 'routine' && form.routine && !routineUpdate ? <span className="text-note text-muted">{t('chat.form.proposed', { schedule: cronToHuman(form.routine.schedule) })}</span> : null}
             </div>
           </div>
         )}
@@ -469,12 +478,12 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
 
         {form.kind === 'telegram' ? (
           <ol className="flex flex-col gap-1 rounded-card bg-surface-2 px-3.5 py-2.5 text-ui text-muted">
-            {TELEGRAM_CARD_STEPS.map((step, i) => <li key={step} className="flex gap-2"><span className="tabular-nums text-fg">{i + 1}.</span><span>{step}</span></li>)}
+            {telegramCardSteps().map((step, i) => <li key={step} className="flex gap-2"><span className="tabular-nums text-fg">{i + 1}.</span><span>{step}</span></li>)}
           </ol>
         ) : null}
         {form.kind === 'routine' && form.routine && !routineUpdate ? (
-          <blockquote className="max-h-32 overflow-y-auto rounded-card border-l-2 border-border bg-surface-2 px-3.5 py-2.5 text-ui leading-snug whitespace-pre-wrap text-fg">
-            <span className="mb-1 block text-note text-muted">It will send {botName} this, on its own:</span>
+          <blockquote className="max-h-32 overflow-y-auto rounded-card border-s-2 border-border bg-surface-2 px-3.5 py-2.5 text-ui leading-snug whitespace-pre-wrap text-fg">
+            <span className="mb-1 block text-note text-muted">{t('chat.form.routineSends', { name: botName })}</span>
             {form.routine.prompt}
           </blockquote>
         ) : null}
@@ -491,7 +500,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
                 onClick={() => { setMode(m); setError(null); }}
                 className={cn('ab-pill squircle h-6 rounded-[6px] px-3', mode === m ? 'bg-surface-3 text-fg' : 'text-muted hover:text-fg')}
               >
-                {m === 'saved' ? `Use one you saved (${vault.saved.length})` : 'Add a new one'}
+                {m === 'saved' ? t('chat.form.useSaved', { count: vault.saved.length }) : t('chat.form.addNew')}
               </button>
             ))}
           </div>
@@ -506,7 +515,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
                 aria-pressed={picked === s.id}
                 disabled={disabled}
                 onClick={() => { setPicked(s.id); setError(null); }}
-                className="gen-choice ab-press squircle flex w-full items-center gap-3 rounded-card bg-surface-2 px-3 py-2.5 text-left enabled:hover:bg-surface-3"
+                className="gen-choice ab-press squircle flex w-full items-center gap-3 rounded-card bg-surface-2 px-3 py-2.5 text-start enabled:hover:bg-surface-3"
               >
                 <span aria-hidden className="gen-mark" data-checked={picked === s.id || undefined}><span className="gen-mark-dot" /></span>
                 <span className="flex min-w-0 flex-col">
@@ -534,35 +543,35 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
         )}
 
         {routineUpdate && !adjusting && !expired && form.fields.length ? (
-          <button type="button" onClick={() => setAdjusting(true)} className="self-start text-ui font-medium text-fg underline-offset-2 hover:underline">Adjust the schedule…</button>
+          <button type="button" onClick={() => setAdjusting(true)} className="self-start text-ui font-medium text-fg underline-offset-2 hover:underline">{t('chat.form.adjustSchedule')}</button>
         ) : null}
         {error ? <p className="text-note text-danger" role="alert">{error}</p> : null}
-        {expired ? <p className="text-note text-muted">This ended without an answer.</p> : (
+        {expired ? <p className="text-note text-muted">{t('chat.form.expired')}</p> : (
           <div className="flex items-center gap-2 pt-0.5">
             {vault ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={ShieldCheck} size={13} className="shrink-0" />
-                <span className="min-w-0">{mode === 'saved' ? `${botName} may use it in this chat, without seeing its secrets.` : `Goes straight into your Vault. ${botName} never sees it.`}</span>
+                <span className="min-w-0">{mode === 'saved' ? t('chat.form.vaultSaved', { name: botName }) : t('chat.form.vaultNew', { name: botName })}</span>
               </span>
             ) : form.kind === 'telegram' ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={ShieldCheck} size={13} className="shrink-0" />
-                <span className="min-w-0">The token stays on this computer. {botName} never sees it.</span>
+                <span className="min-w-0">{t('chat.form.telegramToken', { name: botName })}</span>
               </span>
             ) : form.kind === 'routine' ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={CalendarClock} size={13} className="shrink-0" />
-                <span className="min-w-0">Runs on its own until you turn it off in Routines.</span>
+                <span className="min-w-0">{t('chat.form.routineRuns')}</span>
               </span>
             ) : isBot ? (
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-note text-muted">
                 <Icon icon={ShieldCheck} size={13} className="shrink-0" />
-                <span className="min-w-0">{form.bot!.action === 'create' ? 'You can change or delete it any time in its settings.' : 'You can change it back any time in its settings.'}</span>
+                <span className="min-w-0">{form.bot!.action === 'create' ? t('chat.form.botCreateNote') : t('chat.form.botUpdateNote')}</span>
               </span>
             ) : <span className="flex-1" />}
             <Button type="button" variant="ghost" size="sm" onClick={() => void decline()} loading={busy === 'decline'} disabled={disabled}>{formDeclineLabel(form)}</Button>
             <Button type="submit" variant="primary" size="sm" loading={busy === 'send'} disabled={disabled}>
-              {vault && mode === 'saved' ? 'Use this one' : formSubmitLabel(form)}
+              {vault && mode === 'saved' ? t('chat.form.useThis') : formSubmitLabel(form)}
             </Button>
           </div>
         )}

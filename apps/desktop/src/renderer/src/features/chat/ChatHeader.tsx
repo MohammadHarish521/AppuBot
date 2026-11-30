@@ -7,6 +7,7 @@ import type { Bot, Thread } from '@appubot/protocol';
 import { BotAvatar, Tooltip, cn } from '../../components/ui';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
+import { useT } from '../../lib/i18n';
 
 /**
  * the capsule's one crumb is the capsule's whole face: the raised fill of the sidebar's own controls, a shade deeper
@@ -18,26 +19,27 @@ export const CRUMB = 'ab-edge ab-pill no-drag squircle flex h-10 min-w-0 items-c
  * a drag region like the sidebar's strip beside it; at the window's right edge (no side panel) the buttons keep clear
  * of Windows' and Linux's window buttons (`--wco-right`, set by the caller).
  */
-export const HEADER_STRIP = 'app-header drag grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 pr-3 pl-3';
+export const HEADER_STRIP = 'app-header drag grid h-16 shrink-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 pe-3 ps-3';
 /** The breadcrumb's capsule: the strip's middle column, holding its one crumb. */
 export const CRUMB_CAPSULE = 'no-drag flex min-w-0 max-w-full items-center';
 /** the crumb's content: an avatar of 24px (the bot, a group's members) and the name in 14px medium, 7.5px before the avatar and 13.5 after the name */
-export const CRUMB_LEAD = 'shrink-0 pr-[13.5px] pl-[7.5px]';
+export const CRUMB_LEAD = 'shrink-0 pe-[13.5px] ps-[7.5px]';
 /** the name in it */
 export const CRUMB_TEXT = 'truncate text-copy font-medium leading-5 text-fg';
 export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefined }) {
+  const t = useT();
   const panelOpen = useStore((s) => s.rightOpen);
   // the thread on screen's state
   const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
   const work = useWorkMood(bot.id, thread?.id);
   const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
   /** a reply waits in one of the bot's other threads */
-  const unreadDot = othersUnread ? <span role="img" aria-label="Unread in another thread" className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
+  const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
 
   // no "Working…" up here (the owner's call, 2026-11-17): the working row under the last message and the avatar's
   // motion already say it
-  const status = needsYou ? <span className="text-warning">Needs you</span>
-    : thread?.status === 'error' ? <span className="text-danger">Something went wrong</span>
+  const status = needsYou ? <span className="text-warning">{t('chat.header.needsYou')}</span>
+    : thread?.status === 'error' ? <span className="text-danger">{t('chat.header.error')}</span>
         : null;
 
   return (
@@ -46,11 +48,11 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
       <span aria-hidden />
       <div className={CRUMB_CAPSULE}>
       {/* the bot opens the side panel on its first tab (its threads; its settings are the next one) and closes it again */}
-      <Tooltip label={panelOpen ? 'Hide details' : 'Bot details'}>
+      <Tooltip label={panelOpen ? t('chat.header.hideDetails') : t('chat.header.botDetails')}>
         <button
           type="button"
           onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
-          aria-label={`${bot.name} details`}
+          aria-label={t('chat.header.detailsOf', { name: bot.name })}
           aria-expanded={panelOpen}
           className={cn(CRUMB, CRUMB_LEAD)}
         >

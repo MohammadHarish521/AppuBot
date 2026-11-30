@@ -6,6 +6,7 @@
 import type { ElicitationAsk, ElicitationField } from '@appubot/agent-runtime';
 import type { FormValues } from '@appubot/chat-core';
 import { FormFieldSchema, type FormField } from '@appubot/protocol';
+import { t } from '../i18n';
 
 /** A question card: `read` turns the answer in words into the agent's values. */
 export interface InputQuestion { kind: 'question'; question: string; options: string[]; read(answer: string): Record<string, unknown> }
@@ -49,7 +50,7 @@ export function inputCard(ask: ElicitationAsk): InputCard | null {
 
   // one thing asked: a question in the chat, answered with a choice or in words
   if (one) {
-    const question = one.description ?? one.title ?? (message || 'A question');
+    const question = one.description ?? one.title ?? (message || t('main.agentInput.aQuestion'));
     const twin = twins.get(one.id);
     if (one.kind === 'choice' && twin) {
       return {
@@ -91,7 +92,7 @@ export function inputCard(ask: ElicitationAsk): InputCard | null {
   };
   return {
     kind: 'form',
-    question: !message || BLAND.test(message) ? (main.length === 1 ? main[0]!.description ?? main[0]!.title ?? 'A question' : 'A few questions') : message,
+    question: !message || BLAND.test(message) ? (main.length === 1 ? main[0]!.description ?? main[0]!.title ?? t('main.agentInput.aQuestion') : t('main.agentInput.fewQuestions')) : message,
     fields,
     read: (values) => Object.fromEntries(shown.flatMap((f, i) => (values[`f${i}`] === undefined ? [] : [[f.id, back(i, values[`f${i}`])]]))),
     words: (answer) => {

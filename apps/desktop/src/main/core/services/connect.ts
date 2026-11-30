@@ -46,6 +46,7 @@ import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
 import { isTailscaleIp } from './tailscale';
 import { BulkLane, PhoneStream, evictee, toU8 } from './connectPhone';
+import { t } from '../i18n';
 export { STREAM_TAG_HEADER, BulkLane, evictee } from './connectPhone';
 
 /** What `connect.json` keeps: this computer's identity (base64url secrets). */
@@ -135,18 +136,18 @@ const BODY_WAIT_MS = 60_000;
 /** at most one "dropping a phone" line this often (a stranger who knows the room can open streams of junk) */
 const DROP_LOG_MS = 10_000;
 
-const RELAY_ERRORS: Record<string, string> = {
-  relay_full: 'AppuBot Connect is full right now. It will keep trying.',
-  relay_busy: 'AppuBot Connect is busy right now. It will keep trying.',
-  rate_limited: 'AppuBot Connect asked this computer to slow down. It will try again shortly.',
-  challenge_timeout: 'AppuBot Connect didn’t hear back from this computer in time. It will keep trying.',
-  bad_signature: 'AppuBot Connect did not accept this computer’s key. Try a new key in Settings › Devices.',
-  bad_pubkey: 'AppuBot Connect did not accept this computer’s key. Try a new key in Settings › Devices.',
-  ticket_required: 'AppuBot Connect needs this computer signed in to AppuBot. Sign in again; it will keep trying.',
-};
-const REPLACED_ERROR = 'Another computer is using this AppuBot Connect identity, so phones reach that one instead. If you copied AppuBot’s data to another computer, make a new key on one of them in Settings › Devices. Trying again in 5 minutes.';
-const TOO_MANY_HOSTS_ERROR = 'Too many computers on this network are using AppuBot Connect right now. Trying again in a few minutes.';
-const REFUSED_ERROR = 'AppuBot Connect isn’t taking more computers from this network right now. It will try again shortly.';
+/** What the relay's refusal means, in words. */
+function relayError(reason: string | undefined): string | undefined {
+  switch (reason) {
+    case 'relay_full': return t('main.connect.relayFull');
+    case 'relay_busy': return t('main.connect.relayBusy');
+    case 'rate_limited': return t('main.connect.rateLimited');
+    case 'challenge_timeout': return t('main.connect.challengeTimeout');
+    case 'bad_signature': case 'bad_pubkey': return t('main.connect.badKey');
+    case 'ticket_required': return t('main.connect.ticketRequired');
+    default: return undefined;
+  }
+}
 
 export class ConnectService {
   /** the relay pass (protocol connectTicket.ts) for the key it was given for, and the one being fetched */
@@ -347,7 +348,7 @@ export class ConnectService {
    * Tailscale or an existing Connect session (which tells them the new key) or pair again.
    */
   async reset(): Promise<ConnectStatus> {
-    if (!this.ctx.s.settings.get().connect.enabled) throw new RpcError('invalid_params', 'AppuBot Connect is off');
+    if (!this.ctx.s.settings.get().connect.enabled) throw new RpcError('invalid_params', t('main.connect.off'));
     await this.stop('reset');
     // a new room: whatever held the old one (another computer with this key) no longer applies
     this.heldUntil = 0;
@@ -419,8 +420,8 @@ export class ConnectService {
       if (this.sock === ws) {
         refused = true;
         const after = Number(res.headers['retry-after']) * 1000;
-        if (res.statusCode === 429) this.hold(Number.isFinite(after) ? after : 0, this.ctx.deps.connect?.waits?.refused ?? REFUSED_WAIT_MS, REFUSED_ERROR);
-        else this.lastError = `AppuBot Connect answered ${res.statusCode}`;
+        if (res.statusCode === 429) this.hold(Number.isFinite(after) ? after : 0, this.ctx.deps.connect?.waits?.refused ?? REFUSED_WAIT_MS, t('main.connect.refused'));
+        else this.lastError = t('main.connect.answered', { status: res.statusCode ?? 0 });
         this.ctx.log.warn(`connect: the relay answered ${res.statusCode}`);
       }
       ws.terminate();
@@ -458,7 +459,7 @@ export class ConnectService {
       this.ctx.log.info(`connect: up, room ${msg.room ?? '?'}`);
       this.setState('up');
     } else if (msg.t === 'error') {
-      this.lastError = RELAY_ERRORS[msg.reason ?? ''] ?? `AppuBot Connect refused this computer (${msg.reason ?? 'unknown'})`;
+      this.lastError = relayError(msg.reason) ?? t('main.connect.refusedWhy', { reason: msg.reason ?? 'unknown' });
       this.ctx.log.warn('connect: relay refused', msg.reason);
     }
   }
@@ -510,16 +511,16 @@ export class ConnectService {
     if (code === CLOSE_REPLACED) {
       // another socket proved this key and took the room: another computer with a copy of this identity (our own
       // half-open socket is never the current one by then: it is closed before we dial again)
-      this.hold(0, waits?.long ?? LONG_WAIT_MS, REPLACED_ERROR);
+      this.hold(0, waits?.long ?? LONG_WAIT_MS, t('main.connect.replaced'));
       this.ctx.log.warn('connect: another computer took this room with the same key; waiting before trying again');
     } else if (code === CLOSE_TOO_MANY_HOSTS) {
-      this.hold(0, waits?.long ?? LONG_WAIT_MS, TOO_MANY_HOSTS_ERROR);
+      this.hold(0, waits?.long ?? LONG_WAIT_MS, t('main.connect.tooManyHosts'));
     } else if (code === CLOSE_TICKET_REQUIRED) {
       // its pass wasn't good (signed out elsewhere, run out): a fresh one is asked for on the next try
       this.pass = null;
-      this.hold(0, waits?.refused ?? REFUSED_WAIT_MS, RELAY_ERRORS.ticket_required!);
+      this.hold(0, waits?.refused ?? REFUSED_WAIT_MS, t('main.connect.ticketRequired'));
     } else if (code === CLOSE_RATE_LIMITED || code === CLOSE_RELAY_FULL) {
-      this.hold(0, waits?.refused ?? REFUSED_WAIT_MS, this.lastError ?? RELAY_ERRORS.relay_full!);
+      this.hold(0, waits?.refused ?? REFUSED_WAIT_MS, this.lastError ?? t('main.connect.relayFull'));
     }
     const held = Date.now() < this.heldUntil;
     const wasUp = this.st.state === 'up';

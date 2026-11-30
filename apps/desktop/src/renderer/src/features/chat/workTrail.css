@@ -92,14 +92,14 @@
 .wt-step {
   position: relative;
   /* the header's 16px icon slot and its 6px gap: a step's words start under the header's */
-  padding-left: 22px;
+  padding-inline-start: 22px;
 }
 .wt-step::before,
 .wt-step::after {
   content: "";
   position: absolute;
   /* the middle of that slot */
-  left: 7.5px;
+  inset-inline-start: 7.5px;
 }
 /* a height, not top/bottom, so the spine can grow down past a step when the next one lands under it */
 .wt-step::before {
@@ -114,9 +114,9 @@
   top: 6px;
   width: 8px;
   height: 8px;
-  border-left: 1px solid var(--wt-rail);
+  border-inline-start: 1px solid var(--wt-rail);
   border-bottom: 1px solid var(--wt-rail);
-  border-bottom-left-radius: 8px;
+  border-end-start-radius: 8px;
 }
 
 /* ---------- the fold: the line out of the status line's chevron, and a rail under it ---------- */
@@ -125,7 +125,7 @@
 .wt-fold-drop::after {
   content: "";
   position: absolute;
-  left: 7.5px;
+  inset-inline-start: 7.5px;
   top: calc(50% + 8px);
   bottom: -4px;
   width: 1px;
@@ -134,7 +134,7 @@
 .wt-fold-rail::before {
   content: "";
   position: absolute;
-  left: 7.5px;
+  inset-inline-start: 7.5px;
   top: 0;
   bottom: 0;
   width: 1px;
@@ -144,13 +144,13 @@
 .wt-fold-rail::after {
   content: "";
   position: absolute;
-  left: 7.5px;
+  inset-inline-start: 7.5px;
   top: 6px;
   width: 8px;
   height: 8px;
-  border-left: 1px solid var(--wt-rail);
+  border-inline-start: 1px solid var(--wt-rail);
   border-bottom: 1px solid var(--wt-rail);
-  border-bottom-left-radius: 8px;
+  border-end-start-radius: 8px;
 }
 
 .wt-fold-item[data-fold-state="closed"] {

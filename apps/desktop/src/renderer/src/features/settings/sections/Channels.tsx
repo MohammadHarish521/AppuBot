@@ -9,6 +9,8 @@ import { byId, setState, upsertBy, useStore } from '../../../lib/store';
 import { optimisticCall } from '../../../lib/optimistic';
 import { TelegramMark } from '../brandLogos';
 import { settingAnchorId } from '../nav';
+import { t, useT } from '../../../lib/i18n';
+import { Trans } from '../../../lib/Trans';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsGroup } from './shared';
 
 /** Change a Telegram bot's setup: its switch and allowed users show at once (the token never shows, so it waits). */
@@ -16,22 +18,24 @@ async function configure(params: MethodParams<'channels.configure'>, success?: s
   if (params.token === undefined) {
     const { id, ...fields } = params;
     return optimisticCall('channels.configure', params, [{ kind: 'patch', coll: 'channels', id, fields }], {
-      errorTitle: 'Could not update Telegram', answered: (c) => ({ coll: 'channels', entity: c }),
+      errorTitle: t('prefs.channels.updateFailed'), answered: (c) => ({ coll: 'channels', entity: c }),
     });
   }
-  const res = await call('channels.configure', params, { errorTitle: 'Could not update Telegram', success });
+  const res = await call('channels.configure', params, { errorTitle: t('prefs.channels.updateFailed'), success });
   if (res) setState((s) => ({ channels: upsertBy(s.channels, res, byId) }));
   return res;
 }
 
 function StatusBadge({ channel }: { channel: Channel }) {
-  if (channel.status === 'running') return <Badge tone="success">Running</Badge>;
-  if (channel.status === 'error') return <Badge tone="danger">Error</Badge>;
-  if (!channel.botUsername) return <Badge tone="neutral">Not set up</Badge>;
-  return <Badge tone="neutral">Stopped</Badge>;
+  const t = useT();
+  if (channel.status === 'running') return <Badge tone="success">{t('prefs.channels.running')}</Badge>;
+  if (channel.status === 'error') return <Badge tone="danger">{t('prefs.channels.error')}</Badge>;
+  if (!channel.botUsername) return <Badge tone="neutral">{t('prefs.channels.notSetUp')}</Badge>;
+  return <Badge tone="neutral">{t('prefs.channels.stopped')}</Badge>;
 }
 
 function AllowedUsers({ channel, first }: { channel: Channel; first: boolean }) {
+  const t = useT();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -45,21 +49,19 @@ function AllowedUsers({ channel, first }: { channel: Channel; first: boolean }) 
   };
 
   return (
-    <div id={first ? settingAnchorId('Allowed users') : undefined} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 flex-col gap-3')}>
+    <div id={first ? settingAnchorId(t('prefs.channels.allowedUsers')) : undefined} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 flex-col gap-3')}>
       <div className="space-y-0.5">
-        <h3 className={SETTINGS_ROW_TITLE}>Allowed users</h3>
-        <p className={SETTINGS_ROW_DESCRIPTION}>
-          Only these Telegram user IDs or usernames can talk to this bot. Pairing with a code adds you automatically.
-        </p>
+        <h3 className={SETTINGS_ROW_TITLE}>{t('prefs.channels.allowedUsers')}</h3>
+        <p className={SETTINGS_ROW_DESCRIPTION}>{t('prefs.channels.allowedUsers.desc')}</p>
       </div>
       {channel.allowedUsers.length ? (
         <div className="flex flex-wrap gap-1.5">
           {channel.allowedUsers.map((u) => (
-            <span key={u} className="ab-pill squircle inline-flex items-center gap-1 rounded-control-sm bg-surface-2 py-1 pr-1 pl-2.5 font-mono text-ui text-fg">
+            <span key={u} className="ab-pill squircle inline-flex items-center gap-1 rounded-control-sm bg-surface-2 py-1 pe-1 ps-2.5 font-mono text-ui text-fg">
               {u}
               <button
                 type="button"
-                aria-label={`Remove ${u}`}
+                aria-label={t('prefs.channels.removeUser', { user: u })}
                 className="ab-pill flex size-5 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg"
                 onClick={() => void configure({ id: channel.id, allowedUsers: channel.allowedUsers.filter((x) => x !== u) })}
               >
@@ -69,11 +71,11 @@ function AllowedUsers({ channel, first }: { channel: Channel; first: boolean }) 
           ))}
         </div>
       ) : (
-        <p className="text-copy text-muted">Nobody yet.</p>
+        <p className="text-copy text-muted">{t('prefs.channels.nobody')}</p>
       )}
       <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="User ID or @username" className="max-w-72" spellCheck={false} />
-        <Button type="submit" size="sm" variant="secondary" icon={Plus} loading={busy} disabled={!draft.trim()}>Add</Button>
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t('prefs.channels.userPlaceholder')} className="max-w-72" spellCheck={false} />
+        <Button type="submit" size="sm" variant="secondary" icon={Plus} loading={busy} disabled={!draft.trim()}>{t('prefs.common.add')}</Button>
       </form>
     </div>
   );
@@ -87,6 +89,7 @@ const NOT_CONNECTED: Channel = { id: '', enabled: false, status: 'stopped', allo
  * Telegram bot yet gets one (`channels.add`) when its token is first saved.
  */
 function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }: { bot: Bot; channel?: Channel; first: boolean; open: boolean; onToggle: () => void }) {
+  const t = useT();
   const computer = useThisComputer();
   const channel = linked ?? NOT_CONNECTED;
   const [token, setToken] = useState('');
@@ -98,33 +101,33 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
     setSaving(true);
     let id = linked?.id;
     if (!id) {
-      const made = await call('channels.add', { botId: linkedBot.id }, { errorTitle: 'Could not connect Telegram' });
+      const made = await call('channels.add', { botId: linkedBot.id }, { errorTitle: t('prefs.channels.connectFailed') });
       if (made) { setState((s) => ({ channels: upsertBy(s.channels, made, byId) })); id = made.id; }
     }
     // a new token starts the bot too: that is what saving it is for
-    const res = id ? await configure({ id, token: token.trim(), ...(channel.botUsername ? {} : { enabled: true }) }, 'Telegram token saved') : undefined;
+    const res = id ? await configure({ id, token: token.trim(), ...(channel.botUsername ? {} : { enabled: true }) }, t('prefs.channels.tokenSaved')) : undefined;
     setSaving(false);
     if (res) setToken('');
   };
 
   const remove = () =>
     confirm({
-      title: channel.botUsername ? `Disconnect @${channel.botUsername}?` : `Disconnect ${linkedBot.name} from Telegram?`,
-      body: 'AppuBot stops answering there and forgets its token. Its chats stay in your threads.',
-      confirmLabel: 'Disconnect',
+      title: channel.botUsername ? t('prefs.channels.disconnect.handle', { handle: `@${channel.botUsername}` }) : t('prefs.channels.disconnect.bot', { name: linkedBot.name }),
+      body: t('prefs.channels.disconnect.body'),
+      confirmLabel: t('prefs.channels.disconnect'),
       danger: true,
       onConfirm: async () => {
-        const res = await call('channels.remove', { id: channel.id }, { errorTitle: 'Could not remove the Telegram bot' });
+        const res = await call('channels.remove', { id: channel.id }, { errorTitle: t('prefs.channels.removeFailed') });
         if (res) setState((s) => ({ channels: s.channels.filter((c) => c.id !== channel.id) }));
       },
     });
 
   return (
     <SettingsCard>
-      <div id={first ? settingAnchorId('Telegram bot') : undefined} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
+      <div id={first ? settingAnchorId(t('prefs.channels.telegramBot')) : undefined} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
         <button
           type="button"
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          className="flex min-w-0 flex-1 items-center gap-3 text-start"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={onToggle}
@@ -132,24 +135,24 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
           <span className="relative shrink-0">
             <TelegramMark />
             {linkedBot ? (
-              <span className="absolute -right-1 -bottom-1 rounded-full bg-surface p-px">
+              <span className="absolute -end-1 -bottom-1 rounded-full bg-surface p-px">
                 <BotAvatar bot={linkedBot} size={16} still />
               </span>
             ) : null}
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
-              <span className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{linkedBot?.name ?? 'Telegram bot'}</span>
+              <span className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{linkedBot?.name ?? t('prefs.channels.telegramBot')}</span>
               <StatusBadge channel={channel} />
             </span>
             <span className={cn('mt-0.5 block truncate', SETTINGS_ROW_DESCRIPTION)}>
-              {channel.botUsername ? `@${channel.botUsername}` : 'Not connected · add its Telegram token'}
+              {channel.botUsername ? `@${channel.botUsername}` : t('prefs.channels.notConnected')}
             </span>
           </span>
           <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted transition-transform', open && 'rotate-180')} />
         </button>
         <Switch
-          label={`Answer on Telegram as ${linkedBot?.name ?? 'this bot'}`}
+          label={linkedBot?.name ? t('prefs.channels.answerAs', { name: linkedBot.name }) : t('prefs.channels.answerAsThis')}
           checked={channel.enabled}
           disabled={!channel.botUsername && !channel.enabled}
           onChange={(enabled) => { if (linked) void configure({ id: linked.id, enabled }); }}
@@ -164,7 +167,7 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
         <div id={bodyId} className="contents">
           {channel.botUsername ? (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-2')}>
-              <span className={cn('flex-1', SETTINGS_ROW_DESCRIPTION)}>Open the chat in Telegram</span>
+              <span className={cn('flex-1', SETTINGS_ROW_DESCRIPTION)}>{t('prefs.channels.openChat')}</span>
               <button
                 type="button"
                 className="inline-flex items-center gap-1 text-copy text-link hover:underline"
@@ -176,20 +179,20 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
             </div>
           ) : null}
 
-          <div id={first ? settingAnchorId('Bot token') : undefined} className={cn(SETTINGS_ROW, 'scroll-mt-24')}>
+          <div id={first ? settingAnchorId(t('prefs.channels.botToken')) : undefined} className={cn(SETTINGS_ROW, 'scroll-mt-24')}>
             <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); void saveToken(); }}>
-              <label htmlFor={`${bodyId}-token`} className={SETTINGS_ROW_TITLE}>Bot token</label>
+              <label htmlFor={`${bodyId}-token`} className={SETTINGS_ROW_TITLE}>{t('prefs.channels.botToken')}</label>
               <div className="flex items-center gap-2">
                 <Input
                   id={`${bodyId}-token`} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false}
-                  placeholder={channel.botUsername ? 'Saved. Paste a new token to replace it' : '123456789:AA...'}
+                  placeholder={channel.botUsername ? t('prefs.channels.tokenSavedPlaceholder') : '123456789:AA...'}
                   className="font-mono text-copy"
                   autoFocus={!channel.botUsername}
                 />
-                <Button type="submit" variant="primary" icon={KeyRound} loading={saving} disabled={!token.trim()}>Save</Button>
+                <Button type="submit" variant="primary" icon={KeyRound} loading={saving} disabled={!token.trim()}>{t('prefs.common.save')}</Button>
               </div>
               <span className={SETTINGS_ROW_DESCRIPTION}>
-                Create a bot with <span className="font-mono">@BotFather</span> in Telegram (one per AppuBot bot) and paste its token here. It stays on {computer.name}.
+                <Trans k="prefs.channels.token.help" params={{ botFather: <span className="font-mono">@BotFather</span>, computer: computer.name }} />
               </span>
             </form>
           </div>
@@ -197,9 +200,12 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
           {channel.pairingCode ? (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-5')}>
               <div className="min-w-0 flex-1 space-y-0.5">
-                <h3 className={SETTINGS_ROW_TITLE}>Pair your Telegram account</h3>
+                <h3 className={SETTINGS_ROW_TITLE}>{t('prefs.channels.pair')}</h3>
                 <div className={SETTINGS_ROW_DESCRIPTION}>
-                  Send <span className="selectable font-mono text-fg-2">/pair {channel.pairingCode}</span> to {channel.botUsername ? `@${channel.botUsername}` : 'this bot'} to add yourself to its allowed users.
+                  <Trans
+                    k={channel.botUsername ? 'prefs.channels.pair.send' : 'prefs.channels.pair.sendThis'}
+                    params={{ command: <span className="selectable font-mono text-fg-2">/pair {channel.pairingCode}</span>, bot: `@${channel.botUsername}` }}
+                  />
                 </div>
               </div>
               <span className="selectable ab-pill squircle rounded-control bg-surface-2 px-3.5 py-1.5 font-mono text-[20px] font-medium tracking-[0.25em] text-fg">
@@ -212,7 +218,7 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
 
           {linked ? (
             <div className={cn(SETTINGS_ROW, 'flex justify-end')}>
-              <Button size="sm" variant="ghost" icon={Trash2} onClick={remove}>Disconnect</Button>
+              <Button size="sm" variant="ghost" icon={Trash2} onClick={remove}>{t('prefs.channels.disconnect')}</Button>
             </div>
           ) : null}
         </div>
@@ -222,6 +228,7 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
 }
 
 export function ChannelsSection() {
+  const t = useT();
   const channels = useStore((s) => s.channels);
   const bots = useStore((s) => s.bots);
   // folded by default
@@ -235,7 +242,7 @@ export function ChannelsSection() {
     <div className="space-y-6">
       <SettingsGroup
         title="Telegram"
-        description="Give each of your bots its own Telegram handle: make one with @BotFather and paste its token on that bot's card."
+        description={t('prefs.channels.desc')}
         bare
       >
         {bots.length ? (
@@ -244,11 +251,11 @@ export function ChannelsSection() {
           </div>
         ) : (
           <SettingsCard>
-            <div id={settingAnchorId('Telegram bot')} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
+            <div id={settingAnchorId(t('prefs.channels.telegramBot'))} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
               <TelegramMark />
               <div className="min-w-0 flex-1">
-                <h3 className={SETTINGS_ROW_TITLE}>No bots yet</h3>
-                <p className={SETTINGS_ROW_DESCRIPTION}>Each bot you make gets a card here to connect it to Telegram.</p>
+                <h3 className={SETTINGS_ROW_TITLE}>{t('sidebar.noBots')}</h3>
+                <p className={SETTINGS_ROW_DESCRIPTION}>{t('prefs.channels.noBots')}</p>
               </div>
             </div>
           </SettingsCard>

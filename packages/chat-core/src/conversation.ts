@@ -6,6 +6,7 @@
  */
 import type { Message, Part } from '@appubot/protocol';
 import { basename, clockTime, truncate } from './format';
+import { intlLocale, t } from './i18n';
 import { splitFileLines } from './message';
 import { sentenceText, toolSentence, type ToolCallPart } from './toolText';
 
@@ -60,9 +61,6 @@ export function historyPage(messages: Iterable<Message>, o: HistoryPageOptions):
 /** A gap this long starts a new sitting, with a separator above it. */
 export const SESSION_GAP_MS = 4 * 60 * 60 * 1000;
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** the time as every other clock in the app shows it (Settings › Appearance › Time format, `setClockStyle`) */
@@ -81,9 +79,10 @@ export function separatorLabel(createdAt: number, previousCreatedAt: number | nu
     if (!Number.isNaN(prev.getTime()) && sameDay(prev, cur) && createdAt - previousCreatedAt < SESSION_GAP_MS) return null;
   }
   const today = new Date(now);
-  if (sameDay(cur, today)) return `Today ${clock(cur)}`;
-  const year = cur.getFullYear() === today.getFullYear() ? '' : `, ${cur.getFullYear()}`;
-  return `${WEEKDAYS[cur.getDay()]}, ${MONTHS[cur.getMonth()]} ${cur.getDate()}${year} ${clock(cur)}`;
+  if (sameDay(cur, today)) return t('shared.conversation.today', { time: clock(cur) });
+  const sameYear = cur.getFullYear() === today.getFullYear();
+  const date = cur.toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+  return t('shared.conversation.dateTime', { date, time: clock(cur) });
 }
 
 /** Separator labels for messages in conversation order (one per message, null where none goes). */
@@ -207,6 +206,7 @@ export function selectRecentTurns<M extends Pick<Message, 'role' | 'parts' | 'st
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 /** "Sun 2026-10-11 09:02" in the Mac's local time: unambiguous for the agent. */
 function stamp(ts: number): string {
   const d = new Date(ts);

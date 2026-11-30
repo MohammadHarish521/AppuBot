@@ -4,7 +4,7 @@
 // alike in either theme. They sit on the bubble's open side: right of the bot's reply, left of your own message,
 // mirrored so react stays nearest the bubble. Each of a reply's bubbles has its own (copy copies that bubble).
 import type { ReactNode } from 'react';
-import { clockHours } from '@appubot/chat-core';
+import { clockHours, intlLocale } from '@appubot/chat-core';
 import type { Message } from '@appubot/protocol';
 import { Clock, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, type IconComponent } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn } from '../../components/ui';
@@ -12,12 +12,13 @@ import { MACHINE } from '../../lib/platform';
 import { CopyButton } from './Markdown';
 import { ReactionButton } from './Reactions';
 import { messageInfo, type InfoSource } from '@appubot/chat-core';
+import { useT } from '../../lib/i18n';
 
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
 export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100';
 
 const fullTime = (t: number) =>
-  new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockHours() });
+  new Date(t).toLocaleString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockHours() });
 
 const ACTION_BUTTON = 'ab-pill inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
@@ -49,11 +50,11 @@ function sentRows(msg: Message): DetailRow[] {
   return info.rows.map((r, i) => ({
     label: r.text,
     icon: i === 0 ? SOURCE_ICONS[info.source] : ROW_ICONS[r.label] ?? Info,
-    hint: r.note ? <span className="pl-3 text-muted">{r.note}</span> : undefined,
+    hint: r.note ? <span className="ps-3 text-muted">{r.note}</span> : undefined,
   }));
 }
 
-export function MessageActions({ text, msg, sent, at, side, sentLabel = 'Sent', className }: {
+export function MessageActions({ text, msg, sent, at, side, replied, className }: {
   /** what copy copies (no copy button without it) */
   text?: string;
   /** the bot's reply, to react to */
@@ -64,13 +65,15 @@ export function MessageActions({ text, msg, sent, at, side, sentLabel = 'Sent', 
   at: number;
   /** which side of the bubble the actions sit on: the order mirrors so react stays nearest the bubble */
   side: 'left' | 'right';
-  sentLabel?: string;
+  /** the bot's reply: its time reads "Replied …" rather than "Sent …" */
+  replied?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const more = sent
-    ? <DetailsMenu label="Message info" icon={Info} rows={sentRows(sent)} side={side} />
-    : <DetailsMenu label="More" icon={MoreHorizontal} rows={[{ label: `${sentLabel} ${fullTime(at)}`, icon: Clock }]} side={side} />;
-  const copy = text?.trim() ? <CopyButton text={text} label={msg ? 'Copy reply' : 'Copy message'} iconOnly className="hover:bg-fg/5" /> : null;
+    ? <DetailsMenu label={t('chat.message.info')} icon={Info} rows={sentRows(sent)} side={side} />
+    : <DetailsMenu label={t('chat.message.more')} icon={MoreHorizontal} rows={[{ label: t(replied ? 'chat.message.repliedAt' : 'chat.message.sentAt', { time: fullTime(at) }), icon: Clock }]} side={side} />;
+  const copy = text?.trim() ? <CopyButton text={text} label={msg ? t('chat.message.copyReply') : t('chat.message.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', HOVER_ACTIONS, className)}>

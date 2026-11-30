@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { controlDeadline } from '@appubot/chat-core';
 import { parseComputerMessage, type CloudDesktopLink, type ScreenControl, type ViewerToComputer } from '@appubot/protocol';
 import { errorMessage } from '../../lib/gateway';
+import { t } from '../../lib/i18n';
 import { pushToast } from '../../lib/store';
 import { desktopLink, useCloud } from './cloudAccount';
 import { RECONNECT_GIVE_UP, autoStart, rateOver, reconnectDelayMs, stepQuality, type AutoState } from './desktopQuality';
@@ -153,7 +154,7 @@ export function refitScreen(): void {
 /** who this viewer is, for "<name> has control" on the computer's other views */
 function viewerName(): string {
   const account = useCloud.getState().view?.account;
-  return account?.name?.trim() || account?.email || 'AppuBot on a Mac';
+  return account?.name?.trim() || account?.email || t('cloud.screen.viewerName');
 }
 
 function set(s: Partial<ScreenState>): void { useScreen.setState(s); }
@@ -267,8 +268,8 @@ async function fetchLink(): Promise<void> {
   const l = (await desktopLink(runningTeam)) ?? null;
   if (my !== gen || !running) return;
   if (!l) {
-    if (failures) { lost('Your AppuBot computer didn’t hand out a desktop link.'); return; }
-    set({ phase: 'failed', why: 'Your AppuBot computer didn’t hand out a desktop link.' });
+    if (failures) { lost(t('cloud.screen.noLink')); return; }
+    set({ phase: 'failed', why: t('cloud.screen.noLink') });
     return;
   }
   void connect(l, my);
@@ -375,7 +376,7 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
     if (m.mine) client?.focus();
     if (m.mine && !had) void sendMacClipboard();
     // before the picture, an error is the screen's own (it couldn't start); once live, it's about taking control
-    if (m.error && useScreen.getState().phase === 'connected') pushToast({ title: 'Couldn’t take control', body: m.error, level: 'warning' });
+    if (m.error && useScreen.getState().phase === 'connected') pushToast({ title: t('cloud.screen.controlFailed'), body: m.error, level: 'warning' });
     else if (m.error) said = m.error;
   });
   channel = ch;
@@ -420,7 +421,7 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
     if (my !== gen) return;
     if (refused) { refuse(refused); return; }
     const clean = !!(e as CustomEvent<{ clean: boolean }>).detail?.clean;
-    lost(clean ? 'Your AppuBot computer closed the connection.' : 'The connection to your AppuBot computer dropped.');
+    lost(clean ? t('cloud.screen.closed') : t('cloud.screen.dropped'));
   });
   c.addEventListener('clipboard', (e) => {
     if (my !== gen) return;
@@ -428,7 +429,8 @@ async function connect(link: CloudDesktopLink, my: number): Promise<void> {
   });
   c.addEventListener('securityfailure', (e) => {
     if (my !== gen) return;
-    lost(`Your AppuBot computer refused the link: ${(e as CustomEvent<{ reason?: string }>).detail?.reason ?? 'try again'}.`);
+    const reason = (e as CustomEvent<{ reason?: string }>).detail?.reason;
+    lost(reason ? t('cloud.screen.refused', { reason }) : t('cloud.screen.refusedRetry'));
   });
 }
 

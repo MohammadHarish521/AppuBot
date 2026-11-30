@@ -11,6 +11,7 @@ import { Spinner } from '../../components/ui';
 import { native } from '../../lib/native';
 import { setState, useStore } from '../../lib/store';
 import { closeSupport, supportUser } from './support';
+import { t } from '../../lib/i18n';
 
 /** the panel's place: the sidebar's own inset from the left, and just above its foot (the account row) */
 const LEFT = 8;
@@ -86,7 +87,7 @@ export function SupportWidget() {
         <motion.div
           key="support-panel"
           role="dialog"
-          aria-label="Chat with Sarthak"
+          aria-label={t('support.chatAria')}
           className="fixed z-[55] flex items-center justify-center overflow-hidden rounded-card border border-[var(--ab-hairline)] bg-[var(--ab-content)] shadow-[0_24px_60px_-12px_rgba(0,0,0,.45),0_4px_16px_rgba(0,0,0,.18)]"
           style={{ left: LEFT, bottom: BOTTOM, width, height, transformOrigin: 'bottom left' }}
           initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 12 }}

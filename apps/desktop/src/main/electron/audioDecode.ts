@@ -5,6 +5,7 @@
  * One short-lived window per call: sandboxed, no preload, nothing loaded but the page below.
  */
 import { BrowserWindow } from 'electron';
+import { t } from '../core/i18n';
 
 /** larger recordings aren't decoded */
 export const DECODE_MAX_BYTES = 25 * 1024 * 1024;
@@ -36,8 +37,8 @@ window.decodeTo16k = async (b64) => {
 </script>`;
 
 export async function decodeAudio(bytes: Uint8Array, _mimeType: string): Promise<{ pcm16: Int16Array; sampleRate: number }> {
-  if (!bytes.byteLength) throw new Error('the recording is empty');
-  if (bytes.byteLength > DECODE_MAX_BYTES) throw new Error('the recording is too large');
+  if (!bytes.byteLength) throw new Error(t('main.audioDecode.empty'));
+  if (bytes.byteLength > DECODE_MAX_BYTES) throw new Error(t('main.audioDecode.tooLarge'));
   const win = new BrowserWindow({
     show: false, width: 100, height: 100,
     webPreferences: { javascript: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, images: false, webgl: false, spellcheck: false },
@@ -47,7 +48,7 @@ export async function decodeAudio(bytes: Uint8Array, _mimeType: string): Promise
     await win.loadURL(`data:text/html;base64,${Buffer.from(PAGE).toString('base64')}`);
     const b64 = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
     const run = win.webContents.executeJavaScript(`window.decodeTo16k(${JSON.stringify(b64)})`) as Promise<{ pcm: string; sampleRate: number } | { error: string }>;
-    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('decoding took too long')), DECODE_TIMEOUT_MS); });
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(t('main.audioDecode.tooSlow'))), DECODE_TIMEOUT_MS); });
     const out = await Promise.race([run, timeout]);
     // Chromium's own words ("Unable to decode audio data") say what went wrong well enough
     if ('error' in out) throw new Error(out.error);

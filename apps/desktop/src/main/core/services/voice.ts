@@ -21,6 +21,7 @@ import {
 import { speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { RpcError, errMsg } from '../util';
+import { t, tn } from '../i18n';
 import { durationMs, pcmToWav, resample, wavDecode } from '../audio/pcm';
 import { decodeOggOpus, encodeOggOpus } from '../audio/opus';
 import { VoiceModelsStore } from './voiceModels';
@@ -187,7 +188,7 @@ export class VoiceService {
 
   download(id: VoiceModelId): VoiceStatus {
     const { supported, speaks, reason } = this.runtime();
-    if (!speaks || (!supported && voiceModelInfo(id).kind === 'stt')) throw new RpcError('unsupported', reason ?? 'Voice is not available on this computer.');
+    if (!speaks || (!supported && voiceModelInfo(id).kind === 'stt')) throw new RpcError('unsupported', reason ?? t('main.voice.unavailable'));
     this.fetchModel(id);
     return this.status();
   }
@@ -198,9 +199,9 @@ export class VoiceService {
   }
 
   async remove(id: VoiceModelId): Promise<VoiceStatus> {
-    if (this.store.downloading(id)) throw new RpcError('busy', `${voiceModelInfo(id).name} is downloading: cancel the download first.`);
+    if (this.store.downloading(id)) throw new RpcError('busy', t('main.voice.downloading', { name: voiceModelInfo(id).name }));
     // both hosts stop below, so nothing may be running in either
-    if (this.busy.stt || this.busy.tts) throw new RpcError('busy', 'Voice is in use. Try again in a moment.');
+    if (this.busy.stt || this.busy.tts) throw new RpcError('busy', t('main.voice.inUse'));
     await this.store.settled(id);
     // the hosts keep the model's files open (Windows can't delete them then); they start again on the next use
     const engine = this.engineInstance;
@@ -228,13 +229,13 @@ export class VoiceService {
   async transcribe(o: TranscribeInput): Promise<TranscribeResult> {
     const rt = this.runtime();
     // it only reads aloud: no speech model to download, so no "download it" either
-    if (rt.speaks && !rt.supported) throw new RpcError('unsupported', rt.reason ?? 'This computer doesn’t hear speech.');
+    if (rt.speaks && !rt.supported) throw new RpcError('unsupported', rt.reason ?? t('main.voice.noHearing'));
     const model = rt.supported ? this.sttModel() : null;
-    if (!model) throw new RpcError('voice_not_ready', 'The speech model is not downloaded yet. Download it in Settings › Voice.');
+    if (!model) throw new RpcError('voice_not_ready', t('main.voice.speechModelMissing'));
     const pcm16 = await this.decode(o);
     const ms = durationMs(pcm16.length, VOICE_PCM_RATE);
     if (pcm16.length > VOICE_MAX_SECONDS * VOICE_PCM_RATE) {
-      throw new RpcError('invalid_params', `Recordings can be ${VOICE_MAX_SECONDS / 60} minutes long at most.`);
+      throw new RpcError('invalid_params', tn('main.voice.tooLong', VOICE_MAX_SECONDS / 60));
     }
     if (!pcm16.length) return { text: '', durationMs: 0 };
     const text = await this.running('stt', () => this.engine().transcribe({ pcm16, model, modelDir: this.store.dir(model), language: this.sttLanguage(model, o.language) }));
@@ -292,11 +293,11 @@ export class VoiceService {
   private runtime(): { supported: boolean; speaks: boolean; reason?: string } {
     const rt = this.ctx.deps.voiceRuntime;
     const none = (reason: string) => ({ supported: false, speaks: false, reason });
-    if (!rt) return none('Voice is not available in this build.');
+    if (!rt) return none(t('main.voice.notInBuild'));
     if ('error' in rt) return none(rt.error);
-    if (!existsSync(rt.addonPath)) return none('The speech runtime is missing from this build.');
+    if (!existsSync(rt.addonPath)) return none(t('main.voiceRuntime.runtimeMissing'));
     if (!this.ctx.deps.voiceEngine && !(this.ctx.paths.voiceHostPath && existsSync(this.ctx.paths.voiceHostPath))) {
-      return none('The speech runtime is missing from this build.');
+      return none(t('main.voiceRuntime.runtimeMissing'));
     }
     if (rt.speakOnly) return { supported: false, speaks: true, reason: rt.speakOnly };
     return { supported: true, speaks: true };
@@ -331,7 +332,7 @@ export class VoiceService {
     if (this.ctx.deps.voiceEngine) this.engineInstance = this.ctx.deps.voiceEngine;
     else if (rt && 'addonPath' in rt && this.ctx.paths.voiceHostPath) {
       this.engineInstance = new HostVoiceEngine({ hostPath: this.ctx.paths.voiceHostPath, addonPath: rt.addonPath, ...(rt.nodePath ? { execPath: rt.nodePath } : {}), log: this.ctx.log });
-    } else throw new RpcError('unsupported', 'Voice is not available on this computer.');
+    } else throw new RpcError('unsupported', t('main.voice.unavailable'));
     return this.engineInstance;
   }
 
@@ -360,11 +361,11 @@ export class VoiceService {
     if (!model && rt.speaks && !rt.supported) {
       // it fetches its own voice (`start`); one that failed then is asked for again now
       this.prepare();
-      throw new RpcError('voice_not_ready', 'The voice is still being set up on this computer. Try again in a minute.');
+      throw new RpcError('voice_not_ready', t('main.voice.settingUp'));
     }
-    if (!model) throw new RpcError('voice_not_ready', 'The voice model is not downloaded yet. Download it in Settings › Voice.');
+    if (!model) throw new RpcError('voice_not_ready', t('main.voice.voiceModelMissing'));
     const words = cutText(speechText(o.text), VOICE_SPEAK_MAX_CHARS);
-    if (!words) throw new RpcError('invalid_params', 'There are no words to read in that text.');
+    if (!words) throw new RpcError('invalid_params', t('main.voice.noWords'));
     const reads = voiceModelInfo(model).reads ?? ['en'];
     // a model that reads only some languages reads the rest as its first (Kokoro: English)
     const asked = o.language ?? speechLanguage(words, 'en');
@@ -398,17 +399,17 @@ export class VoiceService {
     const kept = this.converted.get(fileId);
     if (kept && this.ctx.s.files.getRecord(kept.id)) return kept;
     const rec = this.ctx.s.files.getRecord(fileId);
-    if (!rec || !existsSync(rec.storedPath)) throw new RpcError('not_found', 'That recording is no longer on this computer.');
+    if (!rec || !existsSync(rec.storedPath)) throw new RpcError('not_found', t('main.voice.recordingGone'));
     const bytes = new Uint8Array(readFileSync(rec.storedPath));
     if (bytes.byteLength > MAX_INPUT_BYTES) throw new RpcError('invalid_params', 'That recording is too large.');
     if (isWav(bytes) || /wav/i.test(rec.mimeType)) return this.ctx.s.files.toAttachment(rec);
-    const unreadable = (e: unknown) => new RpcError('invalid_params', `Could not read the recording: ${errMsg(e)}`);
+    const unreadable = (e: unknown) => new RpcError('invalid_params', t('main.voice.unreadable', { error: errMsg(e) }));
     let out: { pcm16: Int16Array; sampleRate: number };
     if (tag(bytes, 0) === 'OggS' || /ogg|opus/i.test(rec.mimeType)) {
       try { out = decodeOggOpus(bytes); } catch (e) { throw unreadable(e); }
     } else {
       const decodeAudio = this.ctx.deps.decodeAudio;
-      if (!decodeAudio) throw new RpcError('unsupported', 'Only WAV and OGG/Opus recordings can be converted here.');
+      if (!decodeAudio) throw new RpcError('unsupported', t('main.voice.convertFormats'));
       try { out = await decodeAudio(bytes, rec.mimeType || 'application/octet-stream'); } catch (e) { throw unreadable(e); }
     }
     const pcm = new Uint8Array(out.pcm16.buffer, out.pcm16.byteOffset, out.pcm16.byteLength);
@@ -421,7 +422,7 @@ export class VoiceService {
   private async decode(o: TranscribeInput): Promise<Int16Array> {
     const bytes = o.audio;
     if (bytes.byteLength > MAX_INPUT_BYTES) throw new RpcError('invalid_params', 'That recording is too large.');
-    const unreadable = (e: unknown) => new RpcError('invalid_params', `Could not read the recording: ${errMsg(e)}`);
+    const unreadable = (e: unknown) => new RpcError('invalid_params', t('main.voice.unreadable', { error: errMsg(e) }));
     if (o.format !== 'ogg' && (isWav(bytes) || /wav/i.test(o.mimeType ?? ''))) {
       let wav: ReturnType<typeof wavDecode>;
       try { wav = wavDecode(bytes); } catch (e) { throw unreadable(e); }
@@ -430,7 +431,7 @@ export class VoiceService {
     if (o.format === 'pcm16') {
       if (bytes.byteLength % 2) throw new RpcError('invalid_params', 'PCM audio must have an even number of bytes (16-bit samples).');
       if (bytes.byteLength / 2 > VOICE_MAX_SECONDS * VOICE_PCM_RATE) {
-        throw new RpcError('invalid_params', `Recordings can be ${VOICE_MAX_SECONDS / 60} minutes long at most.`);
+        throw new RpcError('invalid_params', tn('main.voice.tooLong', VOICE_MAX_SECONDS / 60));
       }
       // a view needs an even offset: a pooled Buffer's often isn't
       return bytes.byteOffset % 2 ? new Int16Array(bytes.slice().buffer) : new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
@@ -441,7 +442,7 @@ export class VoiceService {
       return resample(ogg.pcm16, ogg.sampleRate, VOICE_PCM_RATE);
     }
     const decodeAudio = this.ctx.deps.decodeAudio;
-    if (!decodeAudio) throw new RpcError('unsupported', 'Only PCM, WAV and OGG/Opus recordings can be read here.');
+    if (!decodeAudio) throw new RpcError('unsupported', t('main.voice.readFormats'));
     let out: { pcm16: Int16Array; sampleRate: number };
     try { out = await decodeAudio(bytes, o.mimeType ?? 'application/octet-stream'); } catch (e) { throw unreadable(e); }
     return resample(out.pcm16, out.sampleRate, VOICE_PCM_RATE);
@@ -482,15 +483,14 @@ const asWav = (r: Reading): SpeakResult => ({
 /** an engine's failure as what the client reads */
 function toRpcError(e: unknown, kind: 'stt' | 'tts'): RpcError {
   if (e instanceof RpcError) return e;
-  const what = kind === 'stt' ? 'hear the recording' : 'read that aloud';
   if (e instanceof VoiceEngineError) {
-    if (e.code === 'runtime-unavailable') return new RpcError('unavailable', 'The speech runtime could not start on this computer.', { detail: e.message });
+    if (e.code === 'runtime-unavailable') return new RpcError('unavailable', t('main.voice.runtimeFailed'), { detail: e.message });
     if (e.code === 'model-load-failed') {
-      return new RpcError('internal', `The ${kind === 'stt' ? 'speech' : 'voice'} model could not be loaded. Remove it in Settings › Voice and download it again.`, { detail: e.message });
+      return new RpcError('internal', t(kind === 'stt' ? 'main.voice.speechModelBroken' : 'main.voice.voiceModelBroken'), { detail: e.message });
     }
-    if (e.code === 'timeout') return new RpcError('internal', `It took too long to ${what}.`);
+    if (e.code === 'timeout') return new RpcError('internal', t(kind === 'stt' ? 'main.voice.hearTooSlow' : 'main.voice.readTooSlow'));
   }
-  return new RpcError('internal', `Could not ${what}: ${errMsg(e)}`);
+  return new RpcError('internal', t(kind === 'stt' ? 'main.voice.hearFailed' : 'main.voice.readFailed', { error: errMsg(e) }));
 }
 
 /** at most `max` characters, cut after a sentence or a word where it can */

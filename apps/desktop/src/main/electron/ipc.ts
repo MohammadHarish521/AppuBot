@@ -15,6 +15,7 @@ import { registerVoiceBarIpc } from './voiceBar';
 import { registerSupportChatIpc } from './supportChat';
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { copyBytes } from '../core/services/cloudFiles';
+import { t } from '../core/i18n';
 
 const SETTINGS_PANES = {
   accessibility: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
@@ -66,7 +67,7 @@ async function openInConsole(command: string): Promise<void> {
   // in a batch file `%` starts a variable: doubled, it stays a plain `%`
   const file = terminalScript('.cmd', `@echo off\r\n${command.replace(/%/g, '%%')}\r\ncmd /d /k\r\n`);
   const err = await shell.openPath(file);
-  if (err) throw new Error(`Could not open a console window: ${err}`);
+  if (err) throw new Error(t('main.terminal.consoleFailed', { error: err }));
 }
 
 /** Linux terminals and how each is told to run a program (it may be a script path only). */
@@ -101,7 +102,7 @@ function openInLinuxTerminal(command: string): Promise<void> {
       child.once('spawn', () => { child.unref(); resolve(); });
     });
   }
-  return Promise.reject(new Error(`No terminal app found. Run this in a terminal yourself: ${command}`));
+  return Promise.reject(new Error(t('main.terminal.none', { command })));
 }
 
 /** Windows and Linux: the page's background and the window buttons follow the light or dark theme. */
@@ -253,7 +254,7 @@ function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined
       }
       case 'open': {
         const p = files.cached(ref);
-        if (!p) throw new Error('That file isn’t on this computer yet');
+        if (!p) throw new Error(t('main.remoteFiles.notHere'));
         const err = await shell.openPath(p);
         if (err) throw new Error(err);
         return p;

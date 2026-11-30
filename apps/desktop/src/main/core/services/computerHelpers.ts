@@ -1,5 +1,6 @@
 /** Computer use's rules that need no backend: which actions need a window, how keys and apps are named on each OS, what an action reads as. */
 import type { ComputerAction } from '@appubot/protocol';
+import { en, interpolate, type MessageKey, type MessageParams } from '@appubot/chat-core';
 import { truncate } from '../util';
 
 /** Pointer actions a bot may only aim at an app window (background delivery keeps the user's mouse free). */
@@ -70,27 +71,38 @@ export const STEP_GAP: Partial<Record<ComputerAction['type'], number>> = {
 /** An action as the feed may show it: a Vault secret's text never leaves the step that types it. */
 export const masked = (a: ComputerAction): ComputerAction => (a.secret ? { ...a, text: '••••••' } : a);
 
-export function summarizeAction(a: ComputerAction): string {
-  const at = a.x !== undefined && a.y !== undefined ? ` at (${Math.round(a.x)}, ${Math.round(a.y)})` : '';
+/** An action in words: English for the bot's own log, `t` for the feed a person reads. */
+export function summarizeAction(a: ComputerAction, say: (key: MessageKey, params?: MessageParams) => string = inEnglish): string {
+  const done = (s: string) => (a.x !== undefined && a.y !== undefined ? say('main.action.at', { action: s, x: Math.round(a.x), y: Math.round(a.y) }) : s);
+  const app = (key: MessageKey, none: MessageKey) => (a.app ? say(key, { app: a.app }) : say(none));
   switch (a.type) {
-    case 'screenshot': return 'Took a screenshot';
-    case 'click': return `Clicked${at}`;
-    case 'double_click': return `Double-clicked${at}`;
-    case 'right_click': return `Right-clicked${at}`;
-    case 'move': return `Moved the pointer${at}`;
-    case 'drag': return `Dragged${at} to (${Math.round(a.toX ?? 0)}, ${Math.round(a.toY ?? 0)})`;
-    case 'type': return a.secret ? 'Typed a saved item from the Vault' : `Typed "${truncate(a.text ?? '', 40)}"`;
-    case 'key': case 'hotkey': return `Pressed ${a.key ?? ''}`;
-    case 'scroll': return `Scrolled ${String(parseDetail(a.detail).direction ?? 'down')}${at}`;
-    case 'open_app': return `Opened ${a.app ?? 'an app'}`;
-    case 'focus_window': return `Focused ${a.app ?? 'a window'}`;
-    case 'wait': return 'Waited';
-    case 'accessibility': return 'Read the accessibility tree';
-    case 'window': return `Looked at ${a.app ?? 'a window'}`;
-    case 'clipboard': return parseDetail(a.detail).op === 'write' ? 'Wrote the clipboard' : 'Read the clipboard';
-    default: return `Ran ${String(parseDetail(a.detail).cmd ?? a.type)}`;
+    case 'screenshot': return say('main.action.screenshot');
+    case 'click': return done(say('main.action.click'));
+    case 'double_click': return done(say('main.action.doubleClick'));
+    case 'right_click': return done(say('main.action.rightClick'));
+    case 'move': return done(say('main.action.move'));
+    case 'drag': {
+      const to = { toX: Math.round(a.toX ?? 0), toY: Math.round(a.toY ?? 0) };
+      return a.x !== undefined && a.y !== undefined ? say('main.action.dragFrom', { x: Math.round(a.x), y: Math.round(a.y), ...to }) : say('main.action.drag', to);
+    }
+    case 'type': return a.secret ? say('main.action.typedSecret') : say('main.action.typed', { text: truncate(a.text ?? '', 40) });
+    case 'key': case 'hotkey': return say('main.action.pressed', { key: a.key ?? '' });
+    case 'scroll': {
+      const direction = String(parseDetail(a.detail).direction ?? 'down');
+      const word = `main.action.dir.${direction}`;
+      return done(say('main.action.scrolled', { direction: word in en ? say(word as MessageKey) : direction }));
+    }
+    case 'open_app': return app('main.action.opened', 'main.action.openedApp');
+    case 'focus_window': return app('main.action.focused', 'main.action.focusedWindow');
+    case 'wait': return say('main.action.waited');
+    case 'accessibility': return say('main.action.accessibility');
+    case 'window': return app('main.action.lookedAt', 'main.action.lookedAtWindow');
+    case 'clipboard': return say(parseDetail(a.detail).op === 'write' ? 'main.action.clipboardWrite' : 'main.action.clipboardRead');
+    default: return say('main.action.ran', { cmd: String(parseDetail(a.detail).cmd ?? a.type) });
   }
 }
+
+const inEnglish = (key: MessageKey, params?: MessageParams): string => interpolate(en[key] ?? key, params);
 
 /**
  * Long edge of the screenshots the bot works from, sent losslessly. Current Claude models read up to 2576px / 3.75MP

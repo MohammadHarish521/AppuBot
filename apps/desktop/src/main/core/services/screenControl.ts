@@ -9,6 +9,7 @@
  */
 import { CONTROL_IDLE_MS, newId, type ScreenControl } from '@appubot/protocol';
 import { RpcError } from '../util';
+import { t } from '../i18n';
 
 export interface ControlHolder {
   key: string;
@@ -46,11 +47,11 @@ export class ScreenControlHolder {
    * it back, close their view, or it times out.
    */
   take(h: ControlHolder): ScreenControl {
-    if (this.held && this.held.key !== h.key) throw new RpcError('in_control', `${this.held.name} is in control of the screen right now. Watch until they give it back.`);
+    if (this.held && this.held.key !== h.key) throw new RpcError('in_control', t('main.screenControl.inControl', { name: this.held.name }));
     const now = this.now();
     this.held = this.held
       ? { ...this.held, name: h.name || this.held.name, expiresAt: now + this.idle }
-      : { key: h.key, id: newId('ctl'), name: h.name || 'Someone', via: h.via, since: now, expiresAt: now + this.idle };
+      : { key: h.key, id: newId('ctl'), name: h.name || t('main.handlers.someone'), via: h.via, since: now, expiresAt: now + this.idle };
     this.arm();
     this.emit();
     return this.current()!;

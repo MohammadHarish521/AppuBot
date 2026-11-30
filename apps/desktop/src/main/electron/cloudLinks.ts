@@ -9,6 +9,7 @@
 import { CLOUD_CHECKOUT_DONE_LINK, CLOUD_SIGNED_IN_LINK } from '@appubot/protocol';
 import { parseSignedInLink } from '@appubot/client';
 import type { Core } from '../core/app';
+import { t } from '../core/i18n';
 
 let core: Core | null = null;
 let waiting: string[] = [];
@@ -33,7 +34,7 @@ export function handleCloudLink(url: string, log: (m: string) => void = () => un
   if (isSignedIn) {
     const p = parseSignedInLink(url);
     const error = (() => { try { return new URL(url).searchParams.get('error') ?? undefined; } catch { return undefined; } })();
-    acc.finishSignIn(p ? { ...p } : { error: error ?? 'no code came back' }).then(
+    acc.finishSignIn(p ? { ...p } : { error: error ?? t('main.cloudLinks.noCode') }).then(
       () => log('cloud: signed in from the browser'),
       (e: unknown) => log(`cloud: sign-in link failed: ${e instanceof Error ? e.message : String(e)}`),
     );

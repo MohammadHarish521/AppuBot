@@ -45,7 +45,8 @@ export const ICON_STROKE = 1.8;
 /** Line width in CSS px of icons up to 24px, so they all read with one weight. */
 export const UI_LINE_PX = 1.5;
 
-export function createIcon(icon: IconSvgElement, displayName: string): IconComponent {
+/** `mirror`: an arrow that points the way the text reads, drawn flipped in right-to-left languages (index.css). */
+export function createIcon(icon: IconSvgElement, displayName: string, mirror = false): IconComponent {
   // one path wherever the strokes' styles allow, so a see-through colour lands once where they cross (iconParts.ts)
   const parts = mergeIconParts(icon as unknown as readonly IconPart[]);
   const C = forwardRef<SVGSVGElement, IconProps>(function HugeIcon(
@@ -71,6 +72,7 @@ export function createIcon(icon: IconSvgElement, displayName: string): IconCompo
         fill="none"
         color={color}
         aria-hidden={rest['aria-label'] ? undefined : true}
+        data-rtl-mirror={mirror || undefined}
         {...rest}
       >
         {/* as Hugeicons' own renderer does once a line width is given: every part stroked at that width */}
@@ -103,8 +105,8 @@ export const ChevronUp = createIcon(ArrowUp01Icon, 'ChevronUp');
 export const ChevronLeft = createIcon(ArrowLeft01Icon, 'ChevronLeft');
 export const ChevronRight = createIcon(ArrowRight01Icon, 'ChevronRight');
 export const ChevronsUpDown = createIcon(UnfoldMoreIcon, 'ChevronsUpDown');
-export const ArrowLeft = createIcon(ArrowLeft02Icon, 'ArrowLeft');
-export const ArrowRight = createIcon(ArrowRight02Icon, 'ArrowRight');
+export const ArrowLeft = createIcon(ArrowLeft02Icon, 'ArrowLeft', true);
+export const ArrowRight = createIcon(ArrowRight02Icon, 'ArrowRight', true);
 export const ArrowUp = createIcon(ArrowUp02Icon, 'ArrowUp');
 export const ArrowDown = createIcon(ArrowDown02Icon, 'ArrowDown');
 export const ExternalLink = createIcon(LinkSquare02Icon, 'ExternalLink');

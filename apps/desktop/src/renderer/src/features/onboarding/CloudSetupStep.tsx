@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { SETUP_COMPUTER, setupTrialTerms, withMachine } from '@appubot/chat-core';
+import { setupComputer, setupTrialTerms, withMachine } from '@appubot/chat-core';
 import { Check, Cloud, ExternalLink, type IconComponent } from '../../components/ui/icons';
 import { Icon, Spinner } from '../../components/ui';
-import { MACHINE, THIS_MACHINE } from '../../lib/platform';
 import { buyCloud, loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
-import { SOLD_OUT_TEXT } from '../cloud/names';
+import { soldOutText } from '../cloud/names';
+import { machineParams, useT } from '../../lib/i18n';
 import type { PlanPick } from './PlansStep';
 import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
@@ -49,12 +49,14 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
   onOwn: () => void;
   onBack: () => void;
 }) {
+  const t = useT();
+  const { thisMachine } = machineParams();
   const busy = useCloud((s) => s.busy);
   const waiting = stage.kind === 'loading' || stage.kind === 'sign-in' || stage.kind === 'making' || (stage.kind === 'plans' && !!pick);
   useEffect(() => {
     if (!waiting) return;
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void loadCloud(true); }, WATCH_MS);
-    return () => clearInterval(t);
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void loadCloud(true); }, WATCH_MS);
+    return () => clearInterval(timer);
   }, [waiting]);
 
   // it turned ready while this screen was waiting for it: open it
@@ -63,72 +65,72 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
   const ready = stage.kind === 'ready' ? stage : null;
   useEffect(() => {
     if (!ready || !waited.current) return;
-    const t = setTimeout(() => onOpen(ready.team), OPEN_AFTER_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => onOpen(ready.team), OPEN_AFTER_MS);
+    return () => clearTimeout(timer);
     // `onOpen` is the caller's latest; the computer is what this follows
   }, [ready?.team, ready?.name]);
 
-  const own = withMachine(SETUP_COMPUTER.own, MACHINE);
+  const own = withMachine(setupComputer().own, machineParams().machine);
   const useOwn = { title: own, onClick: onOwn };
   const screen = ((): Screen => {
     switch (stage.kind) {
       case 'loading':
-        return { mark: <Mark spin />, title: 'Reading your account', body: 'One moment.', second: useOwn };
+        return { mark: <Mark spin />, title: t('onboarding.cloud.loading'), body: t('onboarding.cloud.moment'), second: useOwn };
       case 'sign-in':
         return {
           mark: <Mark icon={ExternalLink} />,
-          title: 'Sign in in your browser',
-          body: 'The sign-in page is open in your browser. Sign in there and come back: this screen carries on by itself.',
-          primary: { title: 'Open the page again', loading: !!busy.signIn, onClick: () => void signInToCloud() },
+          title: t('onboarding.cloud.signIn'),
+          body: t('onboarding.cloud.signInBody'),
+          primary: { title: t('onboarding.cloud.signInAgain'), loading: !!busy.signIn, onClick: () => void signInToCloud() },
           second: useOwn,
         };
       case 'plans':
         return pick ? {
           mark: <Mark icon={ExternalLink} />,
-          title: 'Finish in your browser',
-          body: 'The checkout is open in your browser. Once it is done, your cloud computer is set up and this screen carries on by itself.',
+          title: t('onboarding.cloud.checkout'),
+          body: t('onboarding.cloud.checkoutBody'),
           // a code takes the trial's place: no trial terms to read
           ...(pick.code ? {} : { note: setupTrialTerms(trialDays, trialPrice) }),
-          primary: { title: 'Open the checkout again', loading: !!busy.checkout, onClick: () => void buyCloud(pick.plan, pick.interval, pick.members, pick.code) },
-          second: { title: 'Pick another plan', onClick: onPlans },
+          primary: { title: t('onboarding.cloud.checkoutAgain'), loading: !!busy.checkout, onClick: () => void buyCloud(pick.plan, pick.interval, pick.members, pick.code) },
+          second: { title: t('onboarding.cloud.otherPlan'), onClick: onPlans },
           quiet: true,
         } : {
           mark: <Mark icon={Cloud} tone="quiet" />,
-          title: 'No cloud computer here yet',
-          body: stage.invites.length ? 'This account has no cloud computer yet, but a team has invited you. The plans have it.' : 'This account has no cloud computer yet. Pick a plan to get one.',
-          primary: { title: 'See plans', onClick: onPlans },
+          title: t('onboarding.cloud.none'),
+          body: stage.invites.length ? t('onboarding.cloud.noneInvited') : t('onboarding.cloud.noneBody'),
+          primary: { title: t('onboarding.cloud.seePlans'), onClick: onPlans },
           second: useOwn,
         };
       case 'making':
         return {
           mark: <Mark spin />,
-          title: 'Setting up your cloud computer',
-          body: stage.line || 'This takes a few minutes.',
-          note: `You can wait here, or set up ${THIS_MACHINE} meanwhile: your cloud computer is in the sidebar’s computer menu once it is ready.`,
+          title: t('onboarding.cloud.making'),
+          body: stage.line || t('onboarding.cloud.makingBody'),
+          note: t('onboarding.cloud.makingNote', { thisMachine }),
           // paid for and on its way: this computer is as well, not instead
-          second: { title: `Set up ${THIS_MACHINE} meanwhile`, onClick: onOwn },
+          second: { title: t('onboarding.cloud.ownMeanwhile', { thisMachine }), onClick: onOwn },
         };
       case 'ready':
         return {
           mark: <Mark icon={Check} tone="success" />,
-          title: `${stage.name} is ready`,
-          body: `Your bots work there, day and night, with Claude included. You can set up ${THIS_MACHINE} too, any time, from the computer menu.`,
-          primary: { title: 'Open it', loading: opening, onClick: () => onOpen(stage.team) },
+          title: t('onboarding.cloud.ready', { name: stage.name }),
+          body: t('onboarding.cloud.readyBody', { thisMachine }),
+          primary: { title: t('onboarding.cloud.open'), loading: opening, onClick: () => onOpen(stage.team) },
         };
       case 'held':
         return {
           mark: <Mark icon={Cloud} tone="quiet" />,
           title: stage.label,
           body: stage.line,
-          note: 'Billing has what to do, in Settings once setup is done.',
-          primary: { title: `Set up ${THIS_MACHINE} for now`, onClick: onOwn },
+          note: t('onboarding.cloud.heldNote'),
+          primary: { title: t('onboarding.cloud.ownForNow', { thisMachine }), onClick: onOwn },
         };
       case 'sold-out':
         return {
           mark: <Mark icon={Cloud} tone="quiet" />,
-          title: 'Sold out for now',
-          body: SOLD_OUT_TEXT,
-          primary: { title: `Set up ${THIS_MACHINE}`, onClick: onOwn },
+          title: t('onboarding.cloud.soldOut'),
+          body: soldOutText(),
+          primary: { title: t('onboarding.cloud.own', { thisMachine }), onClick: onOwn },
         };
     }
   })();

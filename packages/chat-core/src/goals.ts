@@ -8,12 +8,13 @@ import { GOAL_TURNS_DEFAULT, type FormField, type Goal } from '@appubot/protocol
 /** What a goal's budget counts: a bot's turns in its chat, or the bots' messages in a group. */
 export type GoalUnit = 'turns' | 'messages';
 import { formatDuration } from './format';
+import { t, tn } from './i18n';
 
 /** A goal card's fields: the objective (the user may sharpen it) and how many turns it may take. */
 export function goalCardFields(objective: string, maxTurns = GOAL_TURNS_DEFAULT, unit: GoalUnit = 'turns'): FormField[] {
   return [
-    { id: 'objective', label: 'Goal', type: 'longtext', required: true, options: [], value: objective },
-    { id: 'turns', label: unit === 'messages' ? 'Messages between the bots, at most' : 'Turns at most', type: 'number', required: true, options: [], value: String(maxTurns), placeholder: String(maxTurns) },
+    { id: 'objective', label: t('shared.goal.field.goal'), type: 'longtext', required: true, options: [], value: objective },
+    { id: 'turns', label: unit === 'messages' ? t('shared.goal.field.messages') : t('shared.goal.field.turns'), type: 'number', required: true, options: [], value: String(maxTurns), placeholder: String(maxTurns) },
   ];
 }
 
@@ -37,13 +38,12 @@ export function goalPrompt(goal: Pick<Goal, 'objective' | 'turns' | 'maxTurns'>)
 /** The goal bar's status line: "Turn 3 of 20 · 4m", "Done", "Paused · out of turns"… */
 export function goalStatusLine(goal: Goal, now: number, unit: GoalUnit = 'turns'): string {
   const ran = formatDuration(Math.max(0, (goal.status === 'active' ? now : goal.updatedAt) - goal.startedAt));
-  const one = unit === 'messages' ? 'message' : 'turn';
-  const n = (k: number) => `${k} ${one}${k === 1 ? '' : 's'}`;
+  const count = tn(unit === 'messages' ? 'shared.goal.messages' : 'shared.goal.turns', goal.turns);
   switch (goal.status) {
-    case 'active': return unit === 'messages' ? `${goal.turns} of ${goal.maxTurns} messages · ${ran}` : `Turn ${Math.min(goal.turns + 1, goal.maxTurns)} of ${goal.maxTurns} · ${ran}`;
-    case 'paused': return `Paused after ${n(goal.turns)}${goal.note ? ` · ${goal.note}` : ''}`;
-    case 'done': return `Done in ${n(goal.turns)} · ${ran}`;
-    case 'blocked': return 'Needs you';
-    case 'stopped': return 'Stopped';
+    case 'active': return unit === 'messages' ? t('shared.goal.activeMessages', { count: goal.turns, max: goal.maxTurns, time: ran }) : t('shared.goal.activeTurns', { turn: Math.min(goal.turns + 1, goal.maxTurns), max: goal.maxTurns, time: ran });
+    case 'paused': return goal.note ? t('shared.goal.pausedNote', { count, note: goal.note }) : t('shared.goal.paused', { count });
+    case 'done': return t('shared.goal.done', { count, time: ran });
+    case 'blocked': return t('shared.goal.blocked');
+    case 'stopped': return t('shared.goal.stopped');
   }
 }

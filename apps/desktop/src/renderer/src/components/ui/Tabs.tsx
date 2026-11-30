@@ -55,7 +55,7 @@ export function Tabs<T extends string>({ items, value, onChange, className, size
             <span className="relative inline-flex items-center gap-1.5">
               {t.icon ? <Icon icon={t.icon} size={16} /> : null}
               {t.label && !iconOnly ? <span>{t.label}</span> : null}
-              {t.badge ? <span className="ml-0.5 rounded-full bg-accent px-1.5 text-[10px] leading-4 text-white tabular-nums">{t.badge}</span> : null}
+              {t.badge ? <span className="ms-0.5 rounded-full bg-accent px-1.5 text-[10px] leading-4 text-white tabular-nums">{t.badge}</span> : null}
             </span>
           </button>
         );

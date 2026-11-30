@@ -4,7 +4,8 @@ import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, intervalLabel, pe
 import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
-import { MACHINE } from '../../../lib/platform';
+import { machineParams, t, useT } from '../../../lib/i18n';
+import { Trans } from '../../../lib/Trans';
 import { ui } from '../../../lib/store';
 import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, useCloud } from '../../cloud/cloudAccount';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
@@ -15,7 +16,7 @@ import {
   cloudPhase, creditFact, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planMoveLabel, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase, type PaywallCard,
 } from '../../cloud/cloudView';
-import { YOUR_COMPUTER_CAP, exportOnlyText, teamComputerLong } from '../../cloud/names';
+import { exportOnlyText, teamComputerLong, yourComputerCap } from '../../cloud/names';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState } from './shared';
@@ -63,38 +64,39 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
 function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its trial until then */ trialEndsAt?: number; /** what the trial's days cost ("$1"), absent while they are free */ trialPrice?: string; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean }, now: number) {
+  const own = opts.team ? 'team' : 'own';
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
-  const whose = opts.team ? 'the team’s computer' : 'your computer';
   let band: ReactNode = null;
   let fact: Fact | null = null;
   switch (phase) {
     case 'past-due':
-      band = <Band tone="danger" action={fix('Update card')}>The last payment didn’t go through. {opts.pastDueEndsAt ? `Update the card by ${shortDate(opts.pastDueEndsAt, now)} to keep ${whose} running.` : `Update the card to keep ${whose} running.`}</Band>;
-      fact = { label: 'Payment', value: 'Didn’t go through', tone: 'danger', sub: opts.pastDueEndsAt ? `Pauses ${shortDate(opts.pastDueEndsAt, now)}` : 'Retrying' };
+      band = <Band tone="danger" action={fix(t('billing.updateCard'))}>{opts.pastDueEndsAt ? t(`billing.pastDue.${own}.by`, { date: shortDate(opts.pastDueEndsAt, now) }) : t(`billing.pastDue.${own}`)}</Band>;
+      fact = { label: t('billing.fact.payment'), value: t('billing.fact.paymentFailed'), tone: 'danger', sub: opts.pastDueEndsAt ? t('billing.fact.pausesOn', { date: shortDate(opts.pastDueEndsAt, now) }) : t('billing.fact.retrying') };
       break;
     case 'on-hold':
-      band = <Band tone="danger" action={fix('Update card')}>{opts.team ? 'The team’s computer' : 'Your computer'} is paused: the payment didn’t go through. {opts.team ? 'Its' : 'Your'} bots and files are kept {opts.exportUntil ? `until ${shortDate(opts.exportUntil, now)}` : `for ${keepDaysText(CLOUD_KEEP_DAYS)}`}, then deleted.</Band>;
-      fact = { label: 'Payment', value: 'On hold', tone: 'danger', sub: 'Paused until it’s paid' };
+      band = <Band tone="danger" action={fix(t('billing.updateCard'))}>{opts.exportUntil ? t(`billing.onHold.${own}.until`, { date: shortDate(opts.exportUntil, now) }) : t(`billing.onHold.${own}.for`, { days: keepDaysText(CLOUD_KEEP_DAYS) })}</Band>;
+      fact = { label: t('billing.fact.payment'), value: t('billing.fact.onHold'), tone: 'danger', sub: t('billing.fact.onHoldSub') };
       break;
     case 'ending':
-      band = <Band tone="warning" action={fix('Keep my plan')}>The {opts.plan} plan ends on {opts.periodEnd ? shortDate(opts.periodEnd, now) : 'the renewal'}. {opts.team ? 'Its' : 'Your'} bots and files are kept for {keepDaysText(CLOUD_ENDED_KEEP_DAYS)} after, then deleted.</Band>;
-      fact = { label: 'Ends on', value: opts.periodEnd ? shortDate(opts.periodEnd, now) : 'At the renewal', tone: 'warning', sub: 'No more charges' };
+      band = <Band tone="warning" action={fix(t('billing.keepMyPlan'))}>{opts.periodEnd ? t(`billing.ending.${own}`, { plan: opts.plan, date: shortDate(opts.periodEnd, now), days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) }) : t(`billing.ending.${own}.renewal`, { plan: opts.plan, days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) })}</Band>;
+      fact = { label: t('billing.fact.endsOn'), value: opts.periodEnd ? shortDate(opts.periodEnd, now) : t('billing.fact.atRenewal'), tone: 'warning', sub: t('billing.fact.noMoreCharges') };
       break;
     case 'export-only': case 'suspended':
       band = <Band tone="neutral">{phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now) : phaseWords(phase).line}</Band>;
       break;
     default:
       if (opts.scheduled?.length) {
-        band = <Band tone="neutral" action={opts.onKeep ? <Button size="xs" variant="outline" loading={opts.keepLoading} onClick={opts.onKeep}>Keep {opts.plan}</Button> : undefined}>{opts.scheduled.join('. ')}.</Band>;
+        band = <Band tone="neutral" action={opts.onKeep ? <Button size="xs" variant="outline" loading={opts.keepLoading} onClick={opts.onKeep}>{t('billing.keepPlan', { plan: opts.plan })}</Button> : undefined}>{opts.scheduled.join('. ')}.</Band>;
       }
       // on its trial: the plan's first charge the day it ends (a priced trial's days are paid already)
-      fact = opts.trialEndsAt ? { label: 'First charge', value: shortDate(opts.trialEndsAt, now), sub: opts.trialPrice ? 'Your plan starts then. Cancel before and nothing more is charged' : 'Free until then. Cancel before and you pay nothing' }
-        : opts.periodEnd ? { label: 'Next charge', value: shortDate(opts.periodEnd, now), sub: 'Renews by itself' } : null;
+      fact = opts.trialEndsAt ? { label: t('billing.fact.firstCharge'), value: shortDate(opts.trialEndsAt, now), sub: opts.trialPrice ? t('billing.fact.firstCharge.paid') : t('billing.fact.firstCharge.free') }
+        : opts.periodEnd ? { label: t('billing.fact.nextCharge'), value: shortDate(opts.periodEnd, now), sub: t('billing.fact.renews') } : null;
   }
   return { band, fact };
 }
 
 function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountView; phase: CloudPhase; onChange: () => void; onYearly: () => void }) {
+  const t = useT();
   const now = useNow();
   const busy = useCloud((s) => s.busy);
   const card = planCard(view, phase, now);
@@ -112,14 +114,14 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
     scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal,
   }, now);
   const facts: Fact[] = ended ? [] : [
-    { label: 'Price', value: price ? perText(price) : card.price || name, sub: sub.interval === 'yearly' ? 'Billed yearly' : <>Billed monthly{save ? <> · <QuietLink onClick={onYearly}>Save {save} yearly</QuietLink></> : null}</> },
+    { label: t('billing.fact.price'), value: price ? perText(price) : card.price || name, sub: sub.interval === 'yearly' ? t('billing.fact.billedYearly') : <>{t('billing.fact.billedMonthly')}{save ? <> · <QuietLink onClick={onYearly}>{t('billing.fact.saveYearly', { amount: save })}</QuietLink></> : null}</> },
     ...(fact ? [fact] : []),
-    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: 'Claude launch bonus', value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
+    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: t('billing.fact.launchBonus'), value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
   ];
   const menu: (MenuItem | 'separator')[] = ended ? [] : [
-    { label: 'Manage billing', icon: ExternalLink, onSelect: () => void openBilling() },
-    ...(save ? [{ label: `Switch to yearly (save ${save})`, onSelect: onYearly }] : []),
-    ...(phase !== 'ending' ? ['separator' as const, { label: 'Cancel plan', danger: true, onSelect: () => void openBilling() }] : []),
+    { label: t('billing.manage'), icon: ExternalLink, onSelect: () => void openBilling() },
+    ...(save ? [{ label: t('billing.switchYearlySave', { amount: save }), onSelect: onYearly }] : []),
+    ...(phase !== 'ending' ? ['separator' as const, { label: t('billing.cancelPlan'), danger: true, onSelect: () => void openBilling() }] : []),
   ];
   return (
     <PlanCardBox
@@ -131,11 +133,11 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
         {sub.interval === 'yearly' ? <Badge tone="accent">{intervalLabel(sub.interval)}</Badge> : null}
         <Badge tone={status.tone} dot>{status.label}</Badge>
       </>}
-      line={[YOUR_COMPUTER_CAP, card.shape].filter(Boolean).join(' · ')}
+      line={[yourComputerCap(), card.shape].filter(Boolean).join(' · ')}
       actions={ended ? null : (
         <>
-          {card.attention || phase === 'ending' ? null : <Button size="sm" variant="outline" onClick={onChange}>Change plan</Button>}
-          <MoreMenu items={menu} label="More for your plan" />
+          {card.attention || phase === 'ending' ? null : <Button size="sm" variant="outline" onClick={onChange}>{t('billing.changePlan')}</Button>}
+          <MoreMenu items={menu} label={t('billing.moreOwn')} />
         </>
       )}
       facts={facts}
@@ -144,21 +146,23 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
 }
 
 function FreePlanCard() {
+  const t = useT();
   return (
     <PlanCardBox
       tile={<MacTile size={44} />}
-      title="Free"
-      badges={<Badge>This {MACHINE}</Badge>}
-      line={`Your bots work while this ${MACHINE} is awake and AppuBot is open.`}
+      title={t('billing.free')}
+      badges={<Badge>{t('billing.free.badge', machineParams())}</Badge>}
+      line={t('billing.free.line', machineParams())}
     />
   );
 }
 
-function TeamPlanCard({ view, t, onChange, onSeats }: { view: CloudAccountView; t: CloudTeamView; onChange: () => void; onSeats: () => void }) {
+function TeamPlanCard({ view, entry, onChange, onSeats }: { view: CloudAccountView; entry: CloudTeamView; onChange: () => void; onSeats: () => void }) {
+  const t = useT();
   const now = useNow();
   const busy = useCloud((s) => s.busy);
-  const team = t.team;
-  const card = teamCard(view, t, now);
+  const team = entry.team;
+  const card = teamCard(view, entry, now);
   const plan = team.plan ? planName(view, team.plan) : '';
   if (!team.canManage) {
     return (
@@ -166,38 +170,38 @@ function TeamPlanCard({ view, t, onChange, onSeats }: { view: CloudAccountView; 
         tile={<CloudTile team={team.name} size={44} />}
         title={computerDisplayName({ team: team.name })}
         badges={plan ? <Badge>{plan}</Badge> : null}
-        line={`You’re a member · ${peopleText(team.members)} · its admins handle the plan and billing`}
-        actions={<Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>Open Team<Icon icon={ChevronRight} size={12} className="text-muted" /></Button>}
+        line={t('billing.team.memberLine', { people: peopleText(team.members) })}
+        actions={<Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>{t('billing.team.open')}<Icon icon={ChevronRight} size={12} className="text-muted" /></Button>}
       />
     );
   }
-  const tv = teamAsView(view, t);
+  const tv = teamAsView(view, entry);
   const phase = cloudPhase(tv);
   const sub = team.subscription;
   const trialPrice = trialPriceOf(view.catalog);
   const status = planStatus(phase, !!sub?.trialEndsAt, trialPrice);
   const free = seatsFree(team);
   const work = team.plan ? view.catalog?.work?.plans.find((p) => p.id === team.plan) : undefined;
-  const credit = t.computer?.credit;
+  const credit = entry.computer?.credit;
   const { band, fact } = phaseParts(phase, {
-    plan: plan || 'team', team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(trialPrice ? { trialPrice } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}),
+    plan: plan || t('billing.teamPlan'), team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(trialPrice ? { trialPrice } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}),
     scheduled: card.scheduled, onKeep: () => void cancelPlanChange(team.id), keepLoading: !!busy[busyKey('cancelPlanChange', team.id)], portalLoading: !!busy[busyKey('portal', team.id)],
   }, now);
   const price = card.price.replace(/ a (month|year)$/, ' / $1');
   const facts: Fact[] = team.plan ? [
-    { label: 'Price', value: price || plan, sub: seatsBreakdown(view, team) || (work ? '' : undefined) },
+    { label: t('billing.fact.price'), value: price || plan, sub: seatsBreakdown(view, team) || (work ? '' : undefined) },
     ...(team.seats ? [{
-      label: 'Seats', value: `${team.used} of ${team.seats} used`, meter: team.used / team.seats,
-      sub: <><QuietLink onClick={onSeats}>Change seats</QuietLink>{free ? ` · ${free} open` : ''}</>,
+      label: t('billing.fact.seats'), value: t('billing.fact.seatsUsed', { used: team.used, seats: team.seats }), meter: team.used / team.seats,
+      sub: <><QuietLink onClick={onSeats}>{t('billing.changeSeats')}</QuietLink>{free ? ` · ${t('billing.seatsOpen', { count: free })}` : ''}</>,
     } satisfies Fact] : []),
     ...(fact ? [fact] : []),
-    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: 'Claude launch bonus', value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
+    ...(credit ? [(() => { const c = creditFact(credit, now); return { label: t('billing.fact.launchBonus'), value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
   ] : [];
   const menu: (MenuItem | 'separator')[] = [
-    { label: 'Manage billing', icon: ExternalLink, onSelect: () => void openBilling(team.id) },
-    ...(team.plan && team.seats ? [{ label: 'Change seats', icon: Users, onSelect: onSeats }] : []),
-    { label: 'People and roles', onSelect: () => ui.openSettings('team') },
-    ...(team.plan && phase !== 'ending' ? ['separator' as const, { label: 'Cancel the team’s plan', danger: true, onSelect: () => void openBilling(team.id) }] : []),
+    { label: t('billing.manage'), icon: ExternalLink, onSelect: () => void openBilling(team.id) },
+    ...(team.plan && team.seats ? [{ label: t('billing.changeSeats'), icon: Users, onSelect: onSeats }] : []),
+    { label: t('billing.peopleRoles'), onSelect: () => ui.openSettings('team') },
+    ...(team.plan && phase !== 'ending' ? ['separator' as const, { label: t('billing.cancelTeamPlan'), danger: true, onSelect: () => void openBilling(team.id) }] : []),
   ];
   return (
     <PlanCardBox
@@ -209,11 +213,11 @@ function TeamPlanCard({ view, t, onChange, onSeats }: { view: CloudAccountView; 
         {team.interval === 'yearly' ? <Badge tone="accent">{intervalLabel(team.interval)}</Badge> : null}
         {team.plan ? <Badge tone={status.tone} dot>{status.label}</Badge> : null}
       </>}
-      line={`${teamComputerLong(team.name)} · you’re an admin`}
+      line={t('billing.team.adminLine', { computer: teamComputerLong(team.name) })}
       actions={(
         <>
-          {team.plan && !card.attention && phase !== 'ending' ? <Button size="sm" variant="outline" onClick={onChange}>Change plan</Button> : null}
-          <MoreMenu items={menu} label={`More for ${computerDisplayName({ team: team.name })}`} />
+          {team.plan && !card.attention && phase !== 'ending' ? <Button size="sm" variant="outline" onClick={onChange}>{t('billing.changePlan')}</Button> : null}
+          <MoreMenu items={menu} label={t('billing.moreFor', { name: computerDisplayName({ team: team.name }) })} />
         </>
       )}
       facts={facts}
@@ -223,33 +227,34 @@ function TeamPlanCard({ view, t, onChange, onSeats }: { view: CloudAccountView; 
 
 /** The cards for a plan being changed (or a new team): opened from a card's Change plan or Start a team. */
 function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccountView; chooser: NonNullable<Chooser>; onClose: () => void; onPending: (p: Pending) => void }) {
+  const t = useT();
   const sub = view.account?.subscription;
-  const t = chooser.kind === 'team' ? (view.teams ?? []).find((x) => x.team.id === chooser.team) : undefined;
-  const seats = t?.team.seats ?? t?.team.used;
+  const entry = chooser.kind === 'team' ? (view.teams ?? []).find((x) => x.team.id === chooser.team) : undefined;
+  const seats = entry?.team.seats ?? entry?.team.used;
   const current: CurrentPlan | undefined = chooser.kind === 'own' && sub ? { plan: sub.plan, interval: sub.interval }
-    : t?.team.plan ? { plan: t.team.plan, interval: t.team.interval ?? 'monthly', ...(seats ? { seats } : {}) } : undefined;
+    : entry?.team.plan ? { plan: entry.team.plan, interval: entry.team.interval ?? 'monthly', ...(seats ? { seats } : {}) } : undefined;
   const choice = usePlanChoice({ kind: chooser.kind === 'own' ? 'personal' : 'work', ...(current ? { interval: current.interval } : {}), ...(seats ? { members: seats } : {}) });
   const [asking, setAsking] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const title = chooser.kind === 'own' ? 'Change your plan' : chooser.kind === 'team' ? `Change ${t?.team.name ?? 'the team'}’s plan` : 'Start a team';
-  const used = t?.team.used ?? 0;
-  const blocked = t && choice.members < used ? `${peopleText(used)} are on ${t.team.name} or invited: remove someone in Settings › Team first.` : undefined;
+  const title = chooser.kind === 'own' ? t('billing.chooser.own') : chooser.kind === 'team' ? (entry ? t('billing.chooser.team', { team: entry.team.name }) : t('billing.chooser.theTeam')) : t('billing.startTeam');
+  const used = entry?.team.used ?? 0;
+  const blocked = entry && choice.members < used ? t('billing.chooser.blocked', { people: peopleText(used), team: entry.team.name }) : undefined;
 
   const pick = async (c: PaywallCard, interval: CloudInterval, members: number) => {
     if (chooser.kind === 'new-team' || !current) { setAsking(c.id); await buyCloud(c.id, interval, members, code); setAsking(null); return; }
-    const team = t?.team.id;
+    const team = entry?.team.id;
     const order = (team ? view.catalog?.work?.plans : view.catalog?.plans)?.map((p) => p.id) ?? [];
     const move = planMove(order, current, { plan: c.id, interval, ...(team ? { seats: members } : {}) });
     setAsking(c.id);
     const preview = await previewPlanChange(c.id, interval, team, team ? members : undefined);
     setAsking(null);
     if (!preview) return;
-    const label = move === 'seats' ? `Change to ${peopleText(members)}` : planMoveLabel(move, c.name, interval);
-    onPending({ title: `${label}?`, confirm: label, preview, run: () => changePlan(c.id, interval, team, team ? members : undefined) });
+    const label = move === 'seats' ? t('billing.changeTo', { people: peopleText(members) }) : planMoveLabel(move, c.name, interval);
+    onPending({ title: t('billing.confirmTitle', { action: label }), confirm: label, preview, run: () => changePlan(c.id, interval, team, team ? members : undefined) });
   };
 
   return (
-    <Section id="billing-chooser" title={title} action={<Button size="icon-sm" variant="ghost" icon={X} aria-label="Close the plans" onClick={onClose} />}>
+    <Section id="billing-chooser" title={title} action={<Button size="icon-sm" variant="ghost" icon={X} aria-label={t('billing.closePlans')} onClick={onClose} />}>
       {view.catalog ? (
         <PlanCards
           view={view}
@@ -261,12 +266,13 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
           onPick={(c, i, m) => void pick(c, i, m)}
           {...(chooser.kind === 'new-team' ? { code: { value: code, onChange: setCode } } : {})}
         />
-      ) : <SettingsEmptyState>The plans show once AppuBot reaches its servers.</SettingsEmptyState>}
+      ) : <SettingsEmptyState>{t('billing.plansOffline')}</SettingsEmptyState>}
     </Section>
   );
 }
 
 export function BillingSection() {
+  const t = useT();
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
   const busy = useCloud((s) => s.busy);
@@ -279,7 +285,7 @@ export function BillingSection() {
   const [showPlans, setShowPlans] = useState(false);
   const [seatsFor, setSeatsFor] = useState<string | null>(null);
   useCloudRefresh();
-  if (supported === false) return <SettingsEmptyState>Update AppuBot to see your plan.</SettingsEmptyState>;
+  if (supported === false) return <SettingsEmptyState>{t('billing.updateApp')}</SettingsEmptyState>;
   if (!view) return <SectionLoading />;
 
   const phase = cloudPhase(view);
@@ -287,10 +293,10 @@ export function BillingSection() {
   const personal = view.signedIn && hasPersonalPlan(view) && !!sub;
   const live = personal && phase !== 'export-only' && phase !== 'suspended';
   const teams = view.signedIn ? (view.teams ?? []) : [];
-  const managed = teams.filter((t) => t.team.canManage && t.team.plan);
+  const managed = teams.filter((x) => x.team.canManage && x.team.plan);
   const invites = view.signedIn ? (view.account?.invites ?? []) : [];
   const email = view.account?.email;
-  const seatsTeam = teams.find((t) => t.team.id === seatsFor);
+  const seatsTeam = teams.find((x) => x.team.id === seatsFor);
   const cheapest = (view.catalog?.plans ?? []).map((p) => p.monthly).filter((p) => !!p).sort((a, b) => a!.amount - b!.amount)[0];
 
   const open = (c: NonNullable<Chooser>) => { setChooser(c); scrollTo('billing-chooser'); };
@@ -306,7 +312,7 @@ export function BillingSection() {
   const yearly = async () => {
     if (!sub) return;
     const preview = await previewPlanChange(sub.plan, 'yearly');
-    if (preview) setPending({ title: 'Switch to yearly?', confirm: 'Switch to yearly', preview, run: () => changePlan(sub.plan, 'yearly') });
+    if (preview) setPending({ title: t('billing.switchYearlyAsk'), confirm: t('billing.switchYearly'), preview, run: () => changePlan(sub.plan, 'yearly') });
   };
   const confirm = async () => {
     if (!pending) return;
@@ -320,11 +326,11 @@ export function BillingSection() {
 
   // the anchor the search and the switcher land on, whatever the group's title says
   const planGroup = (
-    <Section id={settingAnchorId(BILLING_PLAN_TITLE)} title={teams.length ? 'Your plans' : BILLING_PLAN_TITLE}>
+    <Section id={settingAnchorId(BILLING_PLAN_TITLE)} title={teams.length ? t('billing.yourPlans') : BILLING_PLAN_TITLE}>
       <div className="flex flex-col gap-3">
         {personal ? <OwnPlanCard view={view} phase={phase} onChange={() => open({ kind: 'own' })} onYearly={() => void yearly()} /> : <FreePlanCard />}
-        {teams.map((t) => (
-          <TeamPlanCard key={t.team.id} view={view} t={t} onChange={() => open({ kind: 'team', team: t.team.id })} onSeats={() => setSeatsFor(t.team.id)} />
+        {teams.map((x) => (
+          <TeamPlanCard key={x.team.id} view={view} entry={x} onChange={() => open({ kind: 'team', team: x.team.id })} onSeats={() => setSeatsFor(x.team.id)} />
         ))}
         {!view.signedIn ? <SettingsCard><CloudSignIn /></SettingsCard> : null}
       </div>
@@ -332,18 +338,18 @@ export function BillingSection() {
   );
 
   const plansGroup = plansOpen ? (
-    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? 'Start again' : 'Get your AppuBot computer'} description="Your bots keep working 24/7 in the cloud, even when this computer sleeps.">
+    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? t('billing.startAgain') : t('billing.getComputer')} description={t('billing.getComputer.desc')}>
       {view.catalog ? (
         <PlanCards view={view} choice={choice} mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} code={{ value: code, onChange: setCode }} />
-      ) : <SettingsEmptyState>The plans show once AppuBot reaches its servers.</SettingsEmptyState>}
+      ) : <SettingsEmptyState>{t('billing.plansOffline')}</SettingsEmptyState>}
     </Section>
   ) : view.signedIn && !live ? (
     <div id={settingAnchorId(BILLING_PLANS_TITLE)} className="scroll-mt-24"><SettingsCard>
       <LinkRow
         lead={<CloudTile size={32} />}
-        title="Your own AppuBot computer"
-        description={`Bots of your own, running 24/7 in the cloud.${cheapest ? ` From ${cheapest.display} a month.` : ''}`}
-        action={<Button size="sm" variant="outline" onClick={() => setShowPlans(true)}>See plans</Button>}
+        title={t('billing.ownComputer')}
+        description={cheapest ? `${t('billing.ownComputer.desc')} ${t('billing.fromMonthly', { price: cheapest.display })}` : t('billing.ownComputer.desc')}
+        action={<Button size="sm" variant="outline" onClick={() => setShowPlans(true)}>{t('billing.seePlans')}</Button>}
       />
     </SettingsCard></div>
   ) : null;
@@ -361,35 +367,35 @@ export function BillingSection() {
       {freeFirst ? planGroup : plansGroup}
 
       {live || managed.length ? (
-        <Section title="Payments">
+        <Section title={t('billing.payments')}>
           <SettingsCard>
             {live ? (
               <>
                 <LinkRow
                   lead={<RowIcon><Icon icon={CreditCard} size={16} /></RowIcon>}
-                  title="Payment method"
-                  description="Change the card your plan is charged to"
-                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>Update</Button>}
+                  title={t('billing.paymentMethod')}
+                  description={t('billing.paymentMethod.desc')}
+                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>{t('billing.update')}</Button>}
                 />
                 <LinkRow
                   lead={<RowIcon><Icon icon={FileText} size={16} /></RowIcon>}
-                  title="Invoices and receipts"
-                  description="Every receipt, your billing address and tax ID"
-                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>View</Button>}
+                  title={t('billing.invoices')}
+                  description={t('billing.invoices.desc')}
+                  action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy.portal} onClick={() => void openBilling()}>{t('billing.view')}</Button>}
                 />
               </>
             ) : null}
-            {managed.map((t) => (
+            {managed.map((x) => (
               <LinkRow
-                key={t.team.id}
-                lead={<TeamTile name={t.team.name} size={32} />}
-                title={`${t.team.name}’s payments`}
-                description="The team’s card, receipts, billing address and tax ID"
-                action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy[busyKey('portal', t.team.id)]} onClick={() => void openBilling(t.team.id)}>Manage billing</Button>}
+                key={x.team.id}
+                lead={<TeamTile name={x.team.name} size={32} />}
+                title={t('billing.teamPayments', { team: x.team.name })}
+                description={t('billing.teamPayments.desc')}
+                action={<Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy[busyKey('portal', x.team.id)]} onClick={() => void openBilling(x.team.id)}>{t('billing.manage')}</Button>}
               />
             ))}
           </SettingsCard>
-          <p className="-mt-1 text-note leading-5 text-muted">Payments are handled by Dodo Payments; these open its secure page in your browser.</p>
+          <p className="-mt-1 text-note leading-5 text-muted">{t('billing.paymentsNote')}</p>
         </Section>
       ) : null}
 
@@ -398,14 +404,12 @@ export function BillingSection() {
           <SettingsCard>
             <LinkRow
               lead={<RowIcon><Icon icon={Users} size={16} /></RowIcon>}
-              title={teams.length ? 'Start another team' : 'Start a team'}
-              description={teams.length
-                ? `A separate computer with its own people, bots and bill. Your teams stay as they are.${workFrom(view)}`
-                : `One computer for your team, shared bots, roles and one bill.${workFrom(view)}`}
-              action={<Button size="sm" variant="outline" onClick={startTeam}>See Work plans</Button>}
+              title={teams.length ? t('billing.startAnother') : t('billing.startTeam')}
+              description={(teams.length ? t('billing.startAnother.desc') : t('billing.startTeam.desc')) + workFrom(view)}
+              action={<Button size="sm" variant="outline" onClick={startTeam}>{t('billing.seeWork')}</Button>}
             />
           </SettingsCard>
-          {teams.length ? null : <p className="-mt-1 text-note leading-5 text-muted">Joining one? Ask its admin to invite {email ? <span className="text-fg-2">{email}</span> : 'your email'}.</p>}
+          {teams.length ? null : <p className="-mt-1 text-note leading-5 text-muted">{email ? <Trans k="billing.joinTeam" params={{ email: <span className="text-fg-2">{email}</span> }} /> : t('billing.joinTeam.noEmail')}</p>}
         </Section>
       ) : null}
 
@@ -418,8 +422,8 @@ export function BillingSection() {
         description={pending ? changeWords(pending.preview, now) : ''}
         footer={(
           <>
-            <Button variant="ghost" onClick={() => setPending(null)}>Cancel</Button>
-            <Button variant="primary" loading={Object.keys(busy).some((k) => k.startsWith('changePlan'))} onClick={() => void confirm()}>{pending?.confirm ?? 'Confirm'}</Button>
+            <Button variant="ghost" onClick={() => setPending(null)}>{t('common.cancel')}</Button>
+            <Button variant="primary" loading={Object.keys(busy).some((k) => k.startsWith('changePlan'))} onClick={() => void confirm()}>{pending?.confirm ?? t('billing.confirm')}</Button>
           </>
         )}
       />
@@ -430,13 +434,13 @@ export function BillingSection() {
 /** " From $29 a month." for Start a team ('' without the catalog) */
 function workFrom(view: CloudAccountView): string {
   const p = (view.catalog?.work?.plans ?? []).map((w) => w.base.monthly).filter((x) => !!x).sort((a, b) => a!.amount - b!.amount)[0];
-  return p ? ` From ${p.display} a month.` : '';
+  return p ? ` ${t('billing.fromMonthly', { price: p.display })}` : '';
 }
 
 /** "$30 is charged now, less what's left of this period. From then on: $89 a month." / "It changes on 5 Dec. …" */
 function changeWords(p: CloudPlanChangePreview, now: number): string {
   const when = p.when === 'immediate'
-    ? (p.chargeNow ? `${p.chargeNow.display} is charged now, less what’s left of this period.` : 'It applies now.')
-    : `It changes on ${shortDate(p.effectiveAt, now)}; until then nothing changes.`;
-  return p.recurring ? `${when} From then on: ${priceText(p.recurring)}.` : when;
+    ? (p.chargeNow ? t('billing.change.chargeNow', { amount: p.chargeNow.display }) : t('billing.change.now'))
+    : t('billing.change.on', { date: shortDate(p.effectiveAt, now) });
+  return p.recurring ? `${when} ${t('billing.change.from', { price: priceText(p.recurring) })}` : when;
 }

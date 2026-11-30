@@ -10,7 +10,7 @@ import { Icon, Spinner, cn } from '../../components/ui';
  * A one-line notice above the composer: the composer's surface and shape (a rounded rectangle, never a pill: the
  * owner's call, 2026-11-15), its corner following its button's (8px + the 6px around it); add the row's own layout.
  */
-export const NOTICE_LINE = 'chat-composer-surface ab-pill squircle mb-1.5 flex min-h-10 min-w-0 items-center gap-2 rounded-pop py-1.5 pr-1.5 pl-3.5 text-ui';
+export const NOTICE_LINE = 'chat-composer-surface ab-pill squircle mb-1.5 flex min-h-10 min-w-0 items-center gap-2 rounded-pop py-1.5 pe-1.5 ps-3.5 text-ui';
 
 /** What a notice's dot says: `attention` something to do, `danger` something wrong; none for plain news. */
 export type NoticeTone = 'attention' | 'danger';
@@ -33,7 +33,7 @@ export function NoticeCard({ icon, tone, spinning, title, detail, children }: {
       <span className="ab-pill relative flex size-9 shrink-0 items-center justify-center rounded-control-lg bg-surface-2 text-muted">
         {spinning ? <Spinner size={16} /> : <Icon icon={icon} size={17} />}
         {tone ? (
-          <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[color:var(--ab-content)]', DOT[tone])} />
+          <span aria-hidden className={cn('absolute -top-0.5 -end-0.5 size-2 rounded-full ring-2 ring-[color:var(--ab-content)]', DOT[tone])} />
         ) : null}
       </span>
       <div className="min-w-0 flex-1">

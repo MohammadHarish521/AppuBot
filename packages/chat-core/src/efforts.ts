@@ -5,7 +5,8 @@
  * one, earlier) last reported for the same agent and model stand in, so the picker keeps its slider instead of
  * "Set by the model". A model that has never reported any (Haiku has none) still shows none.
  */
-import type { Thread } from '@appubot/protocol';
+import { effortSteps, type EffortSteps, type Thread } from '@appubot/protocol';
+import { en, t, type MessageKey } from './i18n';
 
 type EffortList = Thread['efforts'];
 type Known = Pick<Thread, 'providerId' | 'modelId' | 'efforts' | 'updatedAt'>;
@@ -32,6 +33,18 @@ export function effortsFor(thread: Known, threads: readonly Known[]): EffortList
   noteEfforts(threads);
   if (thread.efforts.length >= 2) return thread.efforts;
   return seen.get(keyOf(thread.providerId, thread.modelId)) ?? thread.efforts;
+}
+
+/** An effort level in the app's language: the levels every agent shares translated, an agent's own level kept as it is. */
+export function effortText<L extends { id: string; name: string }>(l: L): L {
+  const key = `shared.effort.${l.id}`;
+  return key in en ? { ...l, name: t(key as MessageKey) } : l;
+}
+
+/** `effortSteps` with its levels named in the app's language (`effortText`). */
+export function shownEffortSteps(...args: Parameters<typeof effortSteps>): EffortSteps {
+  const steps = effortSteps(...args);
+  return { ...steps, levels: steps.levels.map(effortText) };
 }
 
 /** For tests. */

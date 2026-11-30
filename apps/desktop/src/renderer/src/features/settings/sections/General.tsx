@@ -4,7 +4,7 @@ import { Button, Select, Switch } from '../../../components/ui';
 import { call } from '../../../lib/actions';
 import { getState, macSettingsOf, setState, useStore } from '../../../lib/store';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
-import { IS_MAC, PLATFORM, THIS_MACHINE } from '../../../lib/platform';
+import { IS_MAC, PLATFORM } from '../../../lib/platform';
 import { LOCALES, localeInfo, machineParams, setLanguage, systemLocale, useLanguageSetting, useT, type LanguageSetting } from '../../../lib/i18n';
 import { ModelPicker } from '../../providers/ModelPicker';
 import { PermissionPicker } from '../../providers/PermissionPicker';
@@ -45,11 +45,12 @@ function LanguageGroup() {
 /** the Mac's password prompt may stay up a while: don't call it failed (and let a second click in) after the usual minute */
 const PASSWORD_WAIT_MS = 15 * 60_000;
 
+/** what lid mode is waiting for, as keys */
 const LID_STATUS: Partial<Record<PowerStatus['lidClosed'], string>> = {
   // only macOS has a setup step (its sudoers rule); Linux reports `setup` when there is no systemd-logind to ask
-  setup: IS_MAC ? 'Needs the Mac’s password once to finish setting up.' : 'Needs systemd-logind, which this computer doesn’t have.',
-  'paused-battery': 'Paused: the battery is low. It resumes on power or above 20%.',
-  'paused-heat': 'Paused while the Mac is running hot.',
+  setup: IS_MAC ? 'prefs.general.lid.setup.mac' : 'prefs.general.lid.setup.linux',
+  'paused-battery': 'prefs.general.lid.pausedBattery',
+  'paused-heat': 'prefs.general.lid.pausedHeat',
 };
 
 /**
@@ -64,13 +65,14 @@ function PowerGroup({ settings }: { settings: Settings }) {
   const status = useStore((s) => s.system?.power);
   const [busy, setBusy] = useState(false);
   const lid = settings.power.keepAwake && settings.power.lidClosed;
-  const note = status?.lidClosed === 'error' ? status.error : status ? LID_STATUS[status.lidClosed] : undefined;
+  const noteKey = status ? LID_STATUS[status.lidClosed] : undefined;
+  const note = status?.lidClosed === 'error' ? status.error : noteKey ? t(noteKey) : undefined;
 
   // through power.setLidClosed, not settings.update: the first time it asks for the Mac's password
   const setLid = async (on: boolean, forgetRule?: boolean) => {
     setBusy(true);
     const res = await call('power.setLidClosed', { on, ...(forgetRule ? { forgetRule } : {}) }, {
-      errorTitle: on ? `Could not keep ${THIS_MACHINE} awake with the lid closed` : 'Could not change this',
+      errorTitle: on ? t('prefs.general.lid.failed', machineParams()) : t('prefs.general.lid.changeFailed'),
       timeoutMs: PASSWORD_WAIT_MS,
     });
     if (res) setState((s) => (s.system ? { system: { ...s.system, power: res } } : {}));

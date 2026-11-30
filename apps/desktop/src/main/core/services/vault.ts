@@ -12,14 +12,13 @@ import {
   ENV_NAME, VAULT_SECRETS, VaultContactSchema, cardBrand, computerUseSupported, newId,
   type MethodParams, type MethodResult, type QuestionForm, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField,
 } from '@appubot/protocol';
-import { VAULT_CONTACT_FIELDS, VAULT_FORM_WHAT, cleanFormValues, formProblems, vaultAnswerText, vaultFormFields } from '@appubot/chat-core';
+import { VAULT_CONTACT_FIELDS, cleanFormValues, formEyebrow, formProblems, vaultAnswerText, vaultFormFields } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
+import { t } from '../i18n';
 
 const FILE = 'vault.json';
-const ALLOW = 'Allow';
-const DONT_ALLOW = "Don't allow";
 
 /** A saved secret: sealed by the keychain (`enc`), else as typed (the file is this user's only). */
 interface Sealed { v: string; enc?: boolean }
@@ -88,12 +87,12 @@ export class VaultService {
     const all = this.read(scope);
     const prev = p.id ? all.find((i) => i.id === p.id) : undefined;
     if (p.id && !prev) throw notFound('Vault item', p.id);
-    if (prev && prev.kind !== p.kind) throw new RpcError('invalid_params', 'An item’s kind can’t change: make a new one.');
+    if (prev && prev.kind !== p.kind) throw new RpcError('invalid_params', t('main.vault.kindFixed'));
     const kind = p.kind;
     if (kind === 'apiKey') {
       const env = (p.envName ?? '').trim();
-      if (!ENV_NAME.test(env)) throw new RpcError('invalid_params', 'Give the key a variable name, like OPENAI_API_KEY.');
-      if (all.some((i) => i.id !== prev?.id && i.kind === 'apiKey' && i.envName === env)) throw new RpcError('invalid_params', `Another key already uses ${env}.`);
+      if (!ENV_NAME.test(env)) throw new RpcError('invalid_params', t('main.vault.envName', { example: 'OPENAI_API_KEY' }));
+      if (all.some((i) => i.id !== prev?.id && i.kind === 'apiKey' && i.envName === env)) throw new RpcError('invalid_params', t('main.vault.envTaken', { name: env }));
     }
     const secrets: StoredItem['secrets'] = { ...(prev?.secrets ?? {}) };
     for (const f of VAULT_SECRETS[kind]) {
@@ -103,8 +102,8 @@ export class VaultService {
       if (!clean) delete secrets[f];
       else secrets[f] = this.seal(clean);
     }
-    if (kind === 'card' && secrets.number && !/^\d{12,19}$/.test(this.open(secrets.number))) throw new RpcError('invalid_params', 'A card number has 12 to 19 digits.');
-    if (kind === 'card' && p.expiry && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(p.expiry.trim())) throw new RpcError('invalid_params', 'Write the expiry date as MM/YY.');
+    if (kind === 'card' && secrets.number && !/^\d{12,19}$/.test(this.open(secrets.number))) throw new RpcError('invalid_params', t('main.vault.cardDigits'));
+    if (kind === 'card' && p.expiry && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(p.expiry.trim())) throw new RpcError('invalid_params', t('main.vault.expiry'));
     const now = Date.now();
     const next: StoredItem = {
       id: prev?.id ?? newId('vlt'), kind, name: p.name.trim(),
@@ -134,7 +133,7 @@ export class VaultService {
     try {
       list.forEach((p, i) => {
         try { out.push(this.save(p, scope)); } catch (e) {
-          throw new RpcError(e instanceof RpcError ? e.code : 'invalid_params', `Item ${i + 1} (“${p.name}”): ${errMsg(e)}`);
+          throw new RpcError(e instanceof RpcError ? e.code : 'invalid_params', t('main.vault.itemError', { n: i + 1, name: p.name, error: errMsg(e) }));
         }
       });
     } catch (e) {
@@ -159,7 +158,7 @@ export class VaultService {
   reveal(id: string, field: VaultSecretField, scope = ''): { value: string } {
     const item = this.require(id, scope);
     const s = item.secrets[field];
-    if (!s) throw new RpcError('not_found', 'Nothing is saved there.');
+    if (!s) throw new RpcError('not_found', t('main.vault.nothingSaved'));
     return { value: this.open(s) };
   }
 
@@ -184,9 +183,12 @@ export class VaultService {
     const what = FIELD_NAME[p.field] ?? p.field;
     const computer = await this.ctx.s.screens.forThread(a.threadId);
     if (got.secret) {
-      const where = computer.windowName(p.pid, p.windowId) ?? 'the window it is working in';
-      const site = item.kind === 'login' && item.site ? ` (saved for ${item.site})` : '';
-      await this.allowOnce(a, item, `Allow ${bot.name} to type your “${item.name}” ${what}${site} into ${where}? ${bot.name} won't see it.`);
+      const where = computer.windowName(p.pid, p.windowId) ?? t('main.vault.theWindow');
+      const field = FIELD_NAME[p.field] ? t(`main.vault.field.${p.field}`) : p.field;
+      const question = item.kind === 'login' && item.site
+        ? t('main.vault.allowTypeSite', { bot: bot.name, item: item.name, field, site: item.site, where })
+        : t('main.vault.allowType', { bot: bot.name, item: item.name, field, where });
+      await this.allowOnce(a, item, question);
     }
     const r = await computer.typeSecret({ type: 'type', text: got.value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId);
     if (!r.ok) return { ok: false, text: `Couldn't type the ${what}: ${r.text ?? 'it failed'}` };
@@ -198,7 +200,7 @@ export class VaultService {
     const bot = this.ctx.s.bots.require(a.botId);
     const item = this.require(id, this.scopeOfBot(a));
     if (item.kind !== 'apiKey' || !item.secrets.key) throw new RpcError('invalid_params', `“${item.name}” is not an API key.`);
-    await this.allowOnce(a, item, `Allow ${bot.name} to use your “${item.name}” key (${item.envName})? It goes in a private file ${bot.name} reads, not in the chat.`);
+    await this.allowOnce(a, item, t('main.vault.allowKey', { bot: bot.name, item: item.name, env: item.envName ?? '' }));
     let value: string;
     try { value = this.open(item.secrets.key); } catch (e) { throw new RpcError('unavailable', `Couldn't unlock “${item.name}”: ${errMsg(e)}`); }
     const path = this.keysFile(bot.id);
@@ -223,11 +225,11 @@ export class VaultService {
       vault: { kind: p.kind, ...(p.reason?.trim() ? { reason: p.reason.trim() } : {}), saved: saved.slice(0, 50).map((i) => ({ id: i.id, name: i.name, detail: itemDetail(i) })) },
     };
     let picked = false;
-    const question = `${bot.name} needs ${VAULT_FORM_WHAT[p.kind]}: “${p.name.trim()}”`;
+    const question = t('main.vault.question', { needs: formEyebrow(form, bot.name, false), item: p.name.trim() });
     const o = await this.ctx.s.agentBridge.open(a, { question, options: [], form }, p.timeoutSec ?? 900, (sub) => {
       if (sub.savedId) {
         const item = this.require(sub.savedId, scope);
-        if (item.kind !== p.kind) throw new RpcError('invalid_params', `“${item.name}” is not ${VAULT_FORM_WHAT[p.kind]}.`);
+        if (item.kind !== p.kind) throw new RpcError('invalid_params', t(`main.vault.notKind.${p.kind}`, { name: item.name }));
         this.allow(a.threadId, item.id);
         picked = true;
         return { answer: vaultAnswerText('picked', item.name), savedId: item.id };
@@ -239,7 +241,7 @@ export class VaultService {
       const secrets = Object.fromEntries(VAULT_SECRETS[p.kind].map((f) => [f, typeof values[f] === 'string' ? values[f] : undefined]).filter(([, v]) => v));
       // secrets are typed in only on the computer and the owner's own devices (as `vault.save`'s; `checkRole`)
       if (Object.keys(secrets).length && sub.role !== 'owner') {
-        throw new RpcError('forbidden', 'Passwords, card numbers and keys can only be added on your computer: fill this card in there, or pick one already saved.');
+        throw new RpcError('forbidden', t('main.vault.secretsOnComputer'));
       }
       const text = (id: string) => (typeof values[id] === 'string' ? (values[id] as string) : undefined);
       const contact = p.kind === 'contact' ? Object.fromEntries(VAULT_CONTACT_FIELDS.map((k) => [k, text(k) ?? ''])) : undefined;
@@ -267,8 +269,9 @@ export class VaultService {
 
   private async allowOnce(a: AgentContext, item: StoredItem, question: string): Promise<void> {
     if (this.allowed.get(a.threadId)?.has(item.id)) return;
-    const { answer } = await this.ctx.s.agentBridge.ask(a, question, [DONT_ALLOW, ALLOW], 600);
-    if (answer?.trim().toLowerCase() !== ALLOW.toLowerCase()) {
+    const allow = t('main.vault.allow');
+    const { answer } = await this.ctx.s.agentBridge.ask(a, question, [t('main.vault.dontAllow'), allow], 600);
+    if (answer?.trim().toLowerCase() !== allow.toLowerCase()) {
       throw new RpcError('forbidden', `${answer === null ? "The user didn't answer" : "The user didn't allow it"}, so “${item.name}” was not used. Don't ask them to type it into the chat.`);
     }
     this.allow(a.threadId, item.id);
@@ -363,7 +366,7 @@ export class VaultService {
     try {
       this.writePrivate(this.fileOf(scope), JSON.stringify({ v: 1, items }, null, 2));
     } catch (e) {
-      throw new RpcError('internal', `Could not save the Vault: ${errMsg(e)}`);
+      throw new RpcError('internal', t('main.vault.saveFailed', { error: errMsg(e) }));
     }
   }
 

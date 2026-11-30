@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Provider } from '@appubot/protocol';
-import { PROVIDER_MARKS, agentDisplayName, deviceSignIn, signsInHere, agentProfileLabel, genericModeId, permissionModeKind, providerInitials, providerLogin, providerLoginLine, providerMark, shownMode } from './providers';
+import { PROVIDER_MARKS, agentDisplayName, deviceSignIn, signsInHere, agentProfileLabel, genericModeId, permissionModeKind, providerInitials, providerLogin, providerLoginLine, providerMark, shownMode, modeText } from './providers';
+import { effortText, shownEffortSteps } from './efforts';
+import { addTranslations, setLocale } from './i18n';
+import { TRANSLATIONS } from './i18n/translations';
 
 type P = Pick<Provider, 'installed' | 'authStatus' | 'auth'>;
 const p = (x: Partial<P>): P => ({ installed: true, authStatus: 'unknown', ...x });
@@ -118,3 +121,19 @@ describe('signsInHere', () => {
     expect(signsInHere({ id: 'antigravity-acp' }, { id: 'oauth' })).toBe(false);
   });
 });
+
+describe('modeText and effortText', () => {
+  afterEach(() => setLocale('en'));
+
+  it('translates AppuBot’s own mode wording and effort levels, and keeps an agent’s own', () => {
+    addTranslations({ de: TRANSLATIONS.de });
+    setLocale('de');
+    expect(modeText({ id: 'bypassPermissions', name: 'Full access', description: 'Runs every action without asking, with full access to your computer' }))
+      .toEqual({ id: 'bypassPermissions', name: 'Voller Zugriff', description: 'Führt jede Aktion ohne Rückfrage aus, mit vollem Zugriff auf deinen Computer' });
+    expect(modeText({ id: 'plan', name: 'Plan', description: 'Plans first' })).toEqual({ id: 'plan', name: 'Plan', description: 'Plans first' });
+    expect(effortText({ id: 'medium', name: 'Medium' }).name).toBe('Mittel');
+    expect(effortText({ id: 'turbo', name: 'Turbo' }).name).toBe('Turbo');
+    expect(shownEffortSteps('claude-code', 'claude-opus-4-5', []).levels.map((l) => l.name)).toEqual(['Niedrig', 'Mittel', 'Hoch']);
+  });
+});
+

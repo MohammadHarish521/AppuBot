@@ -16,11 +16,12 @@ import { activeVoiceRoute, useMacVoice } from './macVoice';
 import { macReadiness } from './voiceRoute';
 import { VoiceOrb } from './VoiceOrb';
 import { useVoiceConversation, type VoicePhase } from './useVoiceConversation';
+import { useT } from '../../lib/i18n';
 
-const STATUS: Record<VoicePhase, string> = {
-  starting: 'Connecting…', listening: 'Listening', transcribing: 'Thinking', thinking: 'Thinking',
-  speaking: 'Speaking', offline: 'Reconnecting…', error: 'Voice stopped',
-};
+const STATUS = {
+  starting: 'voice.status.connecting', listening: 'voice.status.listening', transcribing: 'chat.tool.thinking', thinking: 'chat.tool.thinking',
+  speaking: 'voice.status.speaking', offline: 'common.reconnecting', error: 'voice.status.stopped',
+} as const satisfies Record<VoicePhase, string>;
 
 /** the end of a long caption: two lines show what was said last */
 const tail = (text: string, max = 150) => (text.length > max ? `…${text.slice(text.length - max).replace(/^\S*\s/, '')}` : text);
@@ -50,6 +51,7 @@ function Round({ label, onClick, disabled, className, children }: {
 
 
 export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionRequest[] }) {
+  const t = useT();
   const v = useVoiceConversation();
   const reduce = useReducedMotion();
   const screenModels = useStore(useShallow((s) => readiness(s.voice, s.settings)));
@@ -66,14 +68,14 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
     : v.phase === 'listening' || v.phase === 'transcribing' || v.phase === 'thinking' ? v.heard : '';
 
   return (
-    <section role="region" aria-label={`Voice conversation with ${bot.name}`} className="relative flex min-h-0 flex-1 flex-col items-center gap-4 px-5 pt-2 pb-6">
+    <section role="region" aria-label={t('voice.view.label', { name: bot.name })} className="relative flex min-h-0 flex-1 flex-col items-center gap-4 px-5 pt-2 pb-6">
       {/* the orb and its captions, one group centred in the space above the controls (the captions keep their room
           while empty, so the orb never moves) */}
       <div className="relative flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]" style={{ '--orb': 'max(120px, min(320px, 50cqh, 76cqw))' } as CSSProperties}>
         <div className="flex w-full flex-col items-center gap-6">
           <button
             type="button"
-            aria-label={speaking ? 'Interrupt' : undefined}
+            aria-label={speaking ? t('voice.view.interrupt') : undefined}
             aria-hidden={!speaking || undefined}
             tabIndex={speaking ? 0 : -1}
             onClick={() => { if (speaking) v.interrupt(); }}
@@ -85,8 +87,8 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
           <div className="flex h-[3.25rem] w-full flex-col items-center gap-2 text-center">
             {downloading !== null ? (
               <>
-                <p aria-live="polite" className="text-copy text-muted">Downloading voice models · {percent(downloading)}</p>
-                <div className="h-[3px] w-40 shrink-0 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Downloading voice models" aria-valuenow={Math.round(downloading * 100)} aria-valuemin={0} aria-valuemax={100}>
+                <p aria-live="polite" className="text-copy text-muted">{t('voice.view.downloading', { percent: percent(downloading) })}</p>
+                <div className="h-[3px] w-40 shrink-0 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label={t('voice.view.downloadingLabel')} aria-valuenow={Math.round(downloading * 100)} aria-valuemin={0} aria-valuemax={100}>
                   <div className="h-full rounded-full bg-fg/60 transition-[width] duration-300" style={{ width: percent(downloading) }} />
                 </div>
               </>
@@ -94,8 +96,8 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
             {v.phase === 'error' || v.error ? (
               <div className="flex max-w-[36rem] flex-col items-center justify-center gap-2">
                 {/* two lines, not one: the message is often what to do (where to allow the microphone) */}
-                <p role="alert" className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? STATUS.error}>{v.error ?? STATUS.error}</p>
-                {v.phase === 'error' ? <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>Retry</Button> : null}
+                <p role="alert" className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
+                {v.phase === 'error' ? <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('voice.view.retry')}</Button> : null}
               </div>
             ) : null}
             {/* two lines, cross-fading as they change */}
@@ -125,18 +127,18 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
           </div>
         ) : null}
         <p className={cn('h-4 text-note text-muted/80 transition-opacity duration-200', speaking ? 'opacity-100' : 'opacity-0')} aria-hidden={!speaking}>
-          Tap to interrupt
+          {t('voice.view.tapToInterrupt')}
         </p>
         <div className="flex items-center justify-center gap-5">
           <Round
-            label={v.muted ? 'Unmute' : 'Mute'}
+            label={v.muted ? t('voice.unmute') : t('voice.mute')}
             onClick={() => v.setMuted(!v.muted)}
             disabled={v.phase === 'error'}
             className={v.muted ? 'bg-danger-soft text-danger hover:bg-[color-mix(in_srgb,var(--ab-danger)_18%,transparent)]' : 'bg-surface-2 text-fg hover:bg-surface-3'}
           >
             <Icon icon={v.muted ? MicOff : Mic} size={22} />
           </Round>
-          <Round label="End voice mode" onClick={v.end} className="bg-surface-2 text-fg hover:bg-surface-3">
+          <Round label={t('voice.view.end')} onClick={v.end} className="bg-surface-2 text-fg hover:bg-surface-3">
             <Icon icon={X} size={22} />
           </Round>
         </div>

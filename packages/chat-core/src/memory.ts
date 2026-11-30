@@ -12,6 +12,7 @@
  */
 import { MEMORY_LOAD_MAX } from '@appubot/protocol';
 import { bytes } from './format';
+import { t, tn } from './i18n';
 
 /** How much of the memory a new thread's first prompt carries (characters): the head and the newest lines (the protocol's). */
 export { MEMORY_LOAD_MAX };
@@ -386,8 +387,9 @@ export function undoMemoryOps(current: string, before: string, after: string, op
 export function memoryOpsText(ops: readonly MemoryOp[]): string {
   const n = (k: MemoryOp['kind']) => ops.filter((o) => o.kind === k).length;
   const [added, changed, removed] = [n('add'), n('replace'), n('drop')];
-  if (!changed && !removed) return `Saved ${added} ${added === 1 ? 'fact' : 'facts'} to memory`;
-  return `Updated memory: ${[added && `${added} saved`, changed && `${changed} changed`, removed && `${removed} removed`].filter(Boolean).join(', ')}`;
+  if (!changed && !removed) return tn('shared.memory.savedFacts', added);
+  const what = [added && tn('shared.memory.saved', added), changed && tn('shared.memory.changed', changed), removed && tn('shared.memory.removed', removed)].filter(Boolean).join(', ');
+  return t('shared.memory.updated', { what });
 }
 
 /** What the bot editors and memory panels say about a bot's memory: its facts, its size, whether it all loads. */
@@ -415,7 +417,8 @@ export const MEMORY_CAP_LABEL = `${Math.round(MEMORY_LOAD_MAX / 1000)} KB`;
 /** "3 entries · 1.2 KB", with the cap note once the memory is longer than a new chat loads */
 export function memoryStatsLine(st: MemoryStats): string {
   if (st.empty) return '';
-  return `${st.entries} entr${st.entries === 1 ? 'y' : 'ies'} · ${st.size}${st.overCap ? ` · a new chat loads the ${MEMORY_CAP_LABEL} closest to it` : ''}`;
+  const line = `${tn('shared.memory.entries', st.entries)} · ${st.size}`;
+  return st.overCap ? `${line} · ${t('shared.memory.overCap', { size: MEMORY_CAP_LABEL })}` : line;
 }
 
 /** About you: one file for every bot (beside their folders), what they know about the user themselves. */

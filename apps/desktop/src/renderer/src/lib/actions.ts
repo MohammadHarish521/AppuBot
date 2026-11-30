@@ -10,6 +10,7 @@ import {
 } from './store';
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
+import { t as tr } from './i18n';
 import { drafts } from '../features/chat/attachments';
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
@@ -43,7 +44,7 @@ export function toastCallError(e: unknown, title?: string, on: ComputerId = acti
   if (e instanceof GatewayError && e.code === 'not_connected' && activeComputer() === 'cloud') return;
   // a call to the computer you've since switched away from (or onto, mid-switch): nothing to tell about it any more
   if (e instanceof GatewayError && e.code === 'not_connected' && (on === 'cloud' || on !== activeComputer())) return;
-  pushToast({ title: title ?? 'Something went wrong', body: errorMessage(e), level: 'error' });
+  pushToast({ title: title ?? tr('app.error.generic'), body: errorMessage(e), level: 'error' });
 }
 
 /** The connection failed under a call (closed, dropped, not up yet), not the computer: retrying later is the fix. */
@@ -84,7 +85,7 @@ export async function loadConversation(threadId: string): Promise<void> {
       return;
     }
     loadTries.delete(threadId);
-    pushToast({ title: 'Could not load the thread', body: errorMessage(e), level: 'error' });
+    pushToast({ title: tr('app.error.loadThread'), body: errorMessage(e), level: 'error' });
   }
 }
 
@@ -131,7 +132,7 @@ export async function prefetchChats(): Promise<void> {
  */
 async function whenUp<R>(send: () => Promise<R>): Promise<R> {
   if (activeComputer() === 'cloud' && !(await whenCloudReady())) {
-    throw new GatewayError('not_connected', 'Your AppuBot computer didn’t answer in time. Try again in a minute.');
+    throw new GatewayError('not_connected', tr('app.error.cloudNoAnswer'));
   }
   return send();
 }
@@ -141,7 +142,7 @@ export async function setPinned(bot: { id: string; name: string }, pinned: boole
   await optimistic(
     [{ kind: 'patch', coll: 'bots', id: bot.id, fields: { pinned } }],
     () => whenUp(() => rpc('bots.update', { id: bot.id, patch: { pinned } })),
-    { errorTitle: pinned ? `Could not pin ${bot.name}` : `Could not unpin ${bot.name}`, answered: (b) => ({ coll: 'bots', entity: b }) },
+    { errorTitle: pinned ? tr('app.error.pin', { name: bot.name }) : tr('app.error.unpin', { name: bot.name }), answered: (b) => ({ coll: 'bots', entity: b }) },
   );
 }
 
@@ -165,7 +166,7 @@ export function openBotDetails(botId: string): void {
 export async function openThread(threadId: string): Promise<void> {
   let t = getState().threads.find((x) => x.id === threadId);
   if (!t) {
-    const res = await call('threads.get', { id: threadId }, { errorTitle: 'Could not open the thread' });
+    const res = await call('threads.get', { id: threadId }, { errorTitle: tr('app.error.openThread') });
     if (!res) return;
     upsertThreads([res.thread]);
     t = res.thread;
@@ -212,12 +213,12 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
   let t: Thread;
   try {
     const real = await realId(botId);
-    if (!real) throw new Error('The bot wasn’t made.');
+    if (!real) throw new Error(tr('app.error.botNotMade'));
     t = await whenUp(() => rpc('threads.start', { botId: real }));
   } catch (e) {
     resolve(null);
     dropStartedThread(local.id, before);
-    toastCallError(e, 'Could not start a new thread');
+    toastCallError(e, tr('app.error.newThread'));
     return undefined;
   }
   // the computer's thread takes the shown one's place: on screen, with what was typed into it meanwhile
@@ -280,7 +281,7 @@ export async function answerQuestion(questionId: string, answer: string): Promis
     return true;
   } catch (e) {
     clear();
-    toastCallError(e, 'Could not send your answer');
+    toastCallError(e, tr('app.error.sendAnswer'));
     return false;
   }
 }
@@ -335,7 +336,7 @@ async function sendNow(botId: string, threadId: string | null, text: string, ima
   try {
     res = await whenUp(() => rpc('chat.send', { botId, threadId: threadId ?? undefined, text, images }));
   } catch (e) {
-    toastCallError(e, 'Message not sent');
+    toastCallError(e, tr('app.toast.messageNotSent'));
     return false;
   }
   const made = res.userMessage.threadId;
@@ -370,7 +371,7 @@ export async function createBot(params: MethodParams<'bots.create'>): Promise<Bo
     resolve(null);
     setState((st) => ({ bots: st.bots.filter((b) => b.id !== localId), ...(st.selectedBotId === localId ? { selectedBotId: before } : {}) }));
     ui.syncSelection();
-    toastCallError(e, 'Could not create bot');
+    toastCallError(e, tr('app.error.createBot'));
     return undefined;
   }
   setState((st) => ({
@@ -392,7 +393,7 @@ export async function updateBot(bot: { id: string; name: string }, patch: Method
   return optimistic(
     [{ kind: 'patch', coll: 'bots', id: bot.id, fields }],
     () => whenUp(() => rpc('bots.update', { id: bot.id, patch })),
-    { errorTitle: opts.errorTitle ?? `Could not save ${bot.name}`, answered: (b) => ({ coll: 'bots', entity: b }) },
+    { errorTitle: opts.errorTitle ?? tr('app.error.saveBot', { name: bot.name }), answered: (b) => ({ coll: 'bots', entity: b }) },
   );
 }
 
@@ -403,7 +404,7 @@ export async function renameThread(threadId: string, title: string): Promise<boo
   const res = await optimistic(
     [{ kind: 'patch', coll: 'threads', id: threadId, fields: { title: next } }],
     () => whenUp(() => rpc('threads.rename', { id: threadId, title: next })),
-    { errorTitle: 'Could not rename the thread', answered: (r) => ({ coll: 'threads', entity: r }) },
+    { errorTitle: tr('app.error.renameThread'), answered: (r) => ({ coll: 'threads', entity: r }) },
   );
   return !!res;
 }
@@ -413,16 +414,16 @@ export function deleteThread(threadId: string): void {
   const s = getState();
   const t = s.threads.find((x) => x.id === threadId);
   if (!t) return;
-  const bot = s.bots.find((b) => b.id === t.botId)?.name ?? 'the bot';
+  const bot = s.bots.find((b) => b.id === t.botId)?.name;
   confirm({
-    title: 'Delete this thread?',
-    body: `Its messages are removed from AppuBot. What ${bot} saved to memory stays.`,
-    confirmLabel: 'Delete', danger: true,
+    title: tr('app.deleteThread.title'),
+    body: bot ? tr('app.deleteThread.body', { name: bot }) : tr('app.deleteThread.bodyNoName'),
+    confirmLabel: tr('common.delete'), danger: true,
     onConfirm: () => {
       void optimistic(
         [{ kind: 'remove', coll: 'threads', id: threadId }],
         () => whenUp(() => rpc('threads.delete', { id: threadId })),
-        { errorTitle: 'Could not delete the thread' },
+        { errorTitle: tr('app.error.deleteThread') },
       );
     },
   });
@@ -431,7 +432,7 @@ export function deleteThread(threadId: string): void {
 /** Ask, then delete a bot (its chats; its workspace folder stays): gone from the roster at once, back if refused. */
 export function deleteBot(bot: { id: string; name: string }, opts: { body: string; confirmLabel: string; deleteWorkspace?: boolean }): void {
   confirm({
-    title: `Delete ${bot.name}?`, body: opts.body, confirmLabel: opts.confirmLabel, danger: true,
+    title: tr('app.deleteBot.title', { name: bot.name }), body: opts.body, confirmLabel: opts.confirmLabel, danger: true,
     onConfirm: () => {
       const s = getState();
       // another bot on screen meanwhile (the next one in the roster)
@@ -442,7 +443,7 @@ export function deleteBot(bot: { id: string; name: string }, opts: { body: strin
       void optimistic(
         [{ kind: 'remove', coll: 'bots', id: bot.id }],
         () => whenUp(() => rpc('bots.delete', { id: bot.id, ...(opts.deleteWorkspace !== undefined ? { deleteWorkspace: opts.deleteWorkspace } : {}) })),
-        { errorTitle: `Could not delete ${bot.name}` },
+        { errorTitle: tr('app.error.deleteBot', { name: bot.name }) },
       );
     },
   });

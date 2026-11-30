@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { app } from 'electron';
 import type { NotificationAccess } from '@appubot/protocol';
 import { errMsg, type Logger } from '../core/util';
+import { t } from '../core/i18n';
 
 /** the flag a login launch passes on Windows and Linux (macOS says so itself: `wasOpenedAtLogin`) */
 export const HIDDEN_ARG = '--hidden';
@@ -108,7 +109,7 @@ export function loginItem(appId: string): LoginItem {
           '[Desktop Entry]',
           'Type=Application',
           'Name=AppuBot',
-          'Comment=Your bots, ready when you log in',
+          `Comment=${t('main.autostart.comment')}`,
           `Exec=${execArg(exe)} ${HIDDEN_ARG}`,
           'Terminal=false',
           'X-GNOME-Autostart-enabled=true',

@@ -2,18 +2,19 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Routine } from '@appubot/protocol';
 import { Button, CardRow, Dialog, FIELD_HINT, FIELD_LABEL, Field, Input, Select, SettingsCard, Switch, Textarea, TimePicker, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { SHORT_DAYS, cronToHuman, cronToSpec, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
+import { cronToHuman, shortDayName, cronToSpec, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
 import { useThisComputer } from '../cloud/thisComputer';
+import { useT } from '../../lib/i18n';
 
 type Freq = ScheduleSpec['kind'];
 const FREQS: { id: Freq; label: string }[] = [
-  { id: 'hourly', label: 'Every hour' },
-  { id: 'daily', label: 'Every day' },
-  { id: 'weekdays', label: 'Weekdays' },
-  { id: 'days', label: 'On certain days' },
-  { id: 'monthly', label: 'Monthly' },
-  { id: 'custom', label: 'Advanced (cron)' },
+  { id: 'hourly', label: 'routines.freq.hourly' },
+  { id: 'daily', label: 'routines.freq.daily' },
+  { id: 'weekdays', label: 'routines.freq.weekdays' },
+  { id: 'days', label: 'routines.freq.days' },
+  { id: 'monthly', label: 'routines.freq.monthly' },
+  { id: 'custom', label: 'routines.freq.custom' },
 ];
 
 /** Loose shape check for a 5/6-field cron expression. */
@@ -51,6 +52,7 @@ function cronOf(st: SchedState): string | null {
 
 /** Create or edit a routine for the selected bot. */
 export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onClose: () => void; routineId?: string }) {
+  const t = useT();
   const computer = useThisComputer();
   const routine = useStore((s) => (routineId ? s.routines.find((r) => r.id === routineId) : undefined));
   const botName = useStore((s) => {
@@ -92,9 +94,9 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
     if (isNew) {
       const botId = getState().selectedBotId;
       if (!botId) { setSaving(false); return; }
-      res = await call('routines.create', { botId, ...fields }, { errorTitle: 'Could not create routine', success: 'Routine created' });
+      res = await call('routines.create', { botId, ...fields }, { errorTitle: t('routines.error.create'), success: t('routines.created') });
     } else {
-      res = await call('routines.update', { id: routineId, patch: fields }, { errorTitle: 'Could not save routine', success: 'Routine saved' });
+      res = await call('routines.update', { id: routineId, patch: fields }, { errorTitle: t('routines.error.save'), success: t('routines.saved') });
     }
     setSaving(false);
     if (!res) return;
@@ -108,63 +110,63 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
       open={open}
       onClose={onClose}
       size="md"
-      title={isNew ? 'New routine' : 'Edit routine'}
-      description={botName ? `${botName} will run this prompt on schedule.` : undefined}
+      title={isNew ? t('routines.new') : t('routines.edit')}
+      description={botName ? t('routines.dialog.desc', { name: botName }) : undefined}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant="primary" loading={saving} disabled={!valid} onClick={() => void submit()}>
-            {isNew ? 'Create routine' : 'Save'}
+            {isNew ? t('routines.dialog.create') : t('routines.dialog.save')}
           </Button>
         </>
       }
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
-        <Field label="Name">
-          <Input autoFocus data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Morning inbox summary" maxLength={80} />
+        <Field label={t('routines.dialog.name')}>
+          <Input autoFocus data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('routines.dialog.namePlaceholder')} maxLength={80} />
         </Field>
-        <Field label="Prompt" hint="Written as if you were asking in chat.">
+        <Field label={t('routines.dialog.prompt')} hint={t('routines.dialog.promptHint')}>
           <Textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             minRows={4}
             maxHeight={220}
-            placeholder="Summarise my unread email from the last day. Flag anything that needs a reply today."
+            placeholder={t('routines.dialog.promptPlaceholder')}
           />
         </Field>
 
         <div className="flex flex-col gap-2.5">
-          <span className={FIELD_LABEL}>Schedule</span>
+          <span className={FIELD_LABEL}>{t('routines.dialog.schedule')}</span>
           <div className="flex flex-wrap items-center gap-2">
-            <Select aria-label="How often" className="w-44" value={sched.freq} onChange={(e) => {
+            <Select aria-label={t('routines.dialog.howOften')} className="w-44" value={sched.freq} onChange={(e) => {
               const freq = e.target.value as Freq;
               // switching to Advanced starts from what was picked, so it's a small edit rather than a blank field
               patchSched(freq === 'custom' ? { freq, cron: schedule || sched.cron } : { freq });
             }}>
-              {FREQS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+              {FREQS.map((f) => <option key={f.id} value={f.id}>{t(f.label)}</option>)}
             </Select>
             {sched.freq === 'hourly' ? (
               <label className="flex items-center gap-2 text-copy text-fg-2">
-                at minute
-                <Select aria-label="Minute past the hour" className="w-24" value={String(sched.minute)} onChange={(e) => patchSched({ minute: Number(e.target.value) })}>
+                {t('routines.dialog.atMinute')}
+                <Select aria-label={t('routines.dialog.minutePast')} className="w-24" value={String(sched.minute)} onChange={(e) => patchSched({ minute: Number(e.target.value) })}>
                   {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => <option key={m} value={m}>:{String(m).padStart(2, '0')}</option>)}
                 </Select>
               </label>
             ) : sched.freq !== 'custom' ? (
               <label className="flex items-center gap-2 text-copy text-fg-2">
-                at
-                <TimePicker aria-label="Time" value={sched.time} onChange={(time) => patchSched({ time })} />
+                {t('routines.dialog.at')}
+                <TimePicker aria-label={t('routines.dialog.time')} value={sched.time} onChange={(time) => patchSched({ time })} />
               </label>
             ) : null}
             {sched.freq === 'monthly' ? (
               <label className="flex items-center gap-2 text-copy text-fg-2">
-                on day
-                <Input type="number" min={1} max={31} aria-label="Day of the month" value={sched.day} onChange={(e) => patchSched({ day: Number(e.target.value) || 1 })} className="w-20 tabular-nums" />
+                {t('routines.dialog.onDay')}
+                <Input type="number" min={1} max={31} aria-label={t('routines.dialog.dayOfMonth')} value={sched.day} onChange={(e) => patchSched({ day: Number(e.target.value) || 1 })} className="w-20 tabular-nums" />
               </label>
             ) : null}
           </div>
           {sched.freq === 'days' ? (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('routines.dialog.days')}>
               {/* Monday first, as a week reads */}
               {[1, 2, 3, 4, 5, 6, 0].map((d) => {
                 const on = sched.days.includes(d);
@@ -178,7 +180,7 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
                     onClick={() => patchSched({ days: on ? sched.days.filter((x) => x !== d) : [...sched.days, d] })}
                     className="min-w-12"
                   >
-                    {SHORT_DAYS[d]}
+                    {shortDayName(d)}
                   </Button>
                 );
               })}
@@ -190,29 +192,29 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
               onChange={(e) => patchSched({ cron: e.target.value })}
               placeholder="0 18 * * 5"
               spellCheck={false}
-              aria-label="Cron expression"
+              aria-label={t('routines.dialog.cron')}
               aria-invalid={!cronOk}
               className="font-mono text-copy"
             />
           ) : null}
           <span className={cn(FIELD_HINT, !cronOk && 'text-danger')}>
             {cronOk
-              ? `${human}, in ${computer.of} time.`
-              : sched.freq === 'days' ? 'Pick at least one day.'
-                : sched.freq === 'custom' ? 'Five fields: minute hour day-of-month month day-of-week.'
-                  : 'Pick a time.'}
+              ? t('routines.dialog.inTime', { schedule: human, computer: computer.of })
+              : sched.freq === 'days' ? t('routines.dialog.pickDay')
+                : sched.freq === 'custom' ? t('routines.dialog.cronHint')
+                  : t('routines.dialog.pickTime')}
           </span>
         </div>
 
         <SettingsCard>
-          <CardRow title="Deliver results" description="Where its answer goes when it runs.">
-            <Select fit aria-label="Deliver results" value={deliverTo} onChange={(e) => setDeliverTo(e.target.value === 'thread' ? 'thread' : 'notify')}>
-              <option value="notify">Notify me with a summary</option>
-              <option value="thread">Just keep it in the chat</option>
+          <CardRow title={t('routines.dialog.deliver')} description={t('routines.dialog.deliverDesc')}>
+            <Select fit aria-label={t('routines.dialog.deliver')} value={deliverTo} onChange={(e) => setDeliverTo(e.target.value === 'thread' ? 'thread' : 'notify')}>
+              <option value="notify">{t('routines.dialog.notify')}</option>
+              <option value="thread">{t('routines.dialog.thread')}</option>
             </Select>
           </CardRow>
-          <CardRow title="Enabled" description="Off keeps the routine without running it.">
-            <Switch checked={enabled} onChange={setEnabled} label="Enabled" />
+          <CardRow title={t('routines.dialog.enabled')} description={t('routines.dialog.enabledDesc')}>
+            <Switch checked={enabled} onChange={setEnabled} label={t('routines.dialog.enabled')} />
           </CardRow>
         </SettingsCard>
         <button type="submit" hidden aria-hidden tabIndex={-1} />

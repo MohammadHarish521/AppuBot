@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import type { ProviderLimits } from '@appubot/protocol';
 import { call } from '../../lib/actions';
 import { getState, setState, useStore } from '../../lib/store';
+import { t } from '../../lib/i18n';
 
 let inflight: Promise<void> | null = null;
 let lastStaleAt = 0;
@@ -20,7 +21,7 @@ export function refreshLimits(mode: 'stale' | 'force' = 'stale', ids?: string[])
   if (mode === 'stale' && Date.now() - lastStaleAt < STALE_ASK_MS) return inflight ?? Promise.resolve();
   if (inflight && mode === 'stale') return inflight;
   lastStaleAt = Date.now();
-  const p = call('providers.limits', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 90_000, ...(mode === 'force' ? { errorTitle: 'Could not read the plan limits' } : {}) })
+  const p = call('providers.limits', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 90_000, ...(mode === 'force' ? { errorTitle: t('agents.limits.readFailed') } : {}) })
     .then((res) => {
       if (!res) return;
       if (ids) {

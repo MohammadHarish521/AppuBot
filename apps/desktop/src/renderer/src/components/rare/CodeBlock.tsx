@@ -15,6 +15,7 @@ import { memo, useCallback, useEffect, useRef, useState, type ComponentProps, ty
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Copy } from '../ui/icons';
 import { cn } from '../ui/cn';
+import { t } from '../../lib/i18n';
 import './codeBlock.css';
 
 const TAP_SPRING = { type: 'spring', stiffness: 500, damping: 30 } as const;
@@ -73,14 +74,14 @@ export const CodeCopyButton = memo(function CodeCopyButton({ code: codeRef, floa
     <motion.button
       type="button"
       data-slot="code-block-copy"
-      aria-label={copied ? 'Copied' : 'Copy code'}
+      aria-label={copied ? t('ui.code.copied') : t('ui.code.copy')}
       onClick={() => void copy()}
       whileTap={reduceMotion ? undefined : { scale: 0.9 }}
       transition={TAP_SPRING}
       className={cn(
         HEADER_BUTTON,
         copied && 'bg-(--cb-accent)/12 text-(--cb-accent) hover:bg-(--cb-accent)/12 hover:text-(--cb-accent)',
-        floating && 'absolute top-2.5 right-2.5 z-10 border border-(--cb-border) bg-(--cb-float-bg) backdrop-blur-md',
+        floating && 'absolute top-2.5 end-2.5 z-10 border border-(--cb-border) bg-(--cb-float-bg) backdrop-blur-md',
       )}
     >
       <AnimatePresence initial={false}>
@@ -127,13 +128,13 @@ export function CodeFrame({ code, label, showLineNumbers = true, wrap = false, a
       data-slot="code-block"
       data-lines={showLineNumbers && lines > 1}
       data-wrap={wrap}
-      className={cn('rare-code group relative flex flex-col overflow-hidden rounded-2xl border border-(--cb-border) bg-(--cb-bg) text-left', className)}
+      className={cn('rare-code group relative flex flex-col overflow-hidden rounded-2xl border border-(--cb-border) bg-(--cb-bg) text-start', className)}
       style={{ '--cb-gutter-width': `${String(lines).length}ch`, ...style } as React.CSSProperties}
       {...props}
     >
       {/* (no backdrop blur: the frame under the header is a flat colour, and a filter per block costs every scroll) */}
-      <div data-slot="code-block-header" className="flex h-10 shrink-0 items-center gap-1 border-b border-(--cb-border) bg-(--cb-header-bg) pr-1.5 pl-3.5">
-        <span className="mr-2 min-w-0 flex-1 truncate font-mono text-xs text-(--cb-muted) select-none">{label}</span>
+      <div data-slot="code-block-header" className="flex h-10 shrink-0 items-center gap-1 border-b border-(--cb-border) bg-(--cb-header-bg) pe-1.5 ps-3.5">
+        <span className="me-2 min-w-0 flex-1 truncate font-mono text-xs text-(--cb-muted) select-none">{label}</span>
         {actions}
         <CodeCopyButton code={codeRef} />
       </div>

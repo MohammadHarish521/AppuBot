@@ -1,5 +1,6 @@
 import type { FileAttachment } from '@appubot/protocol';
 import { call } from './actions';
+import { t } from './i18n';
 import { openRemoteFile, remoteComputer } from '../features/cloud/remoteFiles';
 
 /**
@@ -15,5 +16,5 @@ export function openFile(f: FileAttachment): void {
 /** The same for a file known only by its id (a tool's link to `/files/<id>`): never a URL handed to the browser. */
 export function openFileById(id: string, name: string): void {
   if (remoteComputer()) { void openRemoteFile({ id, name }); return; }
-  void call('files.open', { id }, { errorTitle: `Could not open ${name}` });
+  void call('files.open', { id }, { errorTitle: t('app.error.openFile', { name }) });
 }

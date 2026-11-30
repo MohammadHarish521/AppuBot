@@ -24,6 +24,7 @@
 import type { BotScreen } from '@appubot/protocol';
 import type { CoreCtx, CoreDeps } from '../context';
 import { RpcError, errMsg } from '../util';
+import { t } from '../i18n';
 import { ComputerService } from './computer';
 import { LiveViewService, controlKey, type Watcher } from './liveView';
 
@@ -78,10 +79,10 @@ export class BotScreens {
   async watch(w: Watcher, botId: string): Promise<{ ok: true; live: boolean; screen?: { width: number; height: number }; screenBot: string }> {
     this.dropWatcher(w.id);
     const source = this.ctx.deps.botLiveScreen;
-    if (!this.host || !source) throw new RpcError('unavailable', 'Bots don’t have screens of their own on this computer');
-    if (!this.ctx.s.bots.get(botId)) throw new RpcError('not_found', 'That bot isn’t on this computer');
+    if (!this.host || !source) throw new RpcError('unavailable', t('main.botScreens.none'));
+    if (!this.ctx.s.bots.get(botId)) throw new RpcError('not_found', t('main.botScreens.notHere'));
     const own = await this.open(botId);
-    if (!own) throw new RpcError('unavailable', 'This bot’s screen couldn’t start. Try again in a moment.');
+    if (!own) throw new RpcError('unavailable', t('main.botScreens.couldntStart'));
     let view = this.views.get(botId);
     if (!view) {
       view = new LiveViewService(this.ctx, { source: () => source(botId), computer: () => this.get(botId) ?? own });

@@ -9,9 +9,10 @@
  */
 import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { machineName, type PowerStatus, type Settings } from '@appubot/protocol';
+import type { PowerStatus, Settings } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { Mutex, RpcError, errMsg } from '../util';
+import { machineParams, t } from '../i18n';
 
 export type ThermalState = 'unknown' | 'nominal' | 'fair' | 'serious' | 'critical';
 
@@ -53,7 +54,6 @@ const BATTERY_POLL_MS = 60_000;
 /** the single, Mac-wide rule file of earlier builds (it names one user) */
 export const LEGACY_LID_RULE_PATH = '/etc/sudoers.d/appubot_pmset';
 export const RECOVERY_LABEL = 'ai.appubot.desktop.power-recovery';
-const PHONE_SETUP = 'Turn this on from the Mac the first time: it needs the Mac’s password once.';
 /** `power-lid-<pid>.json`, one per run (and the single `power-lid.json` of earlier builds) */
 const MARKER_RE = /^power-lid(?:-\d+)?\.json$/;
 
@@ -227,10 +227,10 @@ export class PowerService {
    */
   async setLidClosed(on: boolean, o: { forgetRule?: boolean; onMac: boolean }): Promise<PowerStatus> {
     const host = this.host;
-    if (!host) throw new RpcError('unavailable', `This ${machineName(process.platform)} can’t be kept awake by AppuBot.`);
+    if (!host) throw new RpcError('unavailable', t('main.power.cantKeepAwake', machineParams()));
     const want = on && !o.forgetRule;
     if (want && !(await host.lidRuleInstalled().catch(() => false))) {
-      if (!o.onMac) throw new RpcError('forbidden', PHONE_SETUP);
+      if (!o.onMac) throw new RpcError('forbidden', t('main.power.setUpOnMac'));
       this.installing ??= host.installLidRule().finally(() => { this.installing = null; });
       try { await this.installing; } catch (e) { throw new RpcError('power_setup', errMsg(e)); }
       this.rule = true;
@@ -251,8 +251,9 @@ export class PowerService {
         await host.removeLidRule({ restoreSleep });
       } catch (e) {
         const msg = errMsg(e);
-        throw new RpcError('power_setup', restoreSleep && !/^Cancelled/.test(msg)
-          ? `Couldn’t switch sleep back on, so the permission stays: ${msg}` : msg);
+        // a cancelled password prompt says so itself (the host marks it: its words are in the person's language)
+        const cancelled = (e as { code?: unknown }).code === 'cancelled' || /^Cancelled/.test(msg);
+        throw new RpcError('power_setup', restoreSleep && !cancelled ? t('main.power.restoreFailedKeeps', { error: msg }) : msg);
       }
       if (restoreSleep) {
         await this.lock.run(async () => {
@@ -319,7 +320,7 @@ export class PowerService {
       // the rule may have been removed by hand
       this.rule = await host.lidRuleInstalled().catch(() => false);
       if (!this.rule) return 'setup';
-      this.error = `Couldn’t switch sleep off: ${errMsg(e)}`;
+      this.error = t('main.power.offFailed', { error: errMsg(e) });
       return 'error';
     }
   }
@@ -338,7 +339,7 @@ export class PowerService {
     } catch (e) {
       // the markers, the watchdog and the agent stay, so the next start (or the watchdog, or the next login) tries again
       this.ctx.log.warn('power: could not switch sleep back on', errMsg(e));
-      this.error = `Couldn’t switch sleep back on: ${errMsg(e)}. ${host.restoreHint ?? 'Run “sudo pmset -a disablesleep 0” in Terminal.'}`;
+      this.error = t('main.power.restoreFailed', { error: errMsg(e), hint: host.restoreHint ?? t('main.power.restoreHintMac') });
       return false;
     }
     this.cleared(host, stale, o.keepRecovery);
