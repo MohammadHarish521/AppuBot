@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
+import { applyDelta, computerUseSupported, currentChat, effortSteps, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
@@ -1820,8 +1820,14 @@ export class ChatService {
     return this.ctx.s.threads.update(threadId, pick);
   }
 
-  /** The thread's reasoning effort; a session that isn't running starts with its bot's `effort` (see `openSession`). */
-  async setEffort(threadId: string, effortId: string): Promise<Thread> {
+  /**
+   * The thread's reasoning effort; a session that isn't running starts with its bot's `effort` (see `openSession`).
+   * Empty is the model's own default: the agent's `default` level where it has one, else the model's default level.
+   */
+  async setEffort(threadId: string, picked: string): Promise<Thread> {
+    const thread = this.ctx.s.threads.require(threadId);
+    const effortId = picked || effortSteps(thread.providerId, thread.modelId, thread.efforts).resetId;
+    if (!effortId || (!picked && effortId === thread.effortId)) return thread;
     const sid = this.liveSession(threadId);
     if (sid) {
       try {

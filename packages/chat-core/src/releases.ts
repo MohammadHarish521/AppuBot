@@ -9,6 +9,16 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1130.2',
+    features: [
+      {
+        id: 'effort-levels-per-model',
+        title: 'Each model gets its own effort levels and default',
+        description: 'The effort slider now shows the levels the chosen model really has, from Low to Max or Ultra, in the same order and with the same names on every agent, even before the agent has started. Each model starts on its own default (Medium on Claude Code, High on Grok, and Low or Medium on Codex, depending on the model), and the reset goes back to it. New bots follow each model’s default unless you pick a level in Settings. Grok also starts on the level you picked.',
+      },
+    ],
+  },
+  {
     version: '2026.1130.1',
     features: [
       {

@@ -21,6 +21,13 @@ describe('effort row', async () => {
     expect(html).not.toContain('Set by the model');
   });
 
+  it("shows a level the model doesn't offer on the model's default, not on the first stop", () => {
+    const html = render(LEVELS, 'xhigh');
+    expect(html).toContain('aria-valuenow="1"');
+    expect(html).toContain('aria-valuetext="Medium"');
+    expect(html).toContain('disabled=""');
+  });
+
   it('says so in one plain line for a model without a choice of effort, with no bar', () => {
     for (const efforts of [[], [LEVELS[0]!]]) {
       const html = render(efforts);

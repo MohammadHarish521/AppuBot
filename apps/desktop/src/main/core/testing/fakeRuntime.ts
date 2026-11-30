@@ -35,6 +35,11 @@ export class FakeRuntime implements AgentRuntime {
   failSet = false;
   /** the model offers fast mode (Claude Code's `fast` option) */
   fastOffered = true;
+  /** the model's reasoning efforts, and the one a session starts on when none is asked for (the agent's own) */
+  effortsOffered: SessionInfo['efforts'] = [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }];
+  ownEffort = 'high';
+  /** every effort set on a running session */
+  effortsSet: { sessionId: string; effortId: string }[] = [];
   /** the kind of tool the scripted turn asks permission for */
   askKind: 'execute' | 'read' | 'edit' | 'question' = 'execute';
   /** what the last permission request was answered with */
@@ -109,8 +114,8 @@ export class FakeRuntime implements AgentRuntime {
         ? { modes: [{ id: 'default', name: 'Default' }, { id: 'plan', name: 'Plan' }], currentModeId: 'default' }
         : { modes: APPROVAL_MODES.map((m) => ({ ...m })), currentModeId: opts.modeId === 'auto' ? 'auto' : 'bypassPermissions' }),
       models: [{ id: 'm1', name: 'Model 1' }], currentModelId: opts.modelId ?? 'm1', commands: [],
-      efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }],
-      currentEffortId: opts.effortId ?? 'high',
+      efforts: this.effortsOffered.map((e) => ({ ...e })),
+      currentEffortId: opts.effortId || this.ownEffort,
       fastAvailable: this.fastOffered, fastEnabled: this.fastOffered && !!opts.fast,
     };
     this.sessions.set(id, info);
@@ -227,6 +232,7 @@ export class FakeRuntime implements AgentRuntime {
   }
   async setEffort(sessionId: string, effortId: string): Promise<SessionInfo> {
     const s = this.sessions.get(sessionId)!;
+    this.effortsSet.push({ sessionId, effortId });
     s.currentEffortId = effortId;
     return s;
   }
