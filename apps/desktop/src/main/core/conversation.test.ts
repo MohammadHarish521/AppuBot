@@ -164,11 +164,11 @@ describe('threads of a bot', () => {
     await expect(owner.call('chat.send', { botId: 'bot_other', threadId: current.id, text: 'x' })).rejects.toMatchObject({ code: 'invalid_params' });
   });
 
-  it('runs at medium reasoning effort by default; a pick in the chat becomes the bot\'s and outlives the session', async () => {
-    expect(bot.effort).toBe('medium');
-    expect(runtime.created.at(-1)!.effortId).toBe('medium');
+  it('runs at the model\'s own default effort until one is picked; a pick in the chat becomes the bot\'s and outlives the session', async () => {
+    expect(bot.effort).toBe('');
+    expect(runtime.created.at(-1)!.effortId).toBeFalsy();
     const t = (await owner.call('threads.get', { id: current.id })).thread;
-    expect(t.effortId).toBe('medium');
+    expect(t.effortId).toBe(runtime.ownEffort);
     expect(t.efforts.map((e) => e.id)).toEqual(['low', 'medium', 'high']);
 
     const picked = await owner.call('threads.setEffort', { id: current.id, effortId: 'high' });

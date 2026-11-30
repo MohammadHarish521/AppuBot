@@ -111,6 +111,16 @@ export const BUILTIN_PROVIDERS: ProviderSpec[] = [
 ];
 
 /**
+ * An agent's command line with the reasoning effort it starts on, for the agents that take it there as well as through
+ * ACP: Grok (`--reasoning-effort`, before `stdio`; a model without that level keeps its own default). The agent's own
+ * `default` level and no pick add nothing.
+ */
+export function withStartEffort(spec: Pick<ProviderSpec, 'id'>, args: readonly string[], effortId: string | undefined): string[] {
+  if (providerBase(spec.id) !== 'grok' || !effortId || effortId === 'default' || args.at(-1) !== 'stdio') return [...args];
+  return [...args.slice(0, -1), '--reasoning-effort', effortId, 'stdio'];
+}
+
+/**
  * The permission modes AppuBot offers per agent, in picker order, with its own wording (Synara's): Auto as "Approve for
  * me" (the agent approves safe actions itself and asks about the rest) and Bypass as "Full access" (runs everything
  * without asking), nothing else. The app's pickers show these names and descriptions as they are. Claude Code's ask,

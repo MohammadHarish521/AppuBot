@@ -10,14 +10,14 @@ import { AgentSession, authMethodInfos, type SpawnSpec } from './process';
 import { applyLoginHome, mergeEnv, withPath, withoutEnv } from './spawn';
 import { LOGOUT_ARGS, checkLogin, logoutCli } from './login';
 import { PROFILE_HOME_ENV, providerBase } from '@appubot/protocol';
-import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins } from './providers';
+import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins, withStartEffort } from './providers';
 import { captureBrowser, clearScratch, quirkCtx, quirksFor } from './quirks';
 import type { AgentRuntime, CreateSessionOptions, LoginEnv, ProviderSpec, ProviderStatus, RuntimeOptions, SessionInfo } from './types';
 
 export * from './types';
 export * from './errors';
 export { elicitationContent, elicitationFields, type ElicitationAnswer, type ElicitationAsk, type ElicitationField, type ElicitationOption, type ElicitationValue } from './elicitation';
-export { APPROVAL_MODES, BUILTIN_PROVIDERS, NODE_COMMAND, RETIRED_PROVIDER_IDS, adapterCli, agentModeFor, builtinAccountLogin, builtinInstallHint, builtinKeyLogins, builtinLogins, isNoAskMode, mergeBuiltin, permissionChoice, profileSpec, probeVersion, providerModes, resolveAdapterBin, toOfferedMode, withBuiltinLogins } from './providers';
+export { APPROVAL_MODES, BUILTIN_PROVIDERS, NODE_COMMAND, RETIRED_PROVIDER_IDS, adapterCli, agentModeFor, builtinAccountLogin, builtinInstallHint, builtinKeyLogins, builtinLogins, isNoAskMode, mergeBuiltin, permissionChoice, profileSpec, probeVersion, providerModes, resolveAdapterBin, toOfferedMode, withBuiltinLogins, withStartEffort } from './providers';
 export { maskEmail } from './login';
 export { resolveExecutable, getPathEntries, getPathString, getLoginShellPath } from './path';
 export { TurnAssembler, extractConfig, mapToolKind, friendlyToolTitle } from './normalize';
@@ -182,7 +182,8 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
         const existing = sessions.get(o.resumeSessionId);
         if (existing && existing.alive && existing.info.state !== 'closed' && existing.info.state !== 'error') return existing.snapshot();
       }
-      const spawnSpec = await buildSpawnSpec(spec, o.env, o);
+      const built = await buildSpawnSpec(spec, o.env, o);
+      const spawnSpec = { ...built, args: withStartEffort(spec, built.args, o.effortId) };
       const session = new AgentSession(spec, spawnSpec, { ...o, cwd }, hooks, {
         onInitialized: (init) => onInitialized(spec.id, init),
         onAuthRequired: (methods, message) => {

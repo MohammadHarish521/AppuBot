@@ -141,7 +141,6 @@ export function GeneralSection() {
             providerId={settings.defaultProviderId}
             modelId={settings.defaultModelId}
             effort={settings.defaultEffort}
-            defaultEffort="medium"
             fast={settings.defaultFast}
             fastAvailable={offersFastMode(settings.defaultProviderId)}
             // another agent has other models: the one picked there, else its own default

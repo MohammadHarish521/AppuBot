@@ -48,7 +48,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function BotModel({ bot }: { bot: Bot }) {
   const defaultProviderId = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
   const defaultModelId = useStore((s) => s.settings?.defaultModelId ?? '');
-  const defaultEffort = useStore((s) => s.settings?.defaultEffort ?? 'medium');
   const defaultModeId = useStore((s) => s.settings?.defaultModeId ?? 'auto');
   const pick = (n: ModelPick) => {
     const patch: Parameters<typeof updateBot>[1] = {};
@@ -71,7 +70,6 @@ function BotModel({ bot }: { bot: Bot }) {
       providerId={bot.providerId}
       modelId={bot.modelId ?? ''}
       effort={bot.effort}
-      defaultEffort={defaultEffort}
       fast={bot.fast}
       fastAvailable={offersFastMode(bot.providerId)}
       onChange={pick}
