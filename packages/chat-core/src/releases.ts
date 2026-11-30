@@ -9,6 +9,31 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1130.3',
+    features: [
+      {
+        id: 'memory-search',
+        title: 'Bots remember what matters',
+        description: 'A bot now searches its memory by meaning, in any language, and each new chat starts with the saved facts closest to what you ask, plus anything pinned. The search runs on your computer.',
+      },
+      {
+        id: 'memory-updates',
+        title: 'Memory keeps itself up to date',
+        description: 'When a chat goes quiet, the bot saves what it learned and replaces facts that changed. The chat shows what was saved, with Undo.',
+      },
+      {
+        id: 'about-you',
+        title: 'About you',
+        description: 'Settings › About you holds what every bot knows about you. Each new chat starts with it, bots add to it as they learn, and you can edit it on your computer or your phone.',
+      },
+      {
+        id: 'memory-tidy',
+        title: 'Suggestions to tidy memory',
+        description: 'Once a week a bot suggests merging facts that say the same thing or removing ones that are out of date. Nothing changes until you apply a suggestion in its Memory tab.',
+      },
+    ],
+  },
+  {
     version: '2026.1130.2',
     features: [
       {
