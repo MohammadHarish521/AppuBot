@@ -46,6 +46,9 @@ asarUnpack:
   # host, which runs as an Electron-as-Node child from out/main/voiceHost.js, read from a real file too
   - "**/node_modules/sherpa-onnx-*/**"
   - "out/main/voiceHost.js"
+  # memory search: its worker thread and the onnxruntime-web wasm file it reads (core/services/memoryEmbedder.ts)
+  - "out/main/memoryWorker.js"
+  - "out/main/ort-wasm-simd-threaded.wasm"
   # and the code it shares with main (Rollup splits it into a chunk the host requires), or the host dies at once
   - "out/main/chunks/**"
 mac:

@@ -72,6 +72,11 @@ const MODELS = [
   { name: 'Kokoro 82M v1.0', by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', note: 'Converted for sherpa-onnx by csukuangfj (int8), with its English lexicons.' },
 ];
 
+/** The memory search model AppuBot downloads the first time a bot searches its memory (core/services/memoryModel.ts). */
+const MEMORY_MODELS = [
+  { name: 'multilingual-e5-small', by: 'intfloat', license: 'MIT', url: 'https://huggingface.co/intfloat/multilingual-e5-small', note: 'Converted to ONNX (int8) by Xenova: https://huggingface.co/Xenova/multilingual-e5-small' },
+];
+
 /* ---------- collecting packages ---------- */
 
 /** `/…/node_modules/@scope/name/dist/x.js` → `/…/node_modules/@scope/name` (null outside node_modules). */
@@ -190,6 +195,8 @@ export function writeNotices() {
   }
   out.push('', RULE, 'SPEECH MODELS (downloaded from Hugging Face when you first use voice; not part of the app)', RULE, '');
   for (const m of MODELS) out.push(`${m.name}, by ${m.by}. License: ${m.license}. ${m.url}`, `  ${m.note}`, '');
+  out.push('', RULE, 'MEMORY SEARCH MODEL (downloaded from Hugging Face the first time a bot searches its memory; not part of the app)', RULE, '');
+  for (const m of MEMORY_MODELS) out.push(`${m.name}, by ${m.by}. License: ${m.license}. ${m.url}`, `  ${m.note}`, '');
   out.push(
     RULE,
     'PACKAGES',

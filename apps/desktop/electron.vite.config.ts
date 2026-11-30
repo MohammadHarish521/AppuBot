@@ -1,7 +1,9 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { Plugin } from 'vite';
 import { noticesPlugin } from './scripts/notices.mjs';
 
 // Everything we ship is minified and has no source maps (a map carries the whole original source, and electron-builder.yml's
@@ -9,12 +11,22 @@ import { noticesPlugin } from './scripts/notices.mjs';
 // Electron apps.
 // That also drops the license comments, so each build notes the packages it bundled and the renderer's, built last,
 // writes THIRD_PARTY_NOTICES.txt (scripts/notices.mjs), which electron-builder.yml ships as a plain file.
+// the memory search worker runs onnxruntime-web's wasm build (the renderer's voice detection runs the same file): main
+// carries its own copy beside the worker, read from a real file (electron-builder.yml asarUnpack)
+const ortWasm = (): Plugin => ({
+  name: 'appubot-ort-wasm',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'ort-wasm-simd-threaded.wasm', source: readFileSync(resolve('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm')) });
+  },
+});
+
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@modelcontextprotocol/sdk'] }), noticesPlugin('main')],
+    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@modelcontextprotocol/sdk'] }), noticesPlugin('main'), ortWasm()],
     resolve: { alias: { '@main': resolve('src/main') } },
-    // voiceHost: the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js)
-    build: { rollupOptions: { input: { index: resolve('src/main/index.ts'), voiceHost: resolve('src/main/voiceHost.ts') } }, minify: true },
+    // voiceHost: the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js);
+    // memoryWorker: the thread that runs the memory search model (core/services/memoryEmbedder.ts)
+    build: { rollupOptions: { input: { index: resolve('src/main/index.ts'), voiceHost: resolve('src/main/voiceHost.ts'), memoryWorker: resolve('src/main/memoryWorker.ts') } }, minify: true },
   },
   preload: {
     plugins: [externalizeDepsPlugin(), noticesPlugin('preload')],

@@ -100,6 +100,9 @@ function resolvePaths(): CorePaths {
     // beside main's own bundle (out/main); packaged it is unpacked from app.asar (electron-builder.yml asarUnpack), so
     // the Electron-as-Node child reads it from a real file
     voiceHostPath: unpacked(join(__dirname, 'voiceHost.js')),
+    // the memory search worker thread and the wasm file it runs, beside main's bundle too (unpacked the same way)
+    memoryWorkerPath: unpacked(join(__dirname, 'memoryWorker.js')),
+    memoryWasmPath: unpacked(join(__dirname, 'ort-wasm-simd-threaded.wasm')),
   };
 }
 

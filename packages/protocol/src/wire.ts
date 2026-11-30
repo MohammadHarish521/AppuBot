@@ -860,6 +860,14 @@ export const Methods = {
     result: z.object({ ok: z.literal(true), path: z.string(), removed: z.string(), added: z.string().optional(), chars: z.number().int() }),
   },
   'agent.memory.forget': { params: z.object({ text: z.string().min(1) }), result: z.object({ ok: z.literal(true), path: z.string(), removed: z.array(z.string()), chars: z.number().int() }) },
+  /*
+   * The facts of the calling bot's memory closest to `query`, best first: `how` is `search` when the computer's memory
+   * search (a small model on the computer) found them by meaning, `words` when it isn't ready yet and they share words.
+   */
+  'agent.memory.recall': {
+    params: z.object({ query: z.string().min(1).max(2000), limit: z.number().int().min(1).max(20).default(8) }),
+    result: z.object({ how: z.enum(['search', 'words']), results: z.array(z.object({ text: z.string(), day: z.string().nullable(), pinned: z.boolean() })) }),
+  },
   'agent.saveSkill': { params: z.object({ name: z.string(), description: z.string().default(''), body: z.string() }), result: SkillSchema },
   'agent.context': { params: Empty, result: z.object({ botId: Id, threadId: Id, botName: z.string(), workspace: z.string(), computerUse: z.boolean() }) },
   /*

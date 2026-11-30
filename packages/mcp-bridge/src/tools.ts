@@ -181,8 +181,15 @@ export const userTools = {
     input: z.object({ text: z.string().min(1).describe('Words the entries to remove contain') }),
   },
   read_memory: {
-    description: 'Read your whole memory (MEMORY.md). A new thread already starts with it (only its newest part when it is long), so you rarely need this.',
+    description: 'Read your whole memory (MEMORY.md). A new thread already starts with it (when it is long, only its pinned entries, the ones closest to the first message and the newest), so you rarely need this: recall finds an entry faster.',
     input: z.object({}),
+  },
+  recall: {
+    description: 'Search your memory (MEMORY.md) for what you saved about something: a person, a project, a place, a preference. It finds entries by meaning, in any language, not only the exact words. Use it when the user mentions something your memory at the top of this thread doesn\'t cover, before asking them again.',
+    input: z.object({
+      query: z.string().min(1).max(2000).describe('What to look for, in plain words, e.g. "who files our GST" or "Anaya\'s school"'),
+      limit: z.number().int().min(1).max(20).optional().describe('How many entries at most (default 8)'),
+    }),
   },
   save_skill: { description: 'Save a reusable skill (markdown instructions for a repeatable task) so future sessions can follow it. Body is the SKILL.md content without frontmatter.', input: z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/), description: z.string(), body: z.string() }) },
 } as const;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MEMORY_LOAD_MAX, appendMemory, capMemory, entryKey, forgetInMemory, memoryIsEmpty, memoryPreface, memoryTemplate,
-  parseMemoryFacts, replaceInMemory,
+  keywordRecall, memoryFacts, parseMemoryFacts, pickMemory, replaceInMemory, searchWords,
 } from './memory';
 
 const DAY = '2026-10-15';
@@ -85,7 +85,49 @@ describe('memory', () => {
     expect(p).toContain('- [2026-10-01] Likes tea');
     expect(p).not.toContain('left out');
     const long = memoryPreface(`# M\n${Array.from({ length: 50 }, (_, i) => `- fact ${i}`).join('\n')}`, { botName: 'Appu', max: 200 })!;
-    expect(long).toContain('older lines are left out here (read_memory shows all of it)');
+    expect(long).toContain('older lines are left out here (recall searches them, read_memory shows all of it)');
+    expect(long).toContain('look things up with recall');
+  });
+
+  it('reads the facts, with the ones under a Pinned heading marked', () => {
+    const m = '# Memory - Appu\n\nIntro.\n\n## Pinned\n\n- Name is Sarthak\n\n## Facts\n\n- [2026-10-01] Likes tea\n  * nested\n';
+    expect(memoryFacts(m)).toEqual([
+      { index: 6, line: '- Name is Sarthak', text: 'Name is Sarthak', day: null, pinned: true },
+      { index: 10, line: '- [2026-10-01] Likes tea', text: 'Likes tea', day: '2026-10-01', pinned: false },
+      { index: 11, line: '  * nested', text: 'nested', day: null, pinned: false },
+    ]);
+    expect(memoryFacts('### pinned\n- a\n# Other\n- b').map((x) => x.pinned)).toEqual([true, false]);
+  });
+
+  it('finds facts by shared words while there is no search model', () => {
+    const m = '# M\n- [2026-01-01] Accountant is Suresh Iyer\n- [2026-02-01] GST is filed quarterly by Suresh\n- [2026-03-01] Likes tea\n';
+    expect(keywordRecall(m, 'who files our GST? Suresh?').map((x) => x.text)).toEqual(['GST is filed quarterly by Suresh', 'Accountant is Suresh Iyer']);
+    expect(keywordRecall(m, 'the and of')).toEqual([]);
+    expect(keywordRecall(m, 'coffee')).toEqual([]);
+    expect(searchWords('Rohan\'s e-mail: rohan@kira.in, #ops!')).toEqual(new Set(["rohan's", 'e-mail', 'rohan@kira.in', 'ops']));
+  });
+
+  it('cuts a long memory by relevance: top, pinned, the relevant, the newest, in file order', () => {
+    const facts = Array.from({ length: 300 }, (_, i) => `- [2026-01-01] fact number ${i} ${'x'.repeat(40)}`);
+    const m = `# Memory - Appu\n\nIntro line.\n\n## Pinned\n\n- The user is Sarthak\n\n## Facts\n\n${facts.join('\n')}\n`;
+    const lineOf = (n: number) => m.split('\n').findIndex((l) => l.includes(`fact number ${n} `));
+    const { text, omitted } = pickMemory(m, [lineOf(17), lineOf(3)], 3000);
+    expect(text.length).toBeLessThanOrEqual(3000);
+    expect(text.startsWith('# Memory - Appu\n\nIntro line.')).toBe(true);
+    expect(text).toContain('## Pinned\n- The user is Sarthak');
+    expect(text).toContain('## Facts');
+    // in the file's order, not the search's
+    expect(text.indexOf('fact number 3 ')).toBeLessThan(text.indexOf('fact number 17 '));
+    expect(text).toContain('fact number 299 ');
+    expect(text).toContain('fact number 292 ');
+    expect(text).not.toContain('fact number 100 ');
+    expect(text).toContain(`[… ${omitted} other entries left out here: recall finds them, read_memory shows all of it …]`);
+    expect(omitted).toBeGreaterThan(250);
+    // a memory that fits comes back whole, whatever the search said
+    expect(pickMemory('# M\n- a\n- b\n', [2])).toEqual({ text: '# M\n- a\n- b', omitted: 0 });
+    const p = memoryPreface(m, { botName: 'Appu', max: 3000, relevant: [lineOf(17)] })!;
+    expect(p).toContain("only its pinned entries, the ones closest to this thread's first message and the newest are here");
+    expect(p).toContain('fact number 17 ');
   });
 
   it('reads the facts out of a reply to "anything to remember?"', () => {

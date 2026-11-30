@@ -322,6 +322,7 @@ export class AgentBridgeService {
   readMemory(a: AgentContext): MethodResult<'agent.memory.read'> { return this.ctx.s.bots.readMemoryOf(a.botId); }
   updateMemory(a: AgentContext, find: string, text: string): MethodResult<'agent.memory.update'> { return this.ctx.s.bots.updateMemory(a.botId, find, text); }
   forgetMemory(a: AgentContext, text: string): MethodResult<'agent.memory.forget'> { return this.ctx.s.bots.forgetMemory(a.botId, text); }
+  recall(a: AgentContext, query: string, limit: number): Promise<MethodResult<'agent.memory.recall'>> { return this.ctx.s.bots.recall(a.botId, query, limit); }
 
   saveSkill(a: AgentContext, name: string, description: string, body: string): Skill {
     const taught = this.ctx.s.teach.isTeachThread(a.threadId);

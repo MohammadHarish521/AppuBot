@@ -57,7 +57,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
@@ -130,7 +130,7 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
  * What an agent may still do during a hidden turn (AppuBot asking what to remember, or about a reaction): its memory,
  * and reacting back to the user's message; nothing else the user would see.
  */
-const HIDDEN_ALLOWED = new Set<MethodName>(['agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.context', 'agent.react', 'system.ping']);
+const HIDDEN_ALLOWED = new Set<MethodName>(['agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall', 'agent.context', 'agent.react', 'system.ping']);
 
 /** Throws `forbidden` for an agent's call that would act or show in the chat while its thread runs a hidden turn. */
 export function checkHiddenTurn(method: MethodName, cx: CallCtx, isHidden: (threadId: string) => boolean): void {
@@ -473,6 +473,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.memory.read': (_p, cx) => s.agentBridge.readMemory(agentCtx(cx)),
     'agent.memory.update': (p, cx) => s.agentBridge.updateMemory(agentCtx(cx), p.find, p.text),
     'agent.memory.forget': (p, cx) => s.agentBridge.forgetMemory(agentCtx(cx), p.text),
+    'agent.memory.recall': (p, cx) => s.agentBridge.recall(agentCtx(cx), p.query, p.limit),
     'agent.saveSkill': (p, cx) => s.agentBridge.saveSkill(agentCtx(cx), p.name, p.description, p.body),
     'agent.context': (_p, cx) => s.agentBridge.context(agentCtx(cx)),
     'agent.bots.list': (_p, cx) => s.agentBridge.listBots(agentCtx(cx)),

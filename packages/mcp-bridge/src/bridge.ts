@@ -221,6 +221,15 @@ server.registerTool('forget', { description: U.forget.description, inputSchema: 
 server.registerTool('read_memory', { description: U.read_memory.description, inputSchema: U.read_memory.input.shape }, async () => {
   try { await waitConnected(); const r = await client.call('agent.memory.read', {}); return text(`${r.path} (${kb(r.chars)}):\n\n${r.memory}`); } catch (e) { return err(e); }
 });
+server.registerTool('recall', { description: U.recall.description, inputSchema: U.recall.input.shape, _meta: always }, async (a) => {
+  try {
+    await waitConnected();
+    const r = await client.call('agent.memory.recall', { query: a.query, limit: a.limit ?? 8 });
+    if (!r.results.length) return text('Nothing in your memory matches that.');
+    const lines = r.results.map((x) => `- ${x.day ? `[${x.day}] ` : ''}${x.text}${x.pinned ? ' (pinned)' : ''}`);
+    return text(`${r.how === 'words' ? 'Entries sharing words with that (search by meaning is still getting ready on this computer)' : 'Closest entries in your memory'}, best first:\n${lines.join('\n')}`);
+  } catch (e) { return err(e); }
+});
 server.registerTool('save_skill', { description: U.save_skill.description, inputSchema: U.save_skill.input.shape }, async (a) => {
   try { await waitConnected(); const s = await client.call('agent.saveSkill', a); return text(`Skill "${s.name}" saved at ${s.path}.`); } catch (e) { return err(e); }
 });

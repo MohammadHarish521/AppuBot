@@ -4,7 +4,8 @@
  * `.ok` marker, written after every file's hash checked out, names the same hashes. Downloads stream to `<file>.part`,
  * hashing as they go, and are renamed only once the hash matches, so a file under its own name was checked; a failed
  * or cancelled download keeps the files already checked (the next try skips them after hashing them again) and drops
- * the rest. One download per model at a time: a second call joins the first.
+ * the rest. One download per model at a time: a second call joins the first. `ModelFilesStore` does that for any set of
+ * models (the memory search model uses it too, memoryModel.ts); `VoiceModelsStore` is it for the speech models.
  */
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { pipeline } from 'node:stream/promises';
 import { voiceModelInfo, type VoiceModelId, type VoiceModelPhase } from '@appubot/protocol';
 import { errMsg, silentLogger, type Logger } from '../util';
 
-export interface VoiceModelFile {
+export interface ModelFile {
   /** its name in the model's folder (may be in a subfolder: `tokenizer/vocab.json`) */
   name: string;
   bytes: number;
@@ -22,14 +23,16 @@ export interface VoiceModelFile {
   /** its path under `base` when that isn't `name` (a file in a subfolder of the repo) */
   from?: string;
 }
-export interface VoiceModelSpec {
-  id: VoiceModelId;
-  /** the folder under `voice-models` */
+export interface ModelFilesSpec<Id extends string = string> {
+  id: Id;
+  /** the folder under the store's root */
   dir: string;
   /** a pinned revision's `resolve/<sha>/` URL, ending in `/` */
   base: string;
-  files: VoiceModelFile[];
+  files: ModelFile[];
 }
+export type VoiceModelFile = ModelFile;
+export type VoiceModelSpec = ModelFilesSpec<VoiceModelId>;
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   'parakeet-tdt-0.6b-v3': {
@@ -197,7 +200,7 @@ export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
   },
 };
 
-export const specBytes = (spec: VoiceModelSpec): number => spec.files.reduce((n, f) => n + f.bytes, 0);
+export const specBytes = (spec: ModelFilesSpec): number => spec.files.reduce((n, f) => n + f.bytes, 0);
 
 export interface ModelState { phase: VoiceModelPhase; progress: number | null; message: string | null }
 
@@ -209,32 +212,43 @@ const MARKER = '.ok';
 
 interface Running { promise: Promise<void>; abort: AbortController; done: number; total: number; cancelled: boolean }
 
-export interface VoiceModelsOptions {
-  /** `<dataDir>/voice-models` */
+interface StoreOptions<Id extends string> {
+  /** where the models' folders go (`<dataDir>/voice-models`) */
   root: string;
   /** read at each download, so tests can swap it */
   fetch?: () => typeof fetch;
   log?: Logger;
   /** a model's state moved (progress throttled) */
-  onChange?: (id: VoiceModelId) => void;
+  onChange?: (id: Id) => void;
+}
+
+export interface ModelFilesStoreOptions<Id extends string> extends StoreOptions<Id> {
+  specs: Record<Id, ModelFilesSpec<Id>>;
+  /** a model's name, for the user (a failed download says it) */
+  label: (id: Id) => string;
+  /** the log lines' prefix */
+  tag: string;
+}
+
+export interface VoiceModelsOptions extends StoreOptions<VoiceModelId> {
   /** override the specs (tests: small files) */
   specs?: Partial<Record<VoiceModelId, VoiceModelSpec>>;
 }
 
-export class VoiceModelsStore {
-  private running = new Map<VoiceModelId, Running>();
-  private errors = new Map<VoiceModelId, string>();
+export class ModelFilesStore<Id extends string> {
+  private running = new Map<Id, Running>();
+  private errors = new Map<Id, string>();
   private log: Logger;
 
-  constructor(private o: VoiceModelsOptions) {
+  constructor(private o: ModelFilesStoreOptions<Id>) {
     this.log = o.log ?? silentLogger;
   }
 
-  spec(id: VoiceModelId): VoiceModelSpec { return this.o.specs?.[id] ?? VOICE_MODEL_SPECS[id]; }
-  dir(id: VoiceModelId): string { return join(this.o.root, this.spec(id).dir); }
+  spec(id: Id): ModelFilesSpec<Id> { return this.o.specs[id]; }
+  dir(id: Id): string { return join(this.o.root, this.spec(id).dir); }
 
   /** every file is there at its size and the marker names their hashes (stats only, no hashing) */
-  onDisk(id: VoiceModelId): boolean {
+  onDisk(id: Id): boolean {
     const spec = this.spec(id);
     const dir = this.dir(id);
     try {
@@ -243,7 +257,7 @@ export class VoiceModelsStore {
     } catch { return false; }
   }
 
-  state(id: VoiceModelId): ModelState {
+  state(id: Id): ModelState {
     const r = this.running.get(id);
     // cancelled: missing at once, though it takes a moment to wind down
     if (r?.cancelled) return { phase: 'missing', progress: null, message: null };
@@ -253,11 +267,11 @@ export class VoiceModelsStore {
     return this.onDisk(id) ? { phase: 'ready', progress: null, message: null } : { phase: 'missing', progress: null, message: null };
   }
 
-  downloading(id: VoiceModelId): boolean { const r = this.running.get(id); return !!r && !r.cancelled; }
+  downloading(id: Id): boolean { const r = this.running.get(id); return !!r && !r.cancelled; }
 
   /** drops the `.part` files a crash left behind */
   sweep(): void {
-    for (const id of Object.keys(VOICE_MODEL_SPECS) as VoiceModelId[]) {
+    for (const id of Object.keys(this.o.specs) as Id[]) {
       if (this.running.has(id)) continue;
       const dir = this.dir(id);
       try {
@@ -267,7 +281,7 @@ export class VoiceModelsStore {
   }
 
   /** downloads what is missing (joins a download already running); rejects with why it failed, resolves on cancel */
-  download(id: VoiceModelId): Promise<void> {
+  download(id: Id): Promise<void> {
     const running = this.running.get(id);
     if (running?.cancelled) return running.promise.then(() => this.download(id));
     if (running) return running.promise;
@@ -281,9 +295,9 @@ export class VoiceModelsStore {
       (e: unknown) => {
         this.running.delete(id);
         if (!r.cancelled) {
-          const msg = downloadError(voiceModelInfo(id).name, e);
+          const msg = downloadError(this.o.label(id), e);
           this.errors.set(id, msg);
-          this.log.warn(`voice: ${id} download failed`, errMsg(e));
+          this.log.warn(`${this.o.tag}: ${id} download failed`, errMsg(e));
           this.changed(id);
           throw new Error(msg);
         }
@@ -294,7 +308,7 @@ export class VoiceModelsStore {
     return r.promise;
   }
 
-  cancel(id: VoiceModelId): void {
+  cancel(id: Id): void {
     const r = this.running.get(id);
     if (!r || r.cancelled) return;
     r.cancelled = true;
@@ -305,27 +319,27 @@ export class VoiceModelsStore {
   cancelAll(): void { for (const id of this.running.keys()) this.cancel(id); }
 
   /** resolves once nothing runs for this model (a cancelled download wound down) */
-  settled(id: VoiceModelId): Promise<void> { return this.running.get(id)?.promise.catch(() => undefined) ?? Promise.resolve(); }
+  settled(id: Id): Promise<void> { return this.running.get(id)?.promise.catch(() => undefined) ?? Promise.resolve(); }
 
   /** deletes the model's folder; refuses while it downloads */
-  remove(id: VoiceModelId): void {
+  remove(id: Id): void {
     if (this.running.has(id)) throw new Error('It is downloading: cancel the download first.');
     rmSync(this.dir(id), { recursive: true, force: true });
     this.errors.delete(id);
     this.changed(id);
   }
 
-  private lastProgress = new Map<VoiceModelId, number>();
-  private changed(id: VoiceModelId, progress = false): void {
+  private lastProgress = new Map<Id, number>();
+  private changed(id: Id, progress = false): void {
     if (progress) {
       const now = Date.now();
       if (now - (this.lastProgress.get(id) ?? 0) < PROGRESS_MS) return;
       this.lastProgress.set(id, now);
     }
-    try { this.o.onChange?.(id); } catch (e) { this.log.warn('voice: change listener failed', errMsg(e)); }
+    try { this.o.onChange?.(id); } catch (e) { this.log.warn(`${this.o.tag}: change listener failed`, errMsg(e)); }
   }
 
-  private async run(spec: VoiceModelSpec, r: Running): Promise<void> {
+  private async run(spec: ModelFilesSpec<Id>, r: Running): Promise<void> {
     const dir = this.dir(spec.id);
     mkdirSync(dir, { recursive: true });
     rmSync(join(dir, MARKER), { force: true });
@@ -345,7 +359,7 @@ export class VoiceModelsStore {
     writeFileSync(join(dir, MARKER), markerOf(spec));
   }
 
-  private async fetchFile(spec: VoiceModelSpec, f: VoiceModelFile, file: string, r: Running): Promise<void> {
+  private async fetchFile(spec: ModelFilesSpec<Id>, f: ModelFile, file: string, r: Running): Promise<void> {
     const part = `${file}.part`;
     const start = r.done;
     const stall = new AbortController();
@@ -385,15 +399,22 @@ export class VoiceModelsStore {
   }
 }
 
+/** the speech models' store */
+export class VoiceModelsStore extends ModelFilesStore<VoiceModelId> {
+  constructor(o: VoiceModelsOptions) {
+    super({ ...o, specs: { ...VOICE_MODEL_SPECS, ...o.specs }, label: (id) => voiceModelInfo(id).name, tag: 'voice' });
+  }
+}
+
 /** where a file is fetched: the pinned revision's URL of its path, each segment encoded */
-export const fileUrl = (spec: VoiceModelSpec, f: VoiceModelFile): string => spec.base + (f.from ?? f.name).split('/').map(encodeURIComponent).join('/');
+export const fileUrl = (spec: ModelFilesSpec, f: ModelFile): string => spec.base + (f.from ?? f.name).split('/').map(encodeURIComponent).join('/');
 
 class ChecksumError extends Error {
   constructor(name: string) { super(`${name} doesn't match its checksum`); this.name = 'ChecksumError'; }
 }
 
 /** what `.ok` holds once every file checked out */
-export const markerOf = (spec: VoiceModelSpec): string => JSON.stringify(spec.files.map((f) => [f.name, f.sha256]));
+export const markerOf = (spec: ModelFilesSpec): string => JSON.stringify(spec.files.map((f) => [f.name, f.sha256]));
 
 async function hashFile(file: string, signal: AbortSignal): Promise<string> {
   const hash = createHash('sha256');
