@@ -62,7 +62,7 @@ export const cloudCreditIncludedUsd = (monthlyUsd: number, boost = CLOUD_CREDIT_
 export const APPUBOT_AI_PROVIDER_ID = 'claude-code@appubot-ai';
 export const APPUBOT_AI_NAME = 'AppuBot AI';
 /** what the pickers call it where there is room for the whole line */
-export const APPUBOT_AI_LABEL = 'AppuBot AI (Claude launch bonus)';
+export const APPUBOT_AI_LABEL = 'AppuBot AI (Claude included)';
 /** the model a new subscriber's bots start on: Haiku, so the credit lasts (Sonnet can be picked too) */
 export const APPUBOT_AI_DEFAULT_MODEL = 'claude-haiku-5-5';
 /** the Sonnet AppuBot AI runs where Claude Code asks for a bigger model (its `opus`/`fable` aliases, a subagent's pick) */

@@ -320,7 +320,7 @@ export const en = {
   'billing.fact.billedMonthly': 'Billed monthly',
   // a link; {amount} is money, like “$20”
   'billing.fact.saveYearly': 'Save {amount} yearly',
-  'billing.fact.launchBonus': 'Claude launch bonus',
+  'billing.fact.launchBonus': 'Claude included',
   'billing.manage': 'Manage billing',
   'billing.switchYearlySave': 'Switch to yearly (save {amount})',
   'billing.cancelPlan': 'Cancel plan',
@@ -566,9 +566,9 @@ export const en = {
   'cloud.view.seatsBreakdown_one': '{base} + {count} extra seat × {per}',
   'cloud.view.seatsBreakdown_other': '{base} + {count} extra seats × {per}',
   'cloud.view.oneSeat': '{base}, one seat',
-  // the launch bonus fact; {amount}, {used} and {budget} are money
+  // the included Claude fact; {amount}, {used} and {budget} are money
   'cloud.view.bonus.ended': 'Ended',
-  'cloud.view.bonus.endedLine': 'The launch bonus has ended',
+  'cloud.view.bonus.endedLine': 'Included Claude has ended',
   'cloud.view.bonus.allUsed': 'All {amount} used',
   'cloud.view.bonus.used': '{used} of {budget} used',
   'cloud.view.bonus.resets': 'Resets {date}',

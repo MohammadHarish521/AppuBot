@@ -474,7 +474,7 @@ export const isAppubotAi = (providerId: string | undefined): boolean => provider
 type CreditLike = Pick<CloudCredit | CloudCreditStatus, 'budgetCents' | 'usedCents' | 'currency' | 'resetsAt' | 'exhausted' | 'ended'>;
 
 /** what the credit is called everywhere */
-export const CREDIT_NAME = 'Claude launch bonus';
+export const CREDIT_NAME = 'Claude included';
 
 /** whole dollars: the budget to the nearest one (it is whole already), what is used rounded down (so "$12 of $12" means it is really spent) */
 function creditMoney(c: Pick<CreditLike, 'budgetCents' | 'usedCents' | 'currency'>): { used: string; budget: string } {
@@ -490,7 +490,7 @@ export function creditAmount(c: CreditLike): string {
   return c.exhausted ? t('shared.cloud.credit.usedUp', { budget: m.budget }) : t('shared.cloud.credit.used', { used: m.used, budget: m.budget });
 }
 
-/** "Claude launch bonus: $7 of $12 used, resets on Dec 5" (the phone's account screen, Settings › Cloud) */
+/** "Claude included: $7 of $12 used, resets on Dec 5" (the phone's account screen, Settings › Cloud) */
 export function creditLine(c: CreditLike, now = Date.now(), locale?: string): string {
   if (c.ended) return t('shared.cloud.credit.lineEnded', { name: cloudText('creditName') });
   return t('shared.cloud.credit.line', { name: cloudText('creditName'), amount: creditAmount(c), date: shortDate(c.resetsAt, now, locale) });
@@ -503,11 +503,11 @@ export function creditFraction(c: Pick<CreditLike, 'budgetCents' | 'usedCents' |
 }
 
 /** under the credit line: what it is and covers */
-export const CREDIT_NOTE = 'A launch bonus for a limited time, spent by bots on AppuBot AI with Claude Sonnet or Haiku (Sonnet uses it faster). Resets every month; nothing carries over. We may change or end it with notice.';
+export const CREDIT_NOTE = 'Your plan includes Claude each month, which bots spend on AppuBot AI with Claude Sonnet or Haiku (Sonnet uses it faster). It resets every month and nothing carries over. How much AI each plan includes can change; we tell you before it does.';
 /** a team's pool */
 export const CREDIT_SHARED_NOTE = 'One pool for the whole team, shared by everyone’s bots.';
 /** once the bonus has ended (the backend's refusal says the same) */
-export const CREDIT_ENDED_TEXT = 'The launch bonus has ended. Sign in with your own Claude, ChatGPT or other account to keep going.';
+export const CREDIT_ENDED_TEXT = 'Included Claude has ended. Sign in with your own Claude, ChatGPT or other account to keep going.';
 
 /** the chat's notice while the chat's agent is AppuBot AI and the credit can't be spent: the month's is used up, or the bonus has ended */
 export function creditNotice(c: CreditLike, now = Date.now(), locale?: string): { title: string; detail: string } {

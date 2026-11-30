@@ -189,7 +189,8 @@ describe('OpenCode Go and the credit', () => {
   });
   it('turns the included credit into a month window', () => {
     const l = limitsFromCredit('claude-code@appubot-ai', { budgetCents: 1200, usedCents: 700, currency: 'USD', resetsAt: NOW + 9 * 24 * H, exhausted: false, defaultModel: 'claude-haiku-5-5' }, NOW);
-    expect(l.plan).toBe('Launch bonus');
+    expect(l.plan).toBe('Claude included');
+    expect(shortPlanName(l.plan!)).toBe('Claude included');
     expect(l.windows[0]).toMatchObject({ label: 'Month', usedPercent: 58.3, scope: { kind: 'all' } });
     expect(limitsForModel(l, { id: 'claude-haiku-5-5' }, NOW)!.left).toBe(42);
     const out = limitsFromCredit('x', { budgetCents: 1200, usedCents: 1200, currency: 'USD', resetsAt: NOW + 9 * 24 * H, exhausted: true, defaultModel: 'm' }, NOW);
@@ -199,7 +200,7 @@ describe('OpenCode Go and the credit', () => {
 
 describe('model rows', () => {
   const rows = (l: ProviderLimits, ids: string[]) => ids.map((id) => modelRowLimits(l, limitsForModel(l, { id }, NOW), NOW)?.left);
-  it('says a shared window once, in the plan line: no row repeats the launch bonus’s Month', () => {
+  it('says a shared window once, in the plan line: no row repeats the included Claude’s Month', () => {
     const l = limitsFromCredit('claude-code@appubot-ai', { budgetCents: 1200, usedCents: 12, currency: 'USD', resetsAt: NOW + 29 * 24 * H, exhausted: false, defaultModel: 'claude-haiku-5-5' }, NOW);
     expect(planLine(l, NOW)!.items).toEqual([expect.objectContaining({ label: 'Month', left: 99 })]);
     expect(rows(l, ['default', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-haiku-5-5'])).toEqual([undefined, undefined, undefined, undefined]);

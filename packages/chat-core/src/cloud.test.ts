@@ -108,8 +108,8 @@ describe('team logins (§6.11)', () => {
 describe('included Claude credit (§6.13)', () => {
   const now = Date.parse('2026-11-05T10:00:00Z');
   const credit = { budgetCents: 1200, usedCents: 735, currency: 'USD', resetsAt: Date.parse('2026-12-05T10:00:00Z'), exhausted: false };
-  it('says the month in whole dollars, as a launch bonus', () => {
-    expect(creditLine(credit, now, 'en-US')).toBe('Claude launch bonus: $7 of $12 used, resets on Dec 5');
+  it('says the month in whole dollars', () => {
+    expect(creditLine(credit, now, 'en-US')).toBe('Claude included: $7 of $12 used, resets on Dec 5');
     expect(creditAmount(credit)).toBe('$7 of $12 used');
     // never a cent, and never "$12 of $12" before it is really spent
     expect(creditAmount({ ...credit, usedCents: 1199 })).toBe('$11 of $12 used');
@@ -118,16 +118,16 @@ describe('included Claude credit (§6.13)', () => {
   });
   it('used up: says so, caps the amount, the fraction is full, the notice is short', () => {
     const out = { ...credit, usedCents: 1231, exhausted: true };
-    expect(creditLine(out, now, 'en-US')).toBe('Claude launch bonus: $12 used up, resets on Dec 5');
+    expect(creditLine(out, now, 'en-US')).toBe('Claude included: $12 used up, resets on Dec 5');
     expect(creditFraction(out)).toBe(1);
-    expect(creditNotice(out, now, 'en-US')).toEqual({ title: 'This month’s launch bonus is used up', detail: 'Sign in with your own account to keep going, or wait until Dec 5.' });
+    expect(creditNotice(out, now, 'en-US')).toEqual({ title: 'This month’s included Claude is used up', detail: 'Sign in with your own account to keep going, or wait until Dec 5.' });
   });
-  it('ended: the bonus is over for everyone', () => {
+  it('ended: the included Claude is over for everyone', () => {
     const ended = { ...credit, exhausted: true, ended: true };
-    expect(creditLine(ended, now, 'en-US')).toBe('Claude launch bonus: ended');
+    expect(creditLine(ended, now, 'en-US')).toBe('Claude included: ended');
     expect(creditAmount(ended)).toBe('Ended');
     expect(creditFraction(ended)).toBe(1);
-    expect(creditNotice(ended, now, 'en-US').title).toBe('The launch bonus has ended');
+    expect(creditNotice(ended, now, 'en-US').title).toBe('Included Claude has ended');
   });
   it('names the AppuBot AI agent as its own, not a Claude Code profile', () => {
     expect(isAppubotAi('claude-code@appubot-ai')).toBe(true);

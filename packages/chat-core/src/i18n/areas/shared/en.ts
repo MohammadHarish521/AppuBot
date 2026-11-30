@@ -920,8 +920,8 @@ export const en = {
   'shared.limit.agyNoQuota': 'Antigravity answered without its quota section',
   'shared.limit.apiKeyNoQuota': 'An API key sign-in: no plan quota',
   'shared.limit.noQuota': 'No plan quota for this sign-in',
-  'shared.limit.launchBonus': 'Launch bonus',
-  'shared.limit.launchBonusEnded': 'The launch bonus has ended.',
+  'shared.limit.launchBonus': 'Claude included',
+  'shared.limit.launchBonusEnded': 'Included Claude has ended.',
   'shared.limit.left': '{percent}% left',
   // {time} like "47m"
   'shared.limit.backIn': 'Back in {time}',
@@ -1168,20 +1168,20 @@ export const en = {
   // "5 → 4 seats: $89 a month from 13 Nov"
   'shared.cloud.seatDrop.textPrice': '{from} → {to} seats: {price} from {date}',
   'shared.cloud.seatDrop.text': '{from} → {to} seats from {date}',
-  // the included Claude credit: a monthly launch bonus
-  'shared.cloud.creditName': 'Claude launch bonus',
-  'shared.cloud.creditNote': 'A launch bonus for a limited time, spent by bots on AppuBot AI with Claude Sonnet or Haiku (Sonnet uses it faster). Resets every month; nothing carries over. We may change or end it with notice.',
+  // the Claude each plan includes every month
+  'shared.cloud.creditName': 'Claude included',
+  'shared.cloud.creditNote': 'Your plan includes Claude each month, which bots spend on AppuBot AI with Claude Sonnet or Haiku (Sonnet uses it faster). It resets every month and nothing carries over. How much AI each plan includes can change; we tell you before it does.',
   'shared.cloud.creditSharedNote': 'One pool for the whole team, shared by everyone’s bots.',
-  'shared.cloud.creditEnded': 'The launch bonus has ended. Sign in with your own Claude, ChatGPT or other account to keep going.',
+  'shared.cloud.creditEnded': 'Included Claude has ended. Sign in with your own Claude, ChatGPT or other account to keep going.',
   'shared.cloud.credit.ended': 'Ended',
   'shared.cloud.credit.usedUp': '{budget} used up',
   'shared.cloud.credit.used': '{used} of {budget} used',
   // {name} is the credit's name above
   'shared.cloud.credit.lineEnded': '{name}: ended',
   'shared.cloud.credit.line': '{name}: {amount}, resets on {date}',
-  'shared.cloud.credit.endedTitle': 'The launch bonus has ended',
+  'shared.cloud.credit.endedTitle': 'Included Claude has ended',
   'shared.cloud.credit.endedDetail': 'Sign in with your own Claude, ChatGPT or other account to keep going.',
-  'shared.cloud.credit.usedUpTitle': 'This month’s launch bonus is used up',
+  'shared.cloud.credit.usedUpTitle': 'This month’s included Claude is used up',
   'shared.cloud.credit.usedUpDetail': 'Sign in with your own account to keep going, or wait until {date}.',
   // the cloud computer installing Claude Code by itself
   'shared.cloud.setup.failedTitle': 'Claude couldn’t be set up',

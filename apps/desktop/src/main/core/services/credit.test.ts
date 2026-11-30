@@ -59,7 +59,7 @@ describe('the included credit on a cloud computer', () => {
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     await s().providers.refresh([APPUBOT_AI_PROVIDER_ID]);
     const ai = s().providers.list().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)!;
-    expect(ai).toMatchObject({ name: 'AppuBot AI', authStatus: 'authenticated', auth: { state: 'logged_in', account: 'Claude launch bonus' }, profile: { of: 'claude-code', source: 'credit' } });
+    expect(ai).toMatchObject({ name: 'AppuBot AI', authStatus: 'authenticated', auth: { state: 'logged_in', account: 'Claude included' }, profile: { of: 'claude-code', source: 'credit' } });
     expect(ai.profile!.home).toBe(join(root, 'data', 'profiles', 'claude-code', 'appubot-ai'));
     expect(existsSync(ai.profile!.home)).toBe(true);
     expect(s().settings.get()).toMatchObject({ defaultProviderId: APPUBOT_AI_PROVIDER_ID, defaultModelId: 'claude-haiku-5-5' });
@@ -125,7 +125,7 @@ describe('the included credit on a cloud computer', () => {
     expect(s().credit.offered()).toBe(true);
     expect(s().system.cloudInfo()?.credit).toBeUndefined();
     await s().providers.refresh([APPUBOT_AI_PROVIDER_ID]);
-    expect(s().providers.list().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)).toMatchObject({ authStatus: 'needs_auth', auth: { state: 'logged_out', account: 'Launch bonus paused' } });
+    expect(s().providers.list().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)).toMatchObject({ authStatus: 'needs_auth', auth: { state: 'logged_out', account: 'Included Claude is paused' } });
     expect(s().bots.get(other.id)!.providerId).toBe(APPUBOT_AI_PROVIDER_ID);
     expect(s().settings.get().defaultProviderId).toBe(APPUBOT_AI_PROVIDER_ID);
     // the token still goes to its sessions (the backend answers them with why), the environment stays
@@ -137,20 +137,20 @@ describe('the included credit on a cloud computer', () => {
     expect(s().settings.get().defaultProviderId).toBe(APPUBOT_AI_PROVIDER_ID);
   });
 
-  it('the launch bonus ended for everyone: still listed and signed in, shown as ended; bots aren’t moved', async () => {
+  it('the included Claude ended for everyone: still listed and signed in, shown as ended; bots aren’t moved', async () => {
     const bot = s().bots.list().find((b) => b.providerId === APPUBOT_AI_PROVIDER_ID)!;
     s().credit.apply(credit({ token: 'ck_fourth', key: 'k4', exhausted: true, ended: true }));
     expect(s().credit.ended()).toBe(true);
     expect(s().system.cloudInfo()?.credit).toMatchObject({ exhausted: true, ended: true });
     await s().providers.refresh([APPUBOT_AI_PROVIDER_ID]);
-    expect(s().providers.list().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)).toMatchObject({ authStatus: 'authenticated', auth: { account: 'Launch bonus ended' } });
+    expect(s().providers.list().find((p) => p.id === APPUBOT_AI_PROVIDER_ID)).toMatchObject({ authStatus: 'authenticated', auth: { account: 'Included Claude has ended' } });
     expect(s().bots.get(bot.id)!.providerId).toBe(APPUBOT_AI_PROVIDER_ID);
     s().credit.apply(credit({ token: 'ck_fourth', key: 'k4' }));
     expect(s().credit.ended()).toBe(false);
   });
 });
 
-describe('a computer whose first credit comes after the launch bonus ended', () => {
+describe('a computer whose first credit comes after the included Claude ended', () => {
   it('offers the agent but moves nothing onto it, then or later', async () => {
     const { core, root } = make({ cloud });
     await core.start();

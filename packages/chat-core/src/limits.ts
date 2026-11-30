@@ -732,8 +732,9 @@ export function modelLimitText(m: ModelLimits, now = Date.now()): string {
   return `${m.left}%`;
 }
 
-/** the plan's short word for the picker's line: "ChatGPT Plus" → "Plus", "OpenCode Go" → "Go", "Launch bonus" stays */
+/** the plan's short word for the picker's line: "ChatGPT Plus" → "Plus", "OpenCode Go" → "Go", "Claude included" stays */
 export function shortPlanName(plan: string): string {
+  if (plan === tr('shared.limit.launchBonus')) return plan;
   return plan.replace(/^(ChatGPT|Claude|OpenCode)\s+/, '');
 }
 
