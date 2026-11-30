@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
+import { applyDelta, computerUseSupported, currentChat, effortSteps, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, memoryOpsText, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
@@ -1814,7 +1814,7 @@ export class ChatService {
     for (const t of threads.list({ limit: 10_000 }).filter((x) => x.botId === bot.id && x.providerId !== bot.providerId)) {
       threads.update(t.id, {
         providerId: bot.providerId, acpSessionId: undefined, modeId: bot.modeId, modelId: bot.modelId, effortId: bot.effort, fast: bot.fast,
-        modes: known?.modes ?? [], models: known?.models ?? [], efforts: known?.efforts ?? [], fastAvailable: known?.fastAvailable ?? false, commands: known?.commands ?? [],
+        modes: known?.modes ?? [], models: known?.models ?? [], efforts: threads.knownEfforts(bot.providerId, bot.modelId), fastAvailable: known?.fastAvailable ?? false, commands: known?.commands ?? [],
       }, false);
       const run = this.runs.get(t.id);
       if (!run || run.inflight || !run.sessionId) continue;
@@ -1853,7 +1853,10 @@ export class ChatService {
   }
 
   async setModel(threadId: string, modelId: string): Promise<Thread> {
-    checkCreditPick(this.ctx.s.threads.require(threadId).providerId, { modelId });
+    const thread = this.ctx.s.threads.require(threadId);
+    checkCreditPick(thread.providerId, { modelId });
+    // kept for the agent's next start: the new model's levels as known until then, never the old model's
+    const pick: Partial<Thread> = modelId === thread.modelId ? { modelId } : { modelId, efforts: this.ctx.s.threads.knownEfforts(thread.providerId, modelId, thread) };
     const sid = this.liveSession(threadId);
     if (sid) {
       try {
@@ -1872,13 +1875,19 @@ export class ChatService {
           efforts: info.efforts, effortId: info.currentEffortId,
           fastAvailable: fastInfo.fastAvailable, ...(fastInfo.fastAvailable ? { fast: fastInfo.fastEnabled } : {}),
         });
-      } catch (e) { return this.keepForRestart(threadId, 'model', e, { modelId }); }
+      } catch (e) { return this.keepForRestart(threadId, 'model', e, pick); }
     }
-    return this.ctx.s.threads.update(threadId, { modelId });
+    return this.ctx.s.threads.update(threadId, pick);
   }
 
-  /** The thread's reasoning effort; a session that isn't running starts with its bot's `effort` (see `openSession`). */
-  async setEffort(threadId: string, effortId: string): Promise<Thread> {
+  /**
+   * The thread's reasoning effort; a session that isn't running starts with its bot's `effort` (see `openSession`).
+   * Empty is the model's own default: the agent's `default` level where it has one, else the model's default level.
+   */
+  async setEffort(threadId: string, picked: string): Promise<Thread> {
+    const thread = this.ctx.s.threads.require(threadId);
+    const effortId = picked || effortSteps(thread.providerId, thread.modelId, thread.efforts).resetId;
+    if (!effortId || (!picked && effortId === thread.effortId)) return thread;
     const sid = this.liveSession(threadId);
     if (sid) {
       try {

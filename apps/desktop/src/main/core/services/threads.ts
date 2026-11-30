@@ -104,6 +104,7 @@ export class ThreadsService {
       .filter((t) => t.providerId === bot.providerId && (t.models.length || t.modes.length))
       .sort((a, b) => b.updatedAt - a.updatedAt)[0];
     const fromBot = known?.botId === bot.id;
+    const modelId = bot.modelId ?? (fromBot ? known.modelId : undefined);
     const thread = ThreadSchema.parse({
       id: newId('thr'),
       botId: bot.id,
@@ -112,11 +113,11 @@ export class ThreadsService {
       cwd: o.cwd || bot.workspace,
       status: 'idle',
       modeId: bot.modeId ?? (fromBot ? known.modeId : undefined),
-      modelId: bot.modelId ?? (fromBot ? known.modelId : undefined),
+      modelId,
       modes: known?.modes ?? [],
       models: known?.models ?? [],
       effortId: bot.effort,
-      efforts: known?.efforts ?? [],
+      efforts: this.knownEfforts(bot.providerId, modelId),
       fast: bot.fast,
       fastAvailable: known?.fastAvailable ?? false,
       commands: known?.commands ?? [],
@@ -134,6 +135,23 @@ export class ThreadsService {
     this.store.put(thread);
     this.ctx.bus.emit('thread.updated', thread);
     return thread;
+  }
+
+  /**
+   * The reasoning efforts a chat's model offers before its agent has said (it does once a session runs on that model):
+   * what the newest other chat whose agent ran on the same model reported, an empty list included (Haiku 4.5 has no
+   * choice); else the levels `from` (a chat moving to this model) had, or the newest a chat on that agent reported;
+   * else none. Never another model's empty list: a chat started after one on Haiku 4.5, or moved off it while its
+   * agent wasn't running, keeps its levels.
+   */
+  knownEfforts(providerId: string, modelId: string | undefined, from?: Thread): Thread['efforts'] {
+    const ran = this.store.list()
+      .filter((t) => t.providerId === providerId && t.acpSessionId && t.models.length)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+    const same = ran.find((t) => t.id !== from?.id && (t.modelId ?? '') === (modelId ?? ''));
+    if (same) return same.efforts;
+    if (from && from.efforts.length >= 2) return from.efforts;
+    return ran.find((t) => t.efforts.length >= 2)?.efforts ?? [];
   }
 
   /** Patch + persist + emit `thread.updated`. */

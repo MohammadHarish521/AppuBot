@@ -67,7 +67,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   const form = (from: Parameters<typeof newBotForm>[2]) => newBotForm({
     providerId: settings?.defaultProviderId ?? 'claude-code',
     modelId: settings?.defaultModelId ?? '',
-    effort: settings?.defaultEffort ?? 'medium',
+    effort: settings?.defaultEffort ?? '',
     fast: settings?.defaultFast ?? false,
     modeId: settings?.defaultModeId ?? 'auto',
   }, providers, from);

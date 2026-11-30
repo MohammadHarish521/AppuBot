@@ -1,15 +1,16 @@
 /**
- * The model picker (Synara's, built from its description): agent, model and reasoning effort in one popover, used by
+ * The model picker: agent, model and reasoning effort in one popover, used by
  * the composer (the running thread), the bot editor (that bot's) and Settings › General (new bots'). Tabs for the
  * favourites and each usable agent (profiles are agents of their own; a tab only browses, picking a model there
  * selects its agent too), a search, the tab's models (⌘1…⌘9 pick the first nine, ☆ marks a favourite) and, when the
- * chosen agent offers efforts, the effort on Settings' slider with a reset to the context's default. Where fast mode
+ * chosen model offers efforts, the effort on a stepped slider with a reset to the model's own default (each agent and
+ * model has its own levels and default, protocol `effortLevels.ts`). Where fast mode
  * applies (Claude Code), a ⚡ toggle sits at the left of the effort row.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Provider } from '@appubot/protocol';
-import { agentChoices, modelDisplayName } from '@appubot/protocol';
+import { agentChoices, effortSteps, modelDisplayName, shownEffort } from '@appubot/protocol';
 import { giftModelName, agentLimits, modelRowLimits, planLine, limitsForModel, modelLimitText, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, Star, Undo, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Spinner, cn } from '../../components/ui';
@@ -108,20 +109,20 @@ function FastToggle({ on, onToggle }: { on: boolean; onToggle: (next: boolean) =
   );
 }
 
+/** how the knob and fill land on a stop: quick, with a touch of overshoot (none with reduced motion) */
+const SNAP = 'duration-[180ms] ease-[cubic-bezier(0.22,1.1,0.36,1)] motion-reduce:transition-none';
+
 /**
- * The effort row: its level in the accent, a reset to the context's default, and Settings' own slider (`Slider`, the
- * same drag bar as Window translucency), one step per level. Dragging shows the level as it goes and picks it on
- * release; ←/→ step.
+ * The effort track: a rounded bar with a dot at every level, filled in the accent up to a white knob on the chosen
+ * one. Click or drag to a level (it snaps, the knob swelling a little while held), or ←/→, Page Up/Down, Home/End
+ * when focused; the pick lands on release.
  */
-/**
- * The effort track (Synara's): a rounded bar with a dot at every level, filled in the accent up to a white knob on
- * the chosen one. Click or drag to a level (it snaps), or ←/→ when focused; the pick lands on release.
- */
-function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueText }: {
-  count: number; value: number; disabled: boolean; onDraft: (i: number | null) => void; onCommit: (i: number) => void; label: string; valueText: string;
+function EffortTrack({ count, value, onDraft, onCommit, label, valueText }: {
+  count: number; value: number; onDraft: (i: number | null) => void; onCommit: (i: number) => void; label: string; valueText: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  const [held, setHeld] = useState(false);
   const stops = Math.max(count, 2);
   const KNOB = 28;
   // stop i sits at a fraction of the bar's inner width (the knob never leaves the bar)
@@ -132,8 +133,8 @@ function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueTe
     return Math.min(count - 1, Math.max(0, Math.round(f * (stops - 1))));
   };
   const onDown = (e: React.PointerEvent) => {
-    if (disabled) return;
     dragging.current = true;
+    setHeld(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     onDraft(stopAt(e.clientX));
   };
@@ -141,11 +142,11 @@ function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueTe
   const onUp = (e: React.PointerEvent) => {
     if (!dragging.current) return;
     dragging.current = false;
+    setHeld(false);
     onCommit(stopAt(e.clientX));
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (disabled) return;
-    const next = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? value + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? value - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? count - 1 : null;
+    const next = e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'PageUp' ? value + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'PageDown' ? value - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? count - 1 : null;
     if (next === null) return;
     e.preventDefault();
     onCommit(Math.min(count - 1, Math.max(0, next)));
@@ -159,58 +160,72 @@ function EffortTrack({ count, value, disabled, onDraft, onCommit, label, valueTe
       aria-valuemax={Math.max(count - 1, 0)}
       aria-valuenow={value}
       aria-valuetext={valueText}
-      aria-disabled={disabled || undefined}
-      tabIndex={disabled ? -1 : 0}
+      tabIndex={0}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={() => { dragging.current = false; onDraft(null); }}
+      onPointerCancel={() => { dragging.current = false; setHeld(false); onDraft(null); }}
       onKeyDown={onKey}
       className={cn(
         'relative mt-2 h-7 w-full touch-none rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] outline-none select-none',
-        'focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
-        disabled ? 'opacity-45' : 'cursor-pointer',
+        'cursor-pointer focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
       )}
     >
       {/* the accent fill, from the left edge to the knob's centre */}
-      {!disabled ? <span aria-hidden className="absolute inset-y-0 left-0 rounded-full bg-accent transition-[width] duration-150 ease-out" style={{ width: `calc(${at(value)} + ${KNOB / 2}px)` }} /> : null}
+      <span aria-hidden className={cn('absolute inset-y-0 left-0 rounded-full bg-accent transition-[width]', SNAP)} style={{ width: `calc(${at(value)} + ${KNOB / 2}px)` }} />
       {Array.from({ length: stops }, (_, i) => (
         <span
           key={i}
           aria-hidden
-          className={cn('absolute top-1/2 size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full', !disabled && i < value ? 'bg-white/70' : 'bg-[color-mix(in_srgb,var(--ab-fg)_35%,transparent)]')}
+          className={cn('absolute top-1/2 size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full', i < value ? 'bg-white/70' : 'bg-[color-mix(in_srgb,var(--ab-fg)_35%,transparent)]')}
           style={{ left: at(i) }}
         />
       ))}
-      {!disabled ? (
-        <span
-          aria-hidden
-          className="absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_4px_rgba(0,0,0,0.3)] transition-[left] duration-150 ease-out"
-          style={{ left: at(value) }}
-        />
-      ) : null}
+      <span
+        aria-hidden
+        className={cn('absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.12),0_1px_4px_rgba(0,0,0,0.3)] transition-[left,scale]', SNAP, held && 'scale-105')}
+        style={{ left: at(value) }}
+      />
     </div>
   );
 }
 
-function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
-  efforts: Option[]; value: string; defaultEffort: string; onPick: (id: string) => void;
+/**
+ * The effort row: the level in the accent, a reset to the model's default and the track, one stop per level (in order,
+ * `effortSteps`). A picked level the model doesn't offer shows on its default, which is what the agent runs.
+ */
+export function EffortFooter({ efforts, value, defaultEffort, onPick, onReset, fast }: {
+  efforts: Option[]; value: string;
+  /** the model's own default level */
+  defaultEffort: string;
+  onPick: (id: string) => void;
+  /** the reset (default: picks `defaultEffort`) */
+  onReset?: () => void;
   /** fast mode's toggle, where it applies */
   fast?: { on: boolean; onToggle: (next: boolean) => void };
 }) {
-  const at = Math.max(efforts.findIndex((e) => e.id === value), 0);
+  const index = (id: string) => efforts.findIndex((e) => e.id === id);
+  const at = Math.max(index(value) >= 0 ? index(value) : index(defaultEffort), 0);
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? at;
-  // an agent without a choice of effort keeps the same footer, still, so the panel never changes height
-  const none = efforts.length < 2;
-  const name = none ? 'Set by the model' : draft !== null ? efforts[draft]?.name : efforts.find((e) => e.id === value)?.name ?? value;
-  const resettable = value !== defaultEffort && efforts.some((e) => e.id === defaultEffort);
+  const name = efforts[shown]?.name ?? value;
+  const resettable = efforts[at]?.id !== defaultEffort && index(defaultEffort) >= 0;
   const defaultName = efforts.find((e) => e.id === defaultEffort)?.name ?? defaultEffort;
   const commit = (i: number) => {
     setDraft(null);
     const e = efforts[i];
     if (e && e.id !== value) onPick(e.id);
   };
+  // a model without a choice of effort: one plain line, no bar
+  if (efforts.length < 2) {
+    return (
+      <div className="hairline-t flex items-center gap-1.5 px-3 py-2">
+        {fast ? <FastToggle on={fast.on} onToggle={fast.onToggle} /> : null}
+        <span className="text-note text-muted">Effort</span>
+        <span className="ml-auto text-note text-muted">Set by the model</span>
+      </div>
+    );
+  }
   return (
     <div className="hairline-t px-3 pt-2 pb-2.5">
       <div className="grid grid-cols-[1fr_auto_1fr] items-center">
@@ -218,19 +233,19 @@ function EffortFooter({ efforts, value, defaultEffort, onPick, fast }: {
           {fast ? <FastToggle on={fast.on} onToggle={fast.onToggle} /> : null}
           <span className="text-note text-muted">Effort</span>
         </span>
-        <span className={cn('text-ui font-medium', none ? 'text-muted' : 'text-accent')}>{name}</span>
+        <span className="text-ui font-medium text-accent">{name}</span>
         <button
           type="button"
           aria-label={`Reset effort to ${defaultName}`}
           title={resettable ? `Back to ${defaultName}` : undefined}
-          disabled={none || !resettable}
-          onClick={() => onPick(defaultEffort)}
+          disabled={!resettable}
+          onClick={() => (onReset ? onReset() : onPick(defaultEffort))}
           className="ab-pill justify-self-end rounded-md p-1 text-muted outline-none hover:bg-surface-2 hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:pointer-events-none disabled:opacity-35"
         >
           <Icon icon={Undo} size={13} />
         </button>
       </div>
-      <EffortTrack count={efforts.length} value={shown} disabled={none} onDraft={setDraft} onCommit={commit} label="Reasoning effort" valueText={name ?? ''} />
+      <EffortTrack count={efforts.length} value={shown} onDraft={setDraft} onCommit={commit} label="Reasoning effort" valueText={name ?? ''} />
     </div>
   );
 }
@@ -302,7 +317,7 @@ function TabStrip({ active, children }: { active: string; children: ReactNode })
 }
 
 export function ModelPicker({
-  context, providerId, modelId, effort, defaultEffort, onChange, models: ownModels, efforts: ownEfforts, fast = false, fastAvailable = false, contextSize,
+  context, providerId, modelId, effort, onChange, models: ownModels, efforts: ownEfforts, fast = false, fastAvailable = false, contextSize,
   allowAgentSwitch = true, variant = context === 'thread' ? 'chrome' : 'field', side = context === 'thread' ? 'top' : 'bottom',
   align = context === 'thread' ? 'end' : 'start', label = 'Model', className, unset,
 }: {
@@ -316,9 +331,8 @@ export function ModelPicker({
   providerId: string;
   /** '' is the agent's own default */
   modelId: string;
+  /** '' is the model's own default (a bot's, new bots'); the reset goes back to it */
   effort: string;
-  /** what the effort's reset goes back to */
-  defaultEffort: string;
   onChange: (next: ModelPick) => void;
   /** the thread's own lists for its agent (the composer); otherwise read with `useChoices` */
   models?: Option[];
@@ -344,6 +358,8 @@ export function ModelPicker({
   const current = useChoices(providerId, !ownModels);
   const curModels = ownModels ?? current.models;
   const curEfforts = ownEfforts ?? current.efforts;
+  // the model's stops and default; the agent's latest list (`useChoices`) may be another model's
+  const steps = unset?.on ? { levels: [], defaultId: '', resetId: '' } : effortSteps(providerId, modelId, curEfforts, !!ownEfforts);
   const withDefault = context !== 'thread';
 
   const [open, setOpen] = useState(false);
@@ -464,7 +480,7 @@ export function ModelPicker({
   const curModel = curModels.find((m) => m.id === modelId);
   // the agent's own name for it, else a Claude id read as a name ("claude-haiku-5-5" → "Haiku 5.5"), never the raw id
   const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? "Agent's default" : curModels[0]?.name ?? '';
-  const effortName = curEfforts.find((e) => e.id === effort)?.name ?? '';
+  const effortName = steps.levels.length > 1 ? steps.levels.find((e) => e.id === shownEffort(effort, steps))?.name ?? '' : '';
   const effortText = [effortName, fastAvailable && fast ? 'Fast' : ''].filter(Boolean).join(' · ');
   const prof = profileLabel(agent, providers);
   // what's left for this model, only when it matters: "· 18% left" in amber at 20% or under, "· back in 47m" in red
@@ -590,7 +606,7 @@ export function ModelPicker({
                     onClick={(e) => { e.stopPropagation(); toggleFav(r.key); }}
                     className={cn(
                       'ab-pill flex size-6 shrink-0 items-center justify-center rounded-md transition-[opacity,color] outline-none hover:text-fg focus-visible:opacity-100',
-                      // always shown, as in Synara: muted, the favourites filled in the accent
+                      // always shown: muted, the favourites filled in the accent
                       fav ? 'text-accent' : 'text-muted/70 hover:text-fg',
                     )}
                   >
@@ -634,10 +650,12 @@ export function ModelPicker({
         })() : null}
 
         <EffortFooter
-          efforts={curEfforts}
+          efforts={steps.levels}
           value={effort}
-          defaultEffort={defaultEffort}
+          defaultEffort={steps.defaultId}
           onPick={(e) => onChange({ effort: e })}
+          // a running chat goes back to the agent's own default; a bot and new bots to none of their own
+          onReset={() => onChange({ effort: context === 'thread' ? steps.resetId : '' })}
           fast={fastAvailable ? { on: fast, onToggle: (next) => onChange({ fast: next }) } : undefined}
         />
       </Popover>
