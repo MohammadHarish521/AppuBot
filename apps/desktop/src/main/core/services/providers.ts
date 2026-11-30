@@ -6,7 +6,7 @@
 import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
+import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
 import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, type SessionInfo, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { findProfiles, profileSlug } from './providerProfiles';
@@ -115,7 +115,7 @@ export class ProvidersService {
     for (const t of s.threads.list({ limit: 100_000 })) {
       if (!gone(t.providerId)) continue;
       const providerId = s.bots.get(t.botId)?.providerId ?? fallback;
-      s.threads.update(t.id, { providerId, acpSessionId: undefined, modes: [], models: [], commands: [], modeId: undefined, modelId: undefined }, false);
+      s.threads.update(t.id, { providerId, acpSessionId: undefined, modes: [], models: [], commands: [], modeId: undefined, modelId: undefined, efforts: [] }, false);
     }
   }
 
@@ -221,7 +221,7 @@ export class ProvidersService {
   /**
    * What the model and effort pickers offer for an agent: its latest chat's lists, else a session of its own opened in
    * an empty folder just to read them, then closed (agents only list models in a session). Reused for a while; on
-   * failure, no models (the agent's own default) and the usual efforts.
+   * failure, no models (the agent's own default) and no efforts.
    */
   async choices(id: string): Promise<MethodResult<'providers.choices'>> {
     const lists = await this.readKnownChoices(id);
@@ -255,7 +255,7 @@ export class ProvidersService {
     }).catch((e) => {
       this.ctx.log.warn(`providers: could not read ${id}'s models`, errMsg(e));
       this.choicesCache.delete(id);
-      return { models: [], efforts: [...DEFAULT_EFFORTS], modes: [] };
+      return { models: [], efforts: [], modes: [] };
     });
     this.choicesCache.set(id, { at: Date.now(), value });
     return value;
@@ -313,7 +313,7 @@ export class ProvidersService {
     ]).finally(() => clearTimeout(timer));
     const read = providerBase(id) === 'opencode' ? await this.fullModelList(info) : info;
     void this.ctx.runtime.closeSession(info.id).catch(() => undefined);
-    return { models: read.models, efforts: read.efforts.length ? read.efforts : [...DEFAULT_EFFORTS], modes: providerModes(id, read.modes) };
+    return { models: read.models, efforts: read.efforts, modes: providerModes(id, read.modes) };
   }
 
   /**

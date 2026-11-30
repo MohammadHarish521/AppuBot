@@ -9,6 +9,26 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1130.2',
+    features: [
+      {
+        id: 'effort-levels-per-model',
+        title: 'Each model gets its own effort levels and default',
+        description: 'The effort slider now shows the levels the chosen model really has, from Low to Max or Ultra, in the same order and with the same names on every agent, even before the agent has started. Each model starts on its own default (Medium on Claude Code, High on Grok, and Low or Medium on Codex, depending on the model), and the reset goes back to it. New bots follow each model’s default unless you pick a level in Settings. Grok also starts on the level you picked.',
+      },
+    ],
+  },
+  {
+    version: '2026.1130.1',
+    features: [
+      {
+        id: 'effort-bar-always-shows',
+        title: 'The effort bar shows every time',
+        description: 'Opening the model picker on a new chat, or after changing a chat’s model, sometimes showed an empty effort bar until you sent a message. The picker now shows the levels of the chat’s own model straight away. A model without a choice of effort, like Haiku 4.5, says Set by the model in one line instead of an empty bar.',
+      },
+    ],
+  },
+  {
     version: '2026.1129.3',
     features: [
       {

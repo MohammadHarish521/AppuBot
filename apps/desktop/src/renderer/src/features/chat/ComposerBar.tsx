@@ -58,8 +58,6 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
 }) {
   // what was picked shows at once and stays while the computer catches up (lib/choices.ts)
   const thread = useThreadChoices(reported);
-  // reset goes to Settings' effort for new bots (a pick here already becomes the bot's own effort)
-  const defaultEffort = useStore((s) => s.settings?.defaultEffort ?? 'medium');
   const threads = useStore((s) => s.threads);
   if (!thread) return null;
   // no lists from the thread yet (its agent hasn't started, or failed to): the agent's own (providers.choices), so the
@@ -81,7 +79,6 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
       providerId={thread.providerId}
       modelId={thread.modelId ?? ''}
       effort={thread.effortId ?? ''}
-      defaultEffort={defaultEffort}
       models={own ? offeredModels(thread.providerId, thread.models) : undefined}
       // a model switch empties the list until the agent re-reports it: the levels this model reported before stand in
       efforts={own ? effortsFor(thread, threads) : undefined}

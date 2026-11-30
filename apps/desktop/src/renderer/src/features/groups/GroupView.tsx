@@ -240,7 +240,6 @@ function useRoomApprovals(group: Group, chatId: string) {
  */
 function GroupModelPicker({ group }: { group: Group }) {
   const fallback = useStore((s) => s.settings?.defaultProviderId ?? 'claude-code');
-  const defaultEffort = useStore((s) => s.settings?.defaultEffort ?? 'medium');
   const picked = !!group.providerId;
   const providerId = group.providerId ?? fallback;
   return (
@@ -253,7 +252,6 @@ function GroupModelPicker({ group }: { group: Group }) {
       providerId={providerId}
       modelId={group.modelId ?? ''}
       effort={group.effort ?? ''}
-      defaultEffort={defaultEffort}
       // nothing picked: no effort to set (each bot keeps its own)
       efforts={picked ? undefined : []}
       unset={{ label: "Each bot's own model", on: !picked, onReset: () => void updateGroup(group.id, { providerId: '' }) }}
