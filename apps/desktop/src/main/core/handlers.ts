@@ -191,6 +191,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'bots.memory.get': (p) => s.bots.getMemory(p.id),
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
     'bots.memory.undo': (p) => s.bots.undoCapture(p.id, p.changeId),
+    'bots.memory.suggestion': (p) => s.bots.answerSuggestion(p.id, p.suggestionId, p.apply),
     'user.about.get': () => s.bots.getAbout(),
     'user.about.set': (p) => s.bots.setAbout(p.about),
     'bots.history': (p) => s.threads.history(p.id, p),

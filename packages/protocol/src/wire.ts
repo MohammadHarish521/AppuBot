@@ -277,7 +277,19 @@ export const Methods = {
    * A bot's memory (MEMORY.md in its folder): what it keeps across its threads. Every new agent session starts with it
    * (the newest part when it is long, see `MEMORY_LOAD_MAX`).
    */
-  'bots.memory.get': { params: z.object({ id: Id }), result: z.object({ memory: z.string(), path: z.string() }) },
+  /**
+   * `suggestions`: ways to tidy the memory a weekly clean-up proposed (alike facts made one, or an out-of-date one
+   * dropped), waiting for the user to apply or dismiss (`bots.memory.suggestion`). Absent from older computers.
+   */
+  'bots.memory.get': {
+    params: z.object({ id: Id }),
+    result: z.object({
+      memory: z.string(), path: z.string(),
+      suggestions: z.array(z.object({ id: Id, kind: z.enum(['merge', 'drop']), lines: z.array(z.string()), text: z.string().optional() })).optional(),
+    }),
+  },
+  /** Applies (`apply`) or dismisses one of the memory's clean-up suggestions; one whose lines changed since just goes. */
+  'bots.memory.suggestion': { params: z.object({ id: Id, suggestionId: Id, apply: z.boolean() }), result: z.object({ ok: z.literal(true), applied: z.boolean() }) },
   /** Replaces the whole memory; a blank one clears it (a fresh file). Sessions already running aren't restarted. */
   'bots.memory.set': { params: z.object({ id: Id, memory: z.string() }), result: z.object({ ok: z.literal(true) }) },
   /** Takes back what a capture saved to the bot's memory (the thread's "Saved 2 facts to memory" line, its `changeId`). */

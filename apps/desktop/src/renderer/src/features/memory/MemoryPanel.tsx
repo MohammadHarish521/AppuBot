@@ -9,12 +9,14 @@ import { useRemoteComputer } from '../cloud/remoteFiles';
 import { getState, selectSelectedBot, selectSelectedThread, useStore } from '../../lib/store';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
-import { MEMORY_CAP_LABEL, memoryStats } from '@appubot/chat-core';
+import { MEMORY_CAP_LABEL, cleanEntry, memoryStats } from '@appubot/chat-core';
+import type { MethodResult } from '@appubot/protocol';
 import { MarkdownEditor } from '../../components/ui/MarkdownEditor';
 
 /** a bot's memory as last read on a cloud computer (`remembered`, kept in its sealed saved copy; this Mac's own is read
  * at once from disk, and its remembered answers in localStorage never hold what a bot remembers) */
 type KeptMemory = { memory: string; path: string };
+type Suggestion = NonNullable<MethodResult<'bots.memory.get'>['suggestions']>[number];
 const memoryKey = (botId: string): string => `memory:${botId}`;
 
 /**
@@ -30,6 +32,7 @@ export function MemoryPanel() {
   const [saved, setSaved] = useState('');
   const [draft, setDraft] = useState('');
   const [path, setPath] = useState('');
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const loadSeq = useRef(0);
   const shown = useRef<string | undefined>(botId);
@@ -59,7 +62,18 @@ export function MemoryPanel() {
     setSaved(res.memory ?? '');
     setDraft(res.memory ?? '');
     setPath(res.path ?? '');
+    setSuggestions(res.suggestions ?? []);
     setReady(true);
+  };
+
+  /** a clean-up's suggestion applied or dismissed: what was typed is saved first, and the memory read again after */
+  const answer = async (s: Suggestion, apply: boolean) => {
+    if (!botId) return;
+    const id = botId;
+    flush();
+    setSuggestions((all) => all.filter((x) => x.id !== s.id));
+    await call('bots.memory.suggestion', { id, suggestionId: s.id, apply }, { errorTitle: apply ? 'Could not change the memory' : 'Could not dismiss it' });
+    if (shown.current === id) void load(id);
   };
 
   useEffect(() => {
@@ -69,6 +83,7 @@ export function MemoryPanel() {
     setSaved(kept?.memory ?? '');
     setDraft(kept?.memory ?? '');
     setPath(kept?.path ?? '');
+    setSuggestions([]);
     setReady(false);
     if (botId && useStore.getState().conn === 'connected') void load(botId, !!kept);
     // another bot on screen: what was typed for this one is saved first
@@ -106,7 +121,25 @@ export function MemoryPanel() {
   return (
     <div className="flex h-full flex-col">
       {stats.overCap ? (
-        <p className="px-4 pb-2.5 text-note leading-snug text-warning">It is long: a new thread loads only the newest {MEMORY_CAP_LABEL} (and the lines at the top).</p>
+        <p className="px-4 pb-2.5 text-note leading-snug text-warning">It is long: a new thread loads {MEMORY_CAP_LABEL} of it, the pinned entries and the ones closest to what it starts with first.</p>
+      ) : null}
+
+      {ready && suggestions.length ? (
+        <section aria-label="Suggestions to tidy the memory" className="mx-4 mb-2.5 flex max-h-[40%] shrink-0 flex-col gap-1 overflow-y-auto rounded-card bg-surface-2 p-1.5">
+          <p className="px-2 pt-1 pb-0.5 text-note text-muted">{bot.name} suggests tidying {suggestions.length === 1 ? 'one thing' : `${suggestions.length} things`}. Nothing changes until you apply it.</p>
+          {suggestions.map((s) => (
+            <div key={s.id} className="flex items-start gap-2 rounded-[calc(var(--radius-card)-6px)] bg-surface px-2.5 py-2">
+              <div className="min-w-0 flex-1 text-note leading-snug">
+                {s.lines.map((l, i) => <p key={i} className="text-muted line-through decoration-muted/60">{cleanEntry(l).replace(/^\[\d{4}-\d{2}-\d{2}\]\s*/, '')}</p>)}
+                {s.kind === 'merge' && s.text ? <p className="mt-0.5 text-fg">{s.text}</p> : null}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button size="sm" variant="ghost" onClick={() => void answer(s, false)}>Dismiss</Button>
+                <Button size="sm" variant="secondary" onClick={() => void answer(s, true)}>{s.kind === 'merge' ? 'Merge' : 'Remove'}</Button>
+              </div>
+            </div>
+          ))}
+        </section>
       ) : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col px-4">
