@@ -93,6 +93,9 @@ function useAgents(current: string, all: boolean): Agent[] {
   }, [providers, current, all]);
 }
 
+/** An agent's own entry for its default model (Claude Code's `default`, "Default (recommended)"). */
+const isOwnDefault = (m: Option): boolean => m.id === 'default' || /^default\b/i.test(m.name);
+
 /* ---------- favourites ---------- */
 
 const FAV_KEY = 'appubot.modelFavorites';
@@ -400,7 +403,11 @@ export function ModelPicker({
   const usable = useMemo(() => agents.filter((a) => a.id === providerId || !unavailableWhy(a)), [agents, providerId]);
   const withDefault = context !== 'thread';
 
-  const modelsOf = (pid: string): Option[] => (pid === providerId && ownModels?.length ? ownModels : catalogModels(pid, catalogs[pid]));
+  /** an agent's models, its own default entry (Claude Code's "Default (recommended)") named plainly "Default" */
+  const modelsOf = (pid: string): Option[] => (pid === providerId && ownModels?.length ? ownModels : catalogModels(pid, catalogs[pid]))
+    .map((m) => (isOwnDefault(m) ? { ...m, name: tr('agents.model.default') } : m));
+  /** the agent's own default entry, which stands for "no model picked" (there is then no row of ours for it) */
+  const ownDefaultOf = (pid: string): string | undefined => modelsOf(pid).find(isOwnDefault)?.id;
   const curModels = modelsOf(providerId);
   /** a model's levels: the chat's own for the model it runs, else its agent's catalog's (the known ones as a fallback) */
   const stepsOf = (pid: string, mid: string): EffortSteps => (
@@ -444,7 +451,7 @@ export function ModelPicker({
     if (tab === providerId && modelId && !models.some((m) => m.id === modelId)) listed.unshift({ key: favKey(tab, modelId), providerId: tab, modelId, name: giftModelName(providers.find((a) => a.id === tab)) ?? modelDisplayName(modelId) });
     // the agent's favourites first
     const out = [...listed.filter((r) => favorites.includes(r.key)), ...listed.filter((r) => !favorites.includes(r.key))];
-    if (withDefault) out.unshift({ key: favKey(tab, ''), providerId: tab, modelId: '', name: tr('agents.mode.default'), isDefault: true });
+    if (withDefault && !ownDefaultOf(tab)) out.unshift({ key: favKey(tab, ''), providerId: tab, modelId: '', name: tr('agents.model.default'), isDefault: true });
     if (unset) out.unshift({ key: UNSET_KEY, providerId: tab, modelId: '', name: unset.label, isDefault: true });
     return out;
   }, [tab, favorites, usable, providerId, ownModels, catalogs, modelId, withDefault, query, unset?.label]);
@@ -453,11 +460,15 @@ export function ModelPicker({
   const tabAgent = agents.find((a) => a.id === tab);
   const loading = !searching && tab !== FAVS && !(tab === providerId && ownModels?.length) && (!tabCatalog || (tabCatalog.refreshing && !tabCatalog.models.length));
 
-  const isCurrent = (r: Row) => (r.key === UNSET_KEY ? !!unset?.on : !unset?.on && r.providerId === providerId && r.modelId === modelId);
+  const isCurrent = (r: Row) => (r.key === UNSET_KEY ? !!unset?.on : !unset?.on && r.providerId === providerId && (r.modelId === modelId || (!modelId && r.modelId === ownDefaultOf(providerId))));
 
   /* plan limits: what's left of each agent's subscription, per model (features/providers/useLimits.ts) */
   const now = useNow(30_000);
-  const limitsOf = (pid: string) => allLimits.find((l) => l.providerId === pid);
+  // usage only for an agent that can run: a logged-out one shows none
+  const limitsOf = (pid: string) => {
+    const a = agents.find((x) => x.id === pid);
+    return a && unavailableWhy(a) ? undefined : allLimits.find((l) => l.providerId === pid);
+  };
   const rowLimits = (r: Row): ModelLimits | undefined => (r.isDefault && !r.description ? undefined : limitsForModel(limitsOf(r.providerId), { id: r.modelId || 'default', name: r.name, description: r.description }, now));
   const [hoverCard, setHoverCard] = useState<{ key: string; top: number; left: number; right: boolean } | null>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -570,7 +581,7 @@ export function ModelPicker({
   /* trigger */
   const curModel = curModels.find((m) => m.id === modelId);
   // the agent's own name for it, else a Claude id read as a name ("claude-haiku-5-5" → "Haiku 5.5"), never the raw id
-  const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? tr('agents.mode.default') : curModels[0]?.name ?? '';
+  const modelName = modelId ? curModel?.name ?? giftModelName(agent) ?? modelDisplayName(modelId) : withDefault ? tr('agents.model.default') : curModels[0]?.name ?? '';
   const effortName = steps.levels.length > 1 ? steps.levels.find((e) => e.id === shownEffort(effort, steps))?.name ?? '' : '';
   const effortText = [effortName, fastAvailable && fast ? tr('agents.model.fastShort') : ''].filter(Boolean).join(' · ');
   const prof = profileLabel(agent, providers);
@@ -603,8 +614,11 @@ export function ModelPicker({
     ...agents.map((a) => ({ id: a.id, label: agentTitle(a, providers), disabled: !usable.includes(a), mark: <AgentMark agent={a} all={providers} size={18} /> })),
   ];
   const showRail = !searching && agents.length > 0;
-  const hasPlanLine = !searching && tab !== FAVS && !!planLine(limitsOf(tab), now);
   const why = tabAgent ? unavailableWhy(tabAgent) : '';
+  // what's left of a plan shows only for an agent that can run (a logged-out one has no usage to speak of)
+  const hasPlanLine = !searching && tab !== FAVS && !!planLine(limitsOf(tab), now);
+  // the rail names the agent; rows show its mark only where they mix agents (Favourites, a search)
+  const mixed = searching || tab === FAVS;
   const readError = !searching && tabCatalog?.error && !tabCatalog.models.length ? tabCatalog.error : '';
 
   return (
@@ -668,13 +682,13 @@ export function ModelPicker({
                     onClick={() => choose(r)}
                     className={cn('group/row squircle flex h-8 shrink-0 cursor-default items-center gap-2 rounded-control pe-1 ps-2 text-copy', ROW_PRESS, i === active && ROW_ON)}
                   >
-                    {r.key === UNSET_KEY ? <span className="size-[15px] shrink-0" /> : rowAgent ? <AgentMark agent={rowAgent} all={providers} size={15} inRow /> : null}
+                    {mixed && rowAgent ? <AgentMark agent={rowAgent} all={providers} size={15} inRow /> : null}
                     <span
                       className={cn('min-w-0 flex-1 truncate', r.isDefault ? 'text-fg-2' : 'text-fg', cur && 'font-medium', lim?.tone === 'out' && 'opacity-60')}
                       onPointerEnter={(e) => { const el = e.currentTarget; el.title = el.scrollWidth > el.clientWidth ? r.name : ''; }}
                     >
                       {r.name}
-                      {rowAgent && (tab === FAVS || searching) ? <span className="sr-only">, {agentName(rowAgent, providers)}</span> : null}
+                      {mixed && rowAgent ? <span className="sr-only">, {agentName(rowAgent, providers)}</span> : null}
                     </span>
                     {cur ? <Icon icon={Check} size={14} className="shrink-0 text-accent" /> : null}
                     {badge ? <ModelLimitBadge limits={badge} now={now} /> : null}

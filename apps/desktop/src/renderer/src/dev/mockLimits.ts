@@ -39,7 +39,8 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
   };
   const out: ProviderLimits[] = [];
   for (const p of providers) {
-    if (!p.installed || p.enabled === false) continue;
+    // a logged-out agent has no plan to read
+    if (!p.installed || p.enabled === false || p.authStatus === 'needs_auth' || p.auth?.state === 'logged_out') continue;
     if (p.id === 'claude-code') out.push(claude(p.id));
     else if (p.profile?.of === 'claude-code' && p.profile.source !== 'credit') {
       out.push({
