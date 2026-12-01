@@ -23,7 +23,7 @@ function setup(opts: { version?: string; failStart?: boolean } = {}) {
   const info = (id: string, modelId: string): SessionInfo => ({
     id, providerId: 'agent', cwd: dir, modes: [], models: MODELS, currentModelId: modelId, efforts: LEVELS[modelId]!, effortsModelId: modelId,
     ...(modelId === 'big' ? { currentEffortId: 'medium' } : {}),
-  } as SessionInfo);
+  } as unknown as SessionInfo);
   const runtime = {
     async createSession() {
       calls.starts++;
@@ -36,7 +36,7 @@ function setup(opts: { version?: string; failStart?: boolean } = {}) {
     getSession: (sid: string) => sessions.get(sid),
     async closeSession() { calls.closed++; },
   };
-  const events: unknown[] = [];
+  const events: [string, unknown][] = [];
   const ctx = {
     s: { providers: { list: () => [provider] }, threads: { list: () => [] } },
     runtime, paths: { dataDir: dir }, log: { warn() {}, info() {}, error() {} },
