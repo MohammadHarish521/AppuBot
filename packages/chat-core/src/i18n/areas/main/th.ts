@@ -233,7 +233,6 @@ export default {
   'main.chat.nothingHeard': 'ไม่ได้ยินอะไรในการบันทึก',
   'main.chat.oldTelegram': 'แชตนี้มาจากบทสนทนา Telegram เก่าและไม่สามารถดำเนินต่อได้',
   'main.chat.groupThread': 'นี่คือเธรดของบอตสำหรับกลุ่ม และไม่สามารถดำเนินต่อแยกได้',
-  'main.chat.memorySuggestions_other': '{name} มีคำแนะนำ {count} รายการเพื่อจัดระเบียบความจำ: อยู่ในแท็บความจำ',
   'main.chat.cloudBusy': 'คอมพิวเตอร์คลาวด์ของคุณกำลังเรียกใช้บอต {count} ตัวพร้อมกันอยู่แล้ว รอให้ตัวหนึ่งเสร็จหรือหยุดมัน แล้วลองอีกครั้ง',
   'main.chat.computerPaused': 'คอมพิวเตอร์ AppuBot เครื่องนี้หยุดชั่วคราวอยู่',
   'main.chat.resumedAfterUpdate': 'AppuBot อัปเดตเป็น {version} และทำต่อจากจุดที่ค้างไว้',

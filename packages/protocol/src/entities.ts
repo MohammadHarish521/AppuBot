@@ -546,8 +546,8 @@ export const PartSchema = z.discriminatedUnion('type', [
     savedId: Id.optional(),
   }),
   /**
-   * A line from AppuBot. `memory`: it says what the bot saved to its memory on its own (a capture, after a thread goes
-   * idle or is left), which the user can take back (`bots.memory.undo`); `undone` once they did. Older apps show the text.
+   * A line from AppuBot. `memory`: a line older versions added to say what the bot saved to its memory on its own;
+   * memory works quietly now, so the chats leave such lines out (chat-core `isMemoryNotice`) and the core takes them out.
    */
   z.object({
     type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'),

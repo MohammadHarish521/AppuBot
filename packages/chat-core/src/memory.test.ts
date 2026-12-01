@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MEMORY_LOAD_MAX, appendMemory, capMemory, entryKey, forgetInMemory, memoryIsEmpty, memoryPreface, memoryTemplate,
   keywordRecall, memoryFacts, parseMemoryChanges, pickMemory, replaceInMemory, searchWords,
-  applyMemoryChanges, memoryOpsText, relatedFacts, undoMemoryOps, aboutIsEmpty, aboutPreface, aboutTemplate, ABOUT_MAX, applySuggestion, groupLabel, parseCleanup,
+  applyMemoryChanges, relatedFacts, aboutIsEmpty, aboutPreface, aboutTemplate, ABOUT_MAX, applyTidy, groupLabel, isMemoryNotice, parseCleanup,
 } from './memory';
 
 const DAY = '2026-10-15';
@@ -159,7 +159,7 @@ describe('memory', () => {
     expect(relatedFacts('# M\n\n- a\n- b\n', [3]).map((f) => f.text)).toEqual(['a', 'b']);
   });
 
-  it('applies a capture: adds, pins, replaces and drops, then undoes it', () => {
+  it('applies a capture: adds, pins, replaces and drops', () => {
     const before = [memoryTemplate('Appu').trimEnd(), '- [2026-01-02] Is vegetarian; no eggs.', '- [2026-01-03] Lives in Pune.', '- [2026-01-04] Uses Zoho Books.', ''].join('\n');
     const related = memoryFacts(before);
     const { memory: after, ops } = applyMemoryChanges(before, [
@@ -176,17 +176,10 @@ describe('memory', () => {
       `- [${DAY}] Eats eggs now; still no meat`, '- [2026-01-03] Lives in Pune.', `- [${DAY}] Moved to Bengaluru in November`, '',
     ].join('\n'));
     expect(memoryFacts(after).filter((f) => f.pinned).map((f) => f.text)).toEqual(['Allergic to peanuts']);
-    expect(memoryOpsText(ops)).toBe('Updated memory: 2 saved, 1 changed, 1 removed');
-    expect(memoryOpsText(ops.filter((o) => o.kind === 'add').slice(0, 1))).toBe('Saved 1 fact to memory');
+    expect(ops.map((o) => o.kind)).toEqual(['replace', 'drop', 'add', 'add']);
     // a second pin goes under the same heading
     const again = applyMemoryChanges(after, [{ kind: 'pin', text: 'Never call before 10am' }], [], DAY).memory;
     expect(memoryFacts(again).filter((f) => f.pinned).map((f) => f.text)).toEqual(['Allergic to peanuts', 'Never call before 10am']);
-    // nothing touched since: back to the file it was
-    expect(undoMemoryOps(after, before, after, ops)).toBe(before);
-    // edited since: the capture's lines are taken back, the user's own edit stays
-    const edited = after.replace('- [2026-01-03] Lives in Pune.', '- [2026-01-03] Lives in Pune (Baner).');
-    const undone = undoMemoryOps(edited, before, after, ops);
-    expect(memoryFacts(undone).map((f) => f.text).sort()).toEqual(['Is vegetarian; no eggs.', 'Lives in Pune (Baner).', 'Uses Zoho Books.']);
   });
 
   it('leaves About you changes to About you', () => {
@@ -204,7 +197,7 @@ describe('memory', () => {
     expect(aboutPreface(long)).toContain('fact 199 ');
   });
 
-  it('reads a clean-up reply into suggestions and applies them while their lines are still there', () => {
+  it('reads a clean-up reply into changes and makes them while their lines are still there', () => {
     const m = ['# M', '', '- [2026-04-01] Monthly burn is about 38 lakh rupees.', '- [2026-09-01] Monthly burn is now about 52 lakh rupees.', '- [2026-03-01] Team calls happen on Google Meet.', '- [2026-10-01] Team calls moved from Google Meet to Zoom.', '- [2026-01-01] Runway is 14 months.', '- [2026-02-01] Runway is 14 months as of April.', ''].join('\n');
     const f = memoryFacts(m);
     const groups = [[f[0]!, f[1]!], [f[2]!, f[3]!], [f[4]!, f[5]!]];
@@ -215,11 +208,35 @@ describe('memory', () => {
       { kind: 'merge', lines: [f[0]!.line, f[1]!.line], text: 'Monthly burn is about 52 lakh rupees' },
       { kind: 'drop', lines: [f[2]!.line] },
     ]);
-    const merged = applySuggestion(m, found[0]!, DAY)!;
+    const merged = applyTidy(m, found[0]!, DAY)!;
     expect(memoryFacts(merged).map((x) => x.text)).toEqual(['Monthly burn is about 52 lakh rupees', 'Team calls happen on Google Meet.', 'Team calls moved from Google Meet to Zoom.', 'Runway is 14 months.', 'Runway is 14 months as of April.']);
-    expect(memoryFacts(applySuggestion(merged, found[1]!, DAY)!).map((x) => x.text)).not.toContain('Team calls happen on Google Meet.');
+    expect(memoryFacts(applyTidy(merged, found[1]!, DAY)!).map((x) => x.text)).not.toContain('Team calls happen on Google Meet.');
     // edited since: not applied
-    expect(applySuggestion(m.replace('38 lakh', '40 lakh'), found[0]!, DAY)).toBeNull();
+    expect(applyTidy(m.replace('38 lakh', '40 lakh'), found[0]!, DAY)).toBeNull();
+  });
+
+  it('drops a fact only when a newer one in its group stays, and never touches pinned facts', () => {
+    const m = ['# M', '', '## Pinned', '', '- [2026-01-01] Allergic to peanuts.', '', '## Facts', '', '- [2026-02-01] Allergic to peanuts and cashews.', '- [2026-05-01] Works at Acme.', '- [2026-03-01] Works at Initech.', ''].join('\n');
+    const f = memoryFacts(m);
+    expect(f[0]!.pinned).toBe(true);
+    // the pinned fact leaves its group, which is then too small to ask about
+    expect(parseCleanup('DROP A1\nMERGE A: Allergic to cashews', [[f[0]!, f[1]!]])).toEqual([]);
+    // the older job goes; the newer one never does, since nothing newer stays
+    expect(parseCleanup('DROP A2', [[f[2]!, f[3]!]])).toEqual([{ kind: 'drop', lines: [f[3]!.line] }]);
+    expect(parseCleanup('DROP A1', [[f[2]!, f[3]!]])).toEqual([]);
+    // a line that is pinned by the time the change is made is left alone
+    const pinnedNow = ['# M', '', '## Pinned', '', f[0]!.line, f[3]!.line, '', '## Facts', '', f[1]!.line, f[2]!.line, ''].join('\n');
+    expect(applyTidy(pinnedNow, { kind: 'drop', lines: [f[3]!.line] }, DAY)).toBeNull();
+  });
+
+  it('knows the memory lines older versions left in chats', () => {
+    expect(isMemoryNotice({ parts: [{ type: 'system', text: 'Saved 2 facts to memory', memory: { changeId: 'mch_1' } }] })).toBe(true);
+    expect(isMemoryNotice({ parts: [{ type: 'system', text: "Appu has 1 suggestion to tidy its memory: they're in its Memory tab" }] })).toBe(true);
+    expect(isMemoryNotice({ parts: [{ type: 'system', text: 'Mon Bot a 3 suggestions pour ranger sa mémoire : elles sont dans son onglet Mémoire' }] })).toBe(true);
+    expect(isMemoryNotice({ parts: [{ type: 'system', text: 'Appu 有 2 条整理记忆的建议：在“记忆”标签页中' }] })).toBe(true);
+    expect(isMemoryNotice({ parts: [{ type: 'system', text: 'AppuBot updated to 2026.1201.1' }] })).toBe(false);
+    expect(isMemoryNotice({ parts: [{ type: 'text', text: "Appu has 1 suggestion to tidy its memory: they're in its Memory tab" }] })).toBe(false);
+    expect(isMemoryNotice({ parts: [] })).toBe(false);
   });
 
   it('leaves a line alone when it changed since the capture saw it', () => {

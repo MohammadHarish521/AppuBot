@@ -26,7 +26,7 @@ import {
 } from '@appubot/chat-core';
 import { BotAvatar, Icon, cn } from '../../components/ui';
 import {
-  Bot, ChevronRight, ComputerUse, File, GlobeSimple, Hammer, MessageSquare, Minus, PenLine, Plug, Search, Send, SquareTerminal, Brain, X,
+  Bot, ChevronRight, ComputerUse, File, GlobeSimple, Hammer, MessageSquare, Minus, PenLine, Plug, Search, Send, SquareTerminal, X,
   type IconComponent,
 } from '../../components/ui/icons';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
@@ -54,7 +54,7 @@ const FOLD_SETTLE_MS = 350;
 
 const KIND_ICON: Record<WorkGroupKind, IconComponent | null> = {
   edit: PenLine, research: Search, run: SquareTerminal, computer: ComputerUse, apps: Plug, web: GlobeSimple, agent: Bot,
-  ask: MessageSquare, send: Send, memory: Brain, other: Hammer, think: null,
+  ask: MessageSquare, send: Send, other: Hammer, think: null,
 };
 
 /** What a run was for, at a glance: look, change, run, use. A run of thinking has none. */

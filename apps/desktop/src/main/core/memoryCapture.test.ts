@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
@@ -35,7 +35,10 @@ async function send(threadId: string, text: string): Promise<void> {
   await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true), { timeout: 8000 });
   off();
 }
-const lastMessage = async (threadId: string): Promise<Message> => (await owner.call('threads.history', { id: threadId, limit: 5 })).messages.at(-1)!;
+const history = async (threadId: string): Promise<Message[]> => (await owner.call('threads.history', { id: threadId, limit: 50 })).messages;
+/** what the memory's history keeps (one file per change) */
+const kept = (): { threadId: string; before: string; after: string }[] => readdirSync(join(root, 'data', 'memory-backups', bot.id))
+  .filter((f) => f.startsWith('mch')).map((f) => JSON.parse(readFileSync(join(root, 'data', 'memory-backups', bot.id, f), 'utf8')) as { threadId: string; before: string; after: string });
 
 const MEMORY = [memoryTemplate('x').trimEnd(), '- [2026-01-02] Is vegetarian; no eggs.', '- [2026-01-03] Lives in Pune.', '- [2026-01-04] Uses Zoho Books.', ''].join('\n');
 
@@ -62,7 +65,7 @@ afterAll(async () => {
 });
 
 describe('a bot saving to its memory on its own', () => {
-  it('asks a thread that went quiet, once it answered two messages, and changes what it says is out of date; Undo takes it back', async () => {
+  it('asks a thread that went quiet, once it answered two messages, and changes what it says is out of date, quietly', async () => {
     await owner.call('bots.memory.set', { id: bot.id, memory: MEMORY });
     const prompts: string[] = [];
     runtime.reply = (text) => {
@@ -81,31 +84,16 @@ describe('a bot saving to its memory on its own', () => {
     expect(prompts[0]).toContain('Everything saved so far:\n1. [2026-01-02] Is vegetarian; no eggs.\n2. [2026-01-03] Lives in Pune.\n3. [2026-01-04] Uses Zoho Books.');
     expect(memory()).not.toMatch(/vegetarian|Zoho/);
     expect(memory()).toMatch(/## Pinned\n\n- \[\d{4}-\d{2}-\d{2}\] Allergic to peanuts\n/);
-    const line = await vi.waitFor(async () => {
-      const m = await lastMessage(thread.id);
-      expect(m.parts[0]).toMatchObject({ type: 'system', text: 'Updated memory: 2 saved, 1 changed, 1 removed' });
-      return m;
-    });
-    const part = line.parts[0]!;
-    if (part.type !== 'system' || !part.memory) throw new Error('no memory line');
-    // the user edits a line meanwhile: Undo takes the capture's changes back and leaves the edit
-    await owner.call('bots.memory.set', { id: bot.id, memory: memory().replace('Lives in Pune.', 'Lives in Pune (Baner).') });
-    await owner.call('bots.memory.undo', { id: bot.id, changeId: part.memory.changeId });
-    expect(memory()).toContain('Is vegetarian; no eggs.');
-    expect(memory()).toContain('Uses Zoho Books.');
-    expect(memory()).toContain('Lives in Pune (Baner).');
-    expect(memory()).not.toMatch(/eggs now|peanuts|Bengaluru/);
-    expect((await lastMessage(thread.id)).parts[0]).toMatchObject({ text: 'Updated memory: 2 saved, 1 changed, 1 removed (undone)', memory: { changeId: part.memory.changeId, undone: true } });
-    // once is enough
-    await owner.call('bots.memory.undo', { id: bot.id, changeId: part.memory.changeId });
-    expect(memory()).toContain('Lives in Pune (Baner).');
-    await expect(owner.call('bots.memory.undo', { id: bot.id, changeId: 'mch_nothing' })).rejects.toMatchObject({ code: 'not_found' });
+    // nothing about it in the chat, no line and no Undo; the memory's history keeps what it was
+    await new Promise((r) => setTimeout(r, 200));
+    expect((await history(thread.id)).flatMap((m) => m.parts).some((p) => p.type === 'system')).toBe(false);
+    expect(kept().find((c) => c.threadId === thread.id)).toMatchObject({ before: MEMORY, after: memory() });
     // asked once for those two messages: quiet again, it isn't asked again
     await new Promise((r) => setTimeout(r, 700));
     expect(captures()).toHaveLength(1);
   });
 
-  it('keeps About you for every bot: edited in Settings, carried first in a new thread, added to by a capture, with Undo', async () => {
+  it('keeps About you for every bot: edited in Settings, carried first in a new thread, added to by a capture', async () => {
     const about = () => readFileSync(join(root, 'bots', 'ABOUT-YOU.md'), 'utf8');
     expect(await owner.call('user.about.get', {})).toEqual({ about: aboutTemplate(), path: join(root, 'bots', 'ABOUT-YOU.md') });
     await owner.call('user.about.set', { about: `${aboutTemplate()}- Name is Rohan; lives in Pune` });
@@ -127,14 +115,8 @@ describe('a bot saving to its memory on its own', () => {
     expect(prompts[0]).toContain('ABOUT <fact>');
     expect(prompts[0]).toContain('<about-you>');
     expect(about().match(/Name is Rohan/g)).toHaveLength(1);
-    const line = await vi.waitFor(async () => {
-      const m = await lastMessage(thread.id);
-      expect(m.parts[0]).toMatchObject({ type: 'system', text: 'Saved 1 fact to memory' });
-      return m.parts[0]!;
-    });
-    if (line.type !== 'system' || !line.memory) throw new Error('no memory line');
-    await owner.call('bots.memory.undo', { id: bot.id, changeId: line.memory.changeId });
-    expect(about()).toBe(`${aboutTemplate()}- Name is Rohan; lives in Pune\n`);
+    await new Promise((r) => setTimeout(r, 200));
+    expect((await history(thread.id)).flatMap((m) => m.parts).some((p) => p.type === 'system')).toBe(false);
   });
 
   it('saves nothing and says nothing when the bot has nothing to change', async () => {
@@ -146,6 +128,6 @@ describe('a bot saving to its memory on its own', () => {
     await vi.waitFor(() => expect(captures()).toHaveLength(2), { timeout: 5000 });
     await new Promise((r) => setTimeout(r, 200));
     expect(memory()).toBe(before);
-    expect((await lastMessage(thread.id)).parts.some((p) => p.type === 'system')).toBe(false);
+    expect((await history(thread.id)).flatMap((m) => m.parts).some((p) => p.type === 'system')).toBe(false);
   });
 });

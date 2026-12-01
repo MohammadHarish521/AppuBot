@@ -304,7 +304,7 @@ export function relatedFacts(memory: string, relevant: readonly number[], max = 
   return facts.filter((f) => chosen.has(f.index));
 }
 
-/** What a capture changed, line by line, so it can be undone: a line added, a line replaced, a line dropped. */
+/** What a capture changed, line by line (kept in the bot's memory history): a line added, a line replaced, a line dropped. */
 export type MemoryOp = { kind: 'add'; line: string } | { kind: 'replace'; old: string; line: string } | { kind: 'drop'; old: string };
 
 /** Adds an entry under the Pinned heading, making that section above the other entries if there is none yet. */
@@ -329,7 +329,7 @@ function pinEntry(lines: string[], entry: string): void {
  * Makes a capture turn's changes to the memory: new facts at the end (pinned ones under the Pinned heading), and the
  * `related` facts it numbered replaced or dropped where they still stand (a line changed since is left alone).
  * Repeats of what the memory says already are skipped, and so are `about` changes (About you is its own file:
- * `appendMemory` adds them there). `ops` lists what changed, for `undoMemoryOps`.
+ * `appendMemory` adds them there). `ops` lists what changed.
  */
 export function applyMemoryChanges(memory: string, changes: readonly MemoryChange[], related: readonly MemoryFact[], day: string): { memory: string; ops: MemoryOp[] } {
   const lines = memory.split('\n');
@@ -358,38 +358,6 @@ export function applyMemoryChanges(memory: string, changes: readonly MemoryChang
     ops.push({ kind: 'replace', old: fact!.line, line });
   }
   return { memory: lines.join('\n'), ops };
-}
-
-/**
- * Takes back what a capture changed (`ops` from `applyMemoryChanges`) in the memory as it is now: the file it was
- * before when nothing else changed it since (`after` is what the capture left), else line by line, leaving the
- * user's own edits in place.
- */
-export function undoMemoryOps(current: string, before: string, after: string, ops: readonly MemoryOp[]): string {
-  if (current === after) return before;
-  const lines = current.split('\n');
-  const putBack = (line: string) => {
-    const k = entryKey(line);
-    if (lines.some((l) => isEntry(l) && entryKey(l) === k)) return;
-    if (lines.length && lines[lines.length - 1] === '') lines.splice(lines.length - 1, 0, line);
-    else lines.push(line);
-  };
-  for (const op of [...ops].reverse()) {
-    if (op.kind === 'drop') { putBack(op.old); continue; }
-    const i = lines.indexOf(op.line);
-    if (op.kind === 'add') { if (i >= 0) lines.splice(i, 1); continue; }
-    if (i >= 0) lines[i] = op.old; else putBack(op.old);
-  }
-  return lines.join('\n');
-}
-
-/** The thread's line about a capture: "Saved 2 facts to memory", or what changed when it did more than add. */
-export function memoryOpsText(ops: readonly MemoryOp[]): string {
-  const n = (k: MemoryOp['kind']) => ops.filter((o) => o.kind === k).length;
-  const [added, changed, removed] = [n('add'), n('replace'), n('drop')];
-  if (!changed && !removed) return tn('shared.memory.savedFacts', added);
-  const what = [added && tn('shared.memory.saved', added), changed && tn('shared.memory.changed', changed), removed && tn('shared.memory.removed', removed)].filter(Boolean).join(', ');
-  return t('shared.memory.updated', { what });
 }
 
 /** What the bot editors and memory panels say about a bot's memory: its facts, its size, whether it all loads. */
@@ -443,8 +411,8 @@ export function aboutPreface(about: string): string | null {
   return ['<about-you>', 'About the user, for every one of their bots (ABOUT-YOU.md, which they edit in Settings).', '', capMemory(about, ABOUT_MAX).text, '</about-you>'].join('\n');
 }
 
-/** A way to tidy the memory a clean-up turn proposed, which the user applies or dismisses: several lines that say the same thing (or an older and a newer version of it) become one, or a line that is no longer true goes. */
-export interface MemorySuggestion { id: string; kind: 'merge' | 'drop'; lines: string[]; text?: string }
+/** A change a clean-up turn made to the memory on its own: several lines that say the same thing (or an older and a newer version of it) become one, or a line a newer one replaced goes. */
+export interface MemoryTidy { kind: 'merge' | 'drop'; lines: string[]; text?: string }
 
 /** The label of the `i`th group in a clean-up prompt: A, B, … Z, then AA, AB, … */
 export function groupLabel(i: number): string {
@@ -454,12 +422,13 @@ export function groupLabel(i: number): string {
 /**
  * What a reply to AppuBot's clean-up turn proposes for the `groups` it was shown (A1, A2, … B1, …): `MERGE A: <fact>`
  * (all of group A becomes that one line), `DROP A2` (that line goes), `KEEP A` (nothing). One proposal per group at
- * most for MERGE, which wins over DROPs in the same group.
+ * most for MERGE, which wins over DROPs in the same group. A DROP stands only while a fact that stays in its group is at
+ * least as new (a newer fact replaced it), and never takes the whole group. A pinned fact is never merged or dropped.
  */
-export function parseCleanup(reply: string, groups: readonly (readonly MemoryFact[])[]): Omit<MemorySuggestion, 'id'>[] {
+export function parseCleanup(reply: string, groups: readonly (readonly MemoryFact[])[]): MemoryTidy[] {
   const labels = new Map(groups.map((g, i) => [groupLabel(i), g]));
-  const merged = new Map<string, Omit<MemorySuggestion, 'id'>>();
-  const dropped = new Map<string, Omit<MemorySuggestion, 'id'>[]>();
+  const merged = new Map<string, MemoryTidy>();
+  const dropped = new Map<string, MemoryTidy[]>();
   for (const raw of reply.split('\n')) {
     const line = raw.trim().replace(/^(?:[-*+]|\d+[.)])\s+/, '').replace(/\*\*/g, '').trim();
     let m: RegExpExecArray | null;
@@ -467,23 +436,29 @@ export function parseCleanup(reply: string, groups: readonly (readonly MemoryFac
       const label = m[1]!.toUpperCase();
       const g = labels.get(label);
       const text = cleanEntry(m[2]!);
-      if (g && text && text.length <= MEMORY_ENTRY_MAX && !merged.has(label)) merged.set(label, { kind: 'merge', lines: g.map((f) => f.line), text });
+      if (g && text && text.length <= MEMORY_ENTRY_MAX && !merged.has(label) && !g.some((f) => f.pinned)) merged.set(label, { kind: 'merge', lines: g.map((f) => f.line), text });
     } else if ((m = /^DROP\s+([A-Z]+)(\d+)\b/i.exec(line))) {
       const label = m[1]!.toUpperCase();
-      const f = labels.get(label)?.[Number(m[2]) - 1];
+      const g = labels.get(label);
+      const f = g?.[Number(m[2]) - 1];
+      if (!g || !f || f.pinned) continue;
       const list = dropped.get(label) ?? [];
-      // never a whole group: that's a merge, or nothing
-      if (f && !list.some((d) => d.lines[0] === f.line) && list.length < (labels.get(label)!.length - 1)) dropped.set(label, [...list, { kind: 'drop', lines: [f.line] }]);
+      const gone = new Set([...list.map((d) => d.lines[0]), f.line]);
+      const newer = g.some((o) => !gone.has(o.line) && (o.day ?? '') >= (f.day ?? ''));
+      // never a whole group (that's a merge, or nothing), and only when a newer fact stays
+      if (!list.some((d) => d.lines[0] === f.line) && newer) dropped.set(label, [...list, { kind: 'drop', lines: [f.line] }]);
     }
   }
   return [...labels.keys()].flatMap((label) => (merged.has(label) ? [merged.get(label)!] : dropped.get(label) ?? []));
 }
 
-/** The memory with a suggestion applied, or null when its lines aren't all there any more (edited since). */
-export function applySuggestion(memory: string, s: Pick<MemorySuggestion, 'kind' | 'lines' | 'text'>, day: string): string | null {
+/** The memory with a clean-up change made, or null when its lines aren't all there any more (edited since) or one is pinned now. */
+export function applyTidy(memory: string, s: MemoryTidy, day: string): string | null {
   const lines = memory.split('\n');
   const at = s.lines.map((l) => lines.indexOf(l));
   if (!s.lines.length || at.some((i) => i < 0)) return null;
+  const pinned = new Set(memoryFacts(memory).filter((f) => f.pinned).map((f) => f.index));
+  if (at.some((i) => pinned.has(i))) return null;
   const gone = new Set(at);
   if (s.kind === 'merge') {
     if (!s.text) return null;
@@ -491,4 +466,64 @@ export function applySuggestion(memory: string, s: Pick<MemorySuggestion, 'kind'
     lines[at[0]!] = `${/^\s*/.exec(s.lines[0]!)![0]}${memoryEntry(s.text, day)}`;
   }
   return lines.filter((_, i) => !gone.has(i)).join('\n');
+}
+
+/**
+ * The chat line older versions added after a clean-up ("Appu has 1 suggestion to tidy its memory: …"), in every
+ * language it was written in. Memory works quietly now: these lines, and the ones that said what a capture saved
+ * (a system part with `memory`), are taken out of the chats they were left in.
+ */
+const OLD_TIDY_LINES = [
+  '{name} has {count} suggestion to tidy its memory: they\'re in its Memory tab',
+  '{name} has {count} suggestions to tidy its memory: they\'re in its Memory tab',
+  'لدى {name} {count} اقتراح لترتيب ذاكرته: في تبويب الذاكرة',
+  'لدى {name} اقتراح واحد لترتيب ذاكرته: في تبويب الذاكرة',
+  'لدى {name} اقتراحان لترتيب ذاكرته: في تبويب الذاكرة',
+  'لدى {name} {count} اقتراحات لترتيب ذاكرته: في تبويب الذاكرة',
+  'لدى {name} {count} اقتراحًا لترتيب ذاكرته: في تبويب الذاكرة',
+  '{name}-এর মেমরি গুছিয়ে রাখার {count}টি পরামর্শ আছে: মেমরি ট্যাবে',
+  '{name} hat {count} Vorschlag, sein Gedächtnis aufzuräumen: Er steht im Gedächtnis-Tab',
+  '{name} hat {count} Vorschläge, sein Gedächtnis aufzuräumen: Sie stehen im Gedächtnis-Tab',
+  '{name} tiene {count} sugerencia para ordenar su memoria: está en su pestaña Memoria',
+  '{name} tiene {count} sugerencias para ordenar su memoria: están en su pestaña Memoria',
+  '{name} a {count} suggestion pour ranger sa mémoire : elle est dans son onglet Mémoire',
+  '{name} a {count} suggestions pour ranger sa mémoire : elles sont dans son onglet Mémoire',
+  '{name} के पास अपनी मेमोरी व्यवस्थित करने का {count} सुझाव है: यह मेमोरी टैब में है',
+  '{name} के पास अपनी मेमोरी व्यवस्थित करने के {count} सुझाव हैं: ये मेमोरी टैब में हैं',
+  '{name} punya {count} saran untuk merapikan memorinya: ada di tab Memori',
+  '{name} ha {count} suggerimento per riordinare la memoria: è nella scheda Memoria',
+  '{name} ha {count} suggerimenti per riordinare la memoria: sono nella scheda Memoria',
+  '{name} にはメモリ整理の提案が {count} 件あります: メモリタブにあります',
+  '{name}에게 메모리 정리 제안이 {count}개 있습니다: 메모리 탭에 있습니다',
+  '{name} heeft {count} suggestie om zijn geheugen op te ruimen: die staat op het tabblad Geheugen',
+  '{name} heeft {count} suggesties om zijn geheugen op te ruimen: die staan op het tabblad Geheugen',
+  '{name} ma {count} sugestię uporządkowania pamięci: jest w karcie Pamięć',
+  '{name} ma {count} sugestie uporządkowania pamięci: są w karcie Pamięć',
+  '{name} ma {count} sugestii uporządkowania pamięci: są w karcie Pamięć',
+  '{name} tem {count} sugestão para organizar a memória: está na aba Memória dele',
+  '{name} tem {count} sugestões para organizar a memória: estão na aba Memória dele',
+  'У {name} есть {count} предложение по наведению порядка в памяти: оно на вкладке «Память»',
+  'У {name} есть {count} предложения по наведению порядка в памяти: они на вкладке «Память»',
+  'У {name} есть {count} предложений по наведению порядка в памяти: они на вкладке «Память»',
+  '{name} มีคำแนะนำ {count} รายการเพื่อจัดระเบียบความจำ: อยู่ในแท็บความจำ',
+  '{name} hafızasını düzenlemek için {count} öneriye sahip: Hafıza sekmesinde',
+  'У {name} є {count} пропозиція щодо впорядкування пам’яті: вона на вкладці «Пам’ять»',
+  'У {name} є {count} пропозиції щодо впорядкування пам’яті: вони на вкладці «Пам’ять»',
+  'У {name} є {count} пропозицій щодо впорядкування пам’яті: вони на вкладці «Пам’ять»',
+  '{name} có {count} gợi ý để sắp xếp bộ nhớ: ở thẻ Bộ nhớ',
+  '{name} 有 {count} 条整理记忆的建议：在“记忆”标签页中',
+];
+const OLD_TIDY = OLD_TIDY_LINES.map((l) => new RegExp(`^${l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{(name|count)\\\}/g, '.+')}$`, 'u'));
+
+/** A line about the memory that older versions put in a chat (what a capture saved, a clean-up's suggestions). */
+export function isMemoryNoticePart(part: { type: string; text?: string; memory?: unknown }): boolean {
+  if (part.type !== 'system') return false;
+  if (part.memory) return true;
+  const text = part.text?.trim() ?? '';
+  return OLD_TIDY.some((re) => re.test(text));
+}
+
+/** A message that holds nothing but such lines: the chats leave it out. */
+export function isMemoryNotice(msg: { parts: readonly { type: string; text?: string; memory?: unknown }[] }): boolean {
+  return msg.parts.length > 0 && msg.parts.every(isMemoryNoticePart);
 }

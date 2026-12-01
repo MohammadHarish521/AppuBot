@@ -28,7 +28,7 @@ import { MessageActions } from './MessageActions';
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
-  botWorkMood, linkMentions, liveStepLabel, reactionBy, type BotMood,
+  botWorkMood, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
@@ -129,7 +129,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
     case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} />;
-    case 'system': return <Notice part={part} botId={ctx.botId} />;
+    case 'system': return isMemoryNoticePart(part) ? null : <Notice part={part} />;
     default: return null;
   }
 }

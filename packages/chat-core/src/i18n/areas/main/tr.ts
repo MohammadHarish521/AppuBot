@@ -235,8 +235,6 @@ export default {
   'main.chat.nothingHeard': 'Kayıtta hiçbir şey duyulmadı',
   'main.chat.oldTelegram': 'Bu sohbet eski bir Telegram konuşmasından ve devam ettirilemez',
   'main.chat.groupThread': 'Bu, botun bir grup için tuttuğu konu; tek başına devam ettirilemez',
-  'main.chat.memorySuggestions_one': '{name} hafızasını düzenlemek için {count} öneriye sahip: Hafıza sekmesinde',
-  'main.chat.memorySuggestions_other': '{name} hafızasını düzenlemek için {count} öneriye sahip: Hafıza sekmesinde',
   'main.chat.cloudBusy': 'Bulut bilgisayarınız zaten aynı anda {count} bot çalıştırıyor. Birinin bitmesini bekleyin ya da durdurun, sonra yeniden deneyin.',
   'main.chat.computerPaused': 'Bu AppuBot bilgisayarı duraklatıldı',
   'main.chat.resumedAfterUpdate': 'AppuBot {version} sürümüne güncellendi ve kaldığı yerden devam etti.',

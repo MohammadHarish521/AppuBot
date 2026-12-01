@@ -11,6 +11,20 @@ import { diffLines, diffStats } from './diff';
 
 export type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
+/** AppuBot's own bridge tool behind a raw title (`mcp__appubot__apps_execute`, `appubot.send_message`, OpenCode's `appubot_send_message`), if any. */
+export function bridgeTool(title: string): string | undefined {
+  return /^(?:mcp__appubot__|appubot__|appubot[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
+}
+
+const MEMORY_BRIDGE = new Set(['remember', 'update_memory', 'forget', 'read_memory', 'recall']);
+const MEMORY_TITLES = new Set(['Remember', 'Update memory', 'Forget', 'Read memory']);
+
+/** A call to the bot's own memory tools (saving, changing, reading or searching MEMORY.md). */
+export function isMemoryTool(t: Pick<ToolCallPart, 'title'>): boolean {
+  const bridge = bridgeTool(t.title);
+  return bridge ? MEMORY_BRIDGE.has(bridge) : MEMORY_TITLES.has(t.title);
+}
+
 const rec = (raw: unknown): Record<string, unknown> => (raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {});
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined);
 

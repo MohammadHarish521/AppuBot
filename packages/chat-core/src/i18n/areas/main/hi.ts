@@ -235,8 +235,6 @@ export default {
   'main.chat.nothingHeard': 'रिकॉर्डिंग में कुछ सुनाई नहीं दिया',
   'main.chat.oldTelegram': 'यह चैट Telegram की एक पुरानी बातचीत से है और इसे आगे नहीं बढ़ाया जा सकता',
   'main.chat.groupThread': 'यह किसी ग्रुप के लिए बॉट का थ्रेड है और इसे अलग से आगे नहीं बढ़ाया जा सकता',
-  'main.chat.memorySuggestions_one': '{name} के पास अपनी मेमोरी व्यवस्थित करने का {count} सुझाव है: यह मेमोरी टैब में है',
-  'main.chat.memorySuggestions_other': '{name} के पास अपनी मेमोरी व्यवस्थित करने के {count} सुझाव हैं: ये मेमोरी टैब में हैं',
   'main.chat.cloudBusy': 'आपका क्लाउड कंप्यूटर पहले से एक साथ {count} बॉट चला रहा है। किसी एक के खत्म होने का इंतज़ार करें या उसे रोकें, फिर दोबारा कोशिश करें।',
   'main.chat.computerPaused': 'यह AppuBot कंप्यूटर रुका हुआ है',
   'main.chat.resumedAfterUpdate': 'AppuBot {version} पर अपडेट हुआ और जहाँ रुका था वहीं से जारी रहा।',

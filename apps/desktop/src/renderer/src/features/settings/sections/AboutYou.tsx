@@ -1,5 +1,5 @@
 // Settings › About you: ABOUT-YOU.md beside the bot folders, what every bot knows about the user (`user.about.get`/
-// `set`). Each new thread carries it first; bots add what they learn (the thread's "Saved … to memory" line, with Undo).
+// `set`). Each new thread carries it first; bots add what they learn, quietly.
 // Drawn like Settings › Instructions: the Markdown card, the count and the buttons in its footer.
 import { useEffect, useState } from 'react';
 import { ABOUT_MAX } from '@appubot/chat-core';

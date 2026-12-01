@@ -23,7 +23,7 @@ import type { Part } from '@appubot/protocol';
 import { basename, joinList, truncate } from './format';
 import { t as tr, tn } from './i18n';
 import { layoutTurn, type Indexed } from './turn';
-import { commandReadTargets, rawCommand, rawPath, toolPaths, toolSentence, type Sentence, type ToolCallPart } from './toolText';
+import { bridgeTool, commandReadTargets, isMemoryTool, rawCommand, rawPath, toolPaths, toolSentence, type Sentence, type ToolCallPart } from './toolText';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -52,11 +52,6 @@ export function isWeakToolTitle(value: string): boolean {
   return /^(tool|shell|bash|execute|command|skill|read|edit|search|find|grep|glob|fetch|other|write|delete|move|think|run|list|working|reading|editing|searching|writing|running|listing|fetching|thinking|deleting|moving|mcp:\s*tool|read file|edit file|write file|run command|ran command|unnamed|tool call)$/i.test(value.trim());
 }
 
-/** AppuBot's own bridge tool behind a raw title (`mcp__appubot__apps_execute`, `appubot.send_message`, OpenCode's `appubot_send_message`), if any. */
-export function bridgeTool(title: string): string | undefined {
-  return /^(?:mcp__appubot__|appubot__|appubot[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
-}
-
 /**
  * A call still starting that says nothing yet: no kind, no file, no input worth a word, a weak title. It shows once it
  * has something to say.
@@ -72,7 +67,8 @@ export function isIncompleteTool(t: ToolCallPart, state: ToolState): boolean {
  * (the plan already shows what the todo call would say), and a call that says nothing yet.
  */
 export function isHiddenTool(t: ToolCallPart, opts: TrailOptions & { hasPlan?: boolean }): boolean {
-  if (t.title === 'ToolSearch') return true;
+  // the bot's memory works quietly: saving, changing and reading it never shows in the chat
+  if (t.title === 'ToolSearch' || isMemoryTool(t)) return true;
   if (opts.hasPlan && t.title === 'TodoWrite') return true;
   return isIncompleteTool(t, toolState(t, opts));
 }
@@ -189,16 +185,15 @@ export function needsApproval(steps: TrailStep[], awaiting?: ReadonlySet<string>
 
 /**
  * What a call was for. Reads and searches are one thing, looking around, so a search followed by the file it turned
- * up stays one clause (plus AppuBot's own kinds: the computer, apps, the web, asking, sending, memory).
+ * up stays one clause (plus AppuBot's own kinds: the computer, apps, the web, asking, sending).
  */
-export type WorkKind = 'research' | 'edit' | 'run' | 'computer' | 'apps' | 'web' | 'agent' | 'ask' | 'send' | 'memory' | 'other';
+export type WorkKind = 'research' | 'edit' | 'run' | 'computer' | 'apps' | 'web' | 'agent' | 'ask' | 'send' | 'other';
 /** A kind of work, or a run that was only thinking. */
 export type WorkGroupKind = WorkKind | 'think';
 
 /** Ties break towards the kind that changed the most: an edit outranks a read. */
-const WORK_KIND_ORDER: WorkKind[] = ['edit', 'run', 'computer', 'apps', 'agent', 'web', 'research', 'send', 'ask', 'memory', 'other'];
+const WORK_KIND_ORDER: WorkKind[] = ['edit', 'run', 'computer', 'apps', 'agent', 'web', 'research', 'send', 'ask', 'other'];
 
-const MEMORY_TITLES = new Set(['Remember', 'Update memory', 'Forget', 'Read memory']);
 const SEND_BRIDGE = new Set(['send_message', 'notify_user', 'send_file', 'show_page', 'send_voice', 'message_bot', 'message_bots', 'post_to_group']);
 
 /** A call that handed work to a subagent: by its name, or a Task call's brief. */
@@ -216,7 +211,6 @@ export function workCategory(t: ToolCallPart): WorkKind {
     if (bridge.startsWith('mac_files_')) return 'research';
     if (bridge === 'ask_user' || bridge === 'ask_form') return 'ask';
     if (SEND_BRIDGE.has(bridge)) return 'send';
-    if (bridge === 'remember' || bridge === 'update_memory' || bridge === 'forget' || bridge === 'read_memory' || bridge === 'recall') return 'memory';
     if (bridge.startsWith('computer_')) return 'computer';
     return 'other';
   }
@@ -235,7 +229,6 @@ export function workCategory(t: ToolCallPart): WorkKind {
   }
   if (t.title === 'Ask you') return 'ask';
   if (t.title === 'Send file to you' || t.title === 'Send file to your phone' || t.title === 'Notify you' || t.title === 'Show you a page') return 'send';
-  if (MEMORY_TITLES.has(t.title)) return 'memory';
   if (isDelegation(t)) return 'agent';
   return 'other';
 }
@@ -280,14 +273,13 @@ type Tally = {
   agents: number;
   asks: number;
   send: { files: number; messages: number; notices: number; pages: number; bots: number };
-  memory: { saves: number; other: number };
   others: number;
 };
 
 function tallySteps(steps: TrailStep[]): Tally {
   const tally: Tally = {
     order: [], reads: new Set(), searches: 0, edits: new Set(), runs: 0, computer: { steps: 0, apps: new Set() }, apps: new Set(),
-    web: { pages: 0, searches: 0 }, agents: 0, asks: 0, send: { files: 0, messages: 0, notices: 0, pages: 0, bots: 0 }, memory: { saves: 0, other: 0 }, others: 0,
+    web: { pages: 0, searches: 0 }, agents: 0, asks: 0, send: { files: 0, messages: 0, notices: 0, pages: 0, bots: 0 }, others: 0,
   };
   for (const { part: t } of steps) {
     if (t.type !== 'tool_call') continue;
@@ -324,7 +316,6 @@ function tallySteps(steps: TrailStep[]): Tally {
         else if (bridge === 'show_page' || t.title === 'Show you a page') tally.send.pages += 1;
         else tally.send.files += 1;
         break;
-      case 'memory': if (bridge === 'remember' || t.title === 'Remember') tally.memory.saves += 1; else tally.memory.other += 1; break;
       default: tally.others += 1;
     }
   }
@@ -376,7 +367,6 @@ function workSummary(kind: WorkKind, tally: Tally, live: boolean): string {
       if (s.pages) return tn(k('shared.trail.showedPages'), s.pages);
       return tn(k('shared.trail.sentFiles'), s.files);
     }
-    case 'memory': return tally.memory.other === 0 ? tr(k('shared.trail.savedMemory')) : tr(k('shared.trail.usedMemory'));
     case 'other': return tn(k('shared.trail.usedTools'), tally.others);
   }
 }

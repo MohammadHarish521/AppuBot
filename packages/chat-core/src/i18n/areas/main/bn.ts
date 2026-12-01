@@ -235,8 +235,6 @@ export default {
   'main.chat.nothingHeard': 'রেকর্ডিংয়ে কিছুই শোনা যায়নি',
   'main.chat.oldTelegram': 'এই চ্যাটটি Telegram-এর একটি পুরোনো কথোপকথন থেকে এসেছে, তাই এটি চালিয়ে যাওয়া যাবে না',
   'main.chat.groupThread': 'এটি একটি গ্রুপের জন্য বটের থ্রেড, তাই আলাদাভাবে চালিয়ে যাওয়া যাবে না',
-  'main.chat.memorySuggestions_one': '{name}-এর মেমরি গুছিয়ে রাখার {count}টি পরামর্শ আছে: মেমরি ট্যাবে',
-  'main.chat.memorySuggestions_other': '{name}-এর মেমরি গুছিয়ে রাখার {count}টি পরামর্শ আছে: মেমরি ট্যাবে',
   'main.chat.cloudBusy': 'আপনার ক্লাউড কম্পিউটার ইতিমধ্যে একসাথে {count}টি বট চালাচ্ছে। একটি শেষ হওয়া পর্যন্ত অপেক্ষা করুন বা সেটি থামান, তারপর আবার চেষ্টা করুন।',
   'main.chat.computerPaused': 'এই AppuBot কম্পিউটারটি বিরতিতে আছে',
   'main.chat.resumedAfterUpdate': 'AppuBot {version}-এ আপডেট হয়েছে এবং যেখানে থেমেছিল সেখান থেকে চালিয়ে গেছে।',

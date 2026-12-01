@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import type { Bot, Channel, FileAttachment, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
-import { compareMessages, historyPage, type HistoryPageOptions } from '@appubot/chat-core';
+import { compareMessages, historyPage, isMemoryNoticePart, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
 import type { Logger } from './util';
 import { silentLogger } from './util';
@@ -288,7 +288,11 @@ export class ThreadStore {
       if (!tf) return [];
       const refs = Array.isArray(tf.archive) ? tf.archive.filter((r) => Number.isInteger(r?.n) && Number.isFinite(r.first) && Number.isFinite(r.last)) : [];
       if (refs.length) this.refs.set(id, refs);
-      return parseMessages(tf.messages);
+      const messages = parseMessages(tf.messages);
+      const kept = withoutMemoryLines(messages);
+      // memory lines older versions left: the file is written without them
+      if (kept.length !== messages.length || kept.some((m, i) => m !== messages[i])) this.scheduleSave(id);
+      return kept;
     } catch (e) {
       this.log.warn(`store: could not read thread ${id}`, String(e));
       return [];
@@ -309,7 +313,7 @@ export class ThreadStore {
     if (list) {
       this.chunks.delete(key);
     } else {
-      try { list = parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages); }
+      try { list = withoutMemoryLines(parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages)); }
       catch (e) { this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); list = []; }
     }
     this.chunks.set(key, list);
@@ -443,6 +447,15 @@ export class ThreadStore {
     for (const id of [...this.timers.keys()]) this.flushThread(id);
     this.index.flush();
   }
+}
+
+/** The messages without the memory lines older versions put in chats (chat-core `isMemoryNoticePart`); one left empty goes. */
+function withoutMemoryLines(messages: Message[]): Message[] {
+  return messages.flatMap((m) => {
+    if (!m.parts.some(isMemoryNoticePart)) return [m];
+    const parts = m.parts.filter((p) => !isMemoryNoticePart(p));
+    return parts.length ? [{ ...m, parts }] : [];
+  });
 }
 
 function parseMessages(raw: unknown): Message[] {

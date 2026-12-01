@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, slugify, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
   ABOUT_FILE, ABOUT_MAX, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutIsEmpty, aboutPreface, aboutTemplate, appendMemory, capMemory, applyMemoryChanges, cleanEntry, forgetInMemory, keywordRecall, memoryFacts,
-  FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, relatedFacts, replaceInMemory, undoMemoryOps,
-  applySuggestion, groupLabel, type MemoryChange, type MemoryFact, type MemoryOp, type MemorySuggestion,
+  FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, relatedFacts, replaceInMemory,
+  applyTidy, groupLabel, type MemoryChange, type MemoryFact, type MemoryOp, type MemoryTidy,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError, todayStamp } from '../util';
@@ -154,6 +154,7 @@ You talk with the user in threads: each is a conversation of its own, and a new 
 - Save durable facts with \`remember\` as you learn them: who the user is and how they like things done (tone, formats, tools), their accounts, folders and the people they work with, ongoing projects and where they stand. One short fact per call; never secrets (passwords, keys, codes).
 - Keep it short and current: when a fact changes, replace it with \`update_memory\` instead of adding another, and remove what's no longer true with \`forget\`.
 - When the user mentions something your memory above doesn't show, search it with \`recall\`; for what was said in an earlier thread, \`read_bot_history\`.
+- Do all of this quietly, on your own: never ask whether to save something, and never say that you saved, changed or looked something up in your memory. Just use what you know.
 If it has nothing about the user yet, learn their goals and preferences as you work with them: save them with \`remember\`, and set up your job and instructions with \`update_bot\`.
 
 ## Skills
@@ -197,7 +198,6 @@ export function renderThreadOpenPrompt(bot: Bot): string {
     "Use no tools in this turn, ask no setup questions, and don't mention this note or that the thread is new.",
   ].join('\n');
 }
-
 /**
  * The hidden prompt of a new bot's first turn (\`ChatService.greet\`): the bot sets itself up in a short chat, the way
  * a person would on their first day (2026-11-17, the owner's ask: "it asks stuff to set itself up, like a chat for the
@@ -245,8 +245,8 @@ Use no tools other than these in this turn (no computer use, no files). Mention 
  * The prompt of a hidden turn in a thread the user left for another, or that went quiet (`ChatService.saveMemoryFrom`):
  * what from it is worth keeping, and which saved facts it shows are out of date. The bot answers with ADD / PIN /
  * REPLACE n / DROP n lines (chat-core `parseMemoryChanges`) about the `related` facts it is shown, numbered, and
- * AppuBot makes the changes, so no tool call (and no approval) is needed. The user never sees the prompt or the reply,
- * only a line in the thread saying what was saved, with Undo.
+ * AppuBot makes the changes, so no tool call (and no approval) is needed. The user never sees the prompt, the reply or
+ * the changes in the chat; the bot's Memory tab shows the memory as it is.
  */
 export function renderMemorySavePrompt(bot: Bot, related: readonly MemoryFact[], total: number, why: 'left' | 'idle', about: string | null = null): string {
   const shown = !related.length ? '(nothing saved yet)'
@@ -271,8 +271,8 @@ Don't use any tools: AppuBot makes the changes.${about === null ? '' : `\n\nAbou
 
 /**
  * The prompt of a hidden turn asking a bot about saved facts that look alike (`ChatService.tidyMemoryFrom`): groups
- * A, B, … found by memory search. Its answers (chat-core `parseCleanup`) only become suggestions the user applies or
- * dismisses in the bot's Memory tab; nothing changes on its own.
+ * A, B, … found by memory search (pinned facts never among them). AppuBot makes what it answers (chat-core
+ * `parseCleanup`) on its own: only true repeats are merged and only facts a newer one replaced are dropped.
  */
 export function renderCleanupPrompt(bot: Bot, groups: readonly (readonly MemoryFact[])[]): string {
   const shown = groups.map((g, i) => g.map((f, j) => `${groupLabel(i)}${j + 1}. ${f.day ? `[${f.day}] ` : ''}${f.text}`).join('\n')).join('\n\n');
@@ -283,25 +283,26 @@ These saved facts in your memory, ${bot.name}, look alike. For each group, say w
 ${shown}
 
 Reply with one line per group:
-KEEP A: they are different facts, or all still true
-MERGE A: <one fact>: they say the same thing, or one replaces another; this one line says what is true now
-DROP A2: that one is out of date or wrong (the others stay)
-The user decides whether to make each change. Don't use any tools.`;
+KEEP A: they are different facts, or all still true, or you aren't sure
+MERGE A: <one fact>: they say exactly the same thing, or one is a newer version of the other; this one line keeps everything still true in them
+DROP A2: a newer fact in the same group replaced that one (the others stay)
+AppuBot makes these changes as you say, so only MERGE or DROP when you are sure; otherwise KEEP. Don't use any tools.`;
 }
 
 /** How many saved facts a capture turn is shown (the ones closest to its conversation, and the newest). */
 const CAPTURE_FACTS = 12;
 /** How long a capture waits for memory search to find them (nobody is waiting on it). */
 const CAPTURE_SEARCH_WAIT_MS = 15_000;
-/** How many captures a bot keeps, to undo them (each with the memory as it was before). */
+/** How many changes a bot's memory history keeps (captures and clean-ups, each with the memory as it was before). */
 const CAPTURES_KEPT = 30;
 /** How often a bot's memory is looked over for facts that say the same thing (a clean-up). */
 const CLEANUP_EVERY_MS = 7 * 24 * 60 * 60_000;
 
-/** A capture as kept on disk: the memory before and after it, and what it changed. */
+/** A change to the memory as kept on disk (its history): the memory before and after it, and what it changed. */
 interface MemoryCapture {
   id: string;
   botId: string;
+  /** the thread it came from; empty for a clean-up */
   threadId: string;
   at: number;
   before: string;
@@ -309,9 +310,6 @@ interface MemoryCapture {
   ops: MemoryOp[];
   /** what it added to About you, the file as it was before and after */
   about?: { before: string; after: string; ops: MemoryOp[] };
-  /** its line in the thread ("Saved 2 facts to memory") */
-  line?: { messageId: string; partIndex: number };
-  undone?: boolean;
 }
 
 export class BotsService {
@@ -522,10 +520,7 @@ export class BotsService {
 
   getMemory(id: string): MethodResult<'bots.memory.get'> {
     const bot = this.require(id);
-    const memory = this.readMemory(bot);
-    const lines = new Set(memory.split('\n'));
-    const suggestions = this.readSuggestions(bot.id).items.filter((s) => s.lines.every((l) => lines.has(l)));
-    return { memory, path: join(bot.workspace, MEMORY_FILE), ...(suggestions.length ? { suggestions } : {}) };
+    return { memory: this.readMemory(bot), path: join(bot.workspace, MEMORY_FILE) };
   }
 
   /** The whole memory (the bot editors); blank clears it to a fresh file. Running sessions keep what they have. */
@@ -650,8 +645,8 @@ export class BotsService {
   }
 
   /**
-   * Makes a capture turn's changes to the bot's memory (`related`: the facts it was shown) and to About you, keeping
-   * both files as they were in `<dataDir>/memory-backups/<bot>/` so it can be undone. Null when nothing changed.
+   * Makes a capture turn's changes to the bot's memory (`related`: the facts it was shown) and to About you, quietly,
+   * keeping both files as they were in `<dataDir>/memory-backups/<bot>/` (its history). Null when nothing changed.
    */
   applyCapture(id: string, threadId: string, changes: readonly MemoryChange[], related: readonly MemoryFact[]): { changeId: string; ops: MemoryOp[] } | null {
     const bot = this.require(id);
@@ -678,90 +673,63 @@ export class BotsService {
     return { changeId: change.id, ops: [...ops, ...(about?.ops ?? [])] };
   }
 
-  /** Where the thread's line about a capture is, so Undo can mark it. */
-  noteCaptureLine(id: string, changeId: string, line: { messageId: string; partIndex: number }): void {
-    const change = this.readCapture(id, changeId);
-    if (change) this.saveCapture({ ...change, line });
-  }
-
-  /** Takes back what a capture saved (`bots.memory.undo`): edits made since stay; its line in the thread says it was undone. */
-  undoCapture(id: string, changeId: string): { ok: true } {
-    const bot = this.require(id);
-    const change = this.readCapture(bot.id, changeId);
-    if (!change) throw notFound('Memory change', changeId);
-    if (change.undone) return { ok: true };
-    if (change.ops.length) this.writeMemory(bot, undoMemoryOps(this.readMemory(bot) || memoryTemplate(bot.name), change.before, change.after, change.ops));
-    if (change.about) writeFileAtomic(this.aboutPath(), undoMemoryOps(this.readAbout() || aboutTemplate(), change.about.before, change.about.after, change.about.ops));
-    this.saveCapture({ ...change, undone: true });
-    const line = change.line;
-    const part = line && this.ctx.s.threads.findMessage(change.threadId, line.messageId)?.parts[line.partIndex];
-    if (line && part?.type === 'system' && part.memory?.changeId === changeId) {
-      this.ctx.s.chat.updatePart(change.threadId, line.messageId, line.partIndex, { ...part, text: `${part.text} (undone)`, memory: { changeId, undone: true } });
-    }
-    return { ok: true };
-  }
-
   /* ------------------------------------------------------------- clean-up */
 
   /** A week since the bot's memory was last looked over for facts that say the same thing. */
-  cleanupDue(id: string): boolean { return Date.now() - this.readSuggestions(id).checkedAt >= CLEANUP_EVERY_MS; }
+  cleanupDue(id: string): boolean { return Date.now() - this.cleanedAt(id) >= CLEANUP_EVERY_MS; }
 
-  /** Groups of the bot's facts that look alike (memory search); null while search can't run. */
+  /** Groups of the bot's facts that look alike (memory search; pinned facts never), null while search can't run. */
   async memoryGroups(id: string): Promise<MemoryFact[][] | null> {
     const bot = this.require(id);
-    return (await this.ctx.s.memory?.alike(bot.id, this.readMemory(bot))) ?? null;
+    const groups = await this.ctx.s.memory?.alike(bot.id, this.readMemory(bot));
+    return groups ? groups.map((g) => g.filter((f) => !f.pinned)).filter((g) => g.length > 1) : null;
   }
 
-  /** What a clean-up proposed, beside what's still waiting (a repeat of one isn't added twice); how many are new. */
-  saveSuggestions(id: string, found: readonly Omit<MemorySuggestion, 'id'>[]): number {
-    const kept = this.readSuggestions(id).items;
-    const has = new Set(kept.map((s) => `${s.kind}\n${s.lines.join('\n')}`));
-    const added = found.filter((s) => !has.has(`${s.kind}\n${s.lines.join('\n')}`)).map((s) => ({ ...s, id: newId('mms') }));
-    this.writeSuggestions(id, { checkedAt: Date.now(), items: [...kept, ...added] });
-    return added.length;
-  }
-
-  /** The user's answer to a suggestion (`bots.memory.suggestion`): applied (the memory as it was kept, like a capture's) or dismissed. */
-  answerSuggestion(id: string, suggestionId: string, apply: boolean): MethodResult<'bots.memory.suggestion'> {
+  /**
+   * Makes what a clean-up decided (`parseCleanup`), quietly: each change whose lines are all still there and none
+   * pinned, kept in the memory's history like a capture. About you is never touched. How many were made.
+   */
+  applyCleanup(id: string, changes: readonly MemoryTidy[]): number {
     const bot = this.require(id);
-    const all = this.readSuggestions(bot.id);
-    const s = all.items.find((x) => x.id === suggestionId);
-    if (!s) throw notFound('Suggestion', suggestionId);
-    this.writeSuggestions(bot.id, { ...all, items: all.items.filter((x) => x.id !== suggestionId) });
-    if (!apply) return { ok: true, applied: false };
+    this.writeCleanedAt(bot.id);
     const before = this.readMemory(bot) || memoryTemplate(bot.name);
-    const after = applySuggestion(before, s, todayStamp());
-    if (after === null) return { ok: true, applied: false };
-    const ops: MemoryOp[] = s.kind === 'drop' ? [{ kind: 'drop', old: s.lines[0]! }] : [];
+    let after = before;
+    const ops: MemoryOp[] = [];
+    let made = 0;
+    for (const c of changes) {
+      const next = applyTidy(after, c, todayStamp());
+      if (next === null) continue;
+      after = next;
+      made++;
+      ops.push(...c.lines.map((old) => ({ kind: 'drop' as const, old })));
+      if (c.kind === 'merge' && c.text) ops.push({ kind: 'add', line: c.text });
+    }
+    if (!made) return 0;
     this.saveCapture({ id: newId('mch'), botId: bot.id, threadId: '', at: Date.now(), before, after, ops });
     this.writeMemory(bot, after);
-    return { ok: true, applied: true };
+    return made;
   }
 
-  private suggestionsPath(botId: string): string { return join(this.capturesDir(botId), 'suggestions.json'); }
+  private cleanupPath(botId: string): string { return join(this.capturesDir(botId), 'cleanup.json'); }
 
-  private readSuggestions(botId: string): { checkedAt: number; items: MemorySuggestion[] } {
+  private cleanedAt(botId: string): number {
     try {
-      const path = this.suggestionsPath(botId);
-      if (existsSync(path)) return JSON.parse(readFileSync(path, 'utf8')) as { checkedAt: number; items: MemorySuggestion[] };
+      const path = this.cleanupPath(botId);
+      if (existsSync(path)) return Number((JSON.parse(readFileSync(path, 'utf8')) as { checkedAt?: number }).checkedAt) || 0;
     } catch { /* unreadable: looked over again */ }
-    return { checkedAt: 0, items: [] };
+    return 0;
   }
 
-  private writeSuggestions(botId: string, s: { checkedAt: number; items: MemorySuggestion[] }): void {
+  /** a clean-up ran now; suggestions an older version left waiting for the user go (this one decided afresh) */
+  private writeCleanedAt(botId: string): void {
     mkdirSync(this.capturesDir(botId), { recursive: true });
-    writeFileAtomic(this.suggestionsPath(botId), JSON.stringify(s));
+    writeFileAtomic(this.cleanupPath(botId), JSON.stringify({ checkedAt: Date.now() }));
+    rmSync(join(this.capturesDir(botId), 'suggestions.json'), { force: true });
   }
 
   private capturesDir(botId: string): string { return join(this.ctx.paths.dataDir, 'memory-backups', botId); }
 
-  private readCapture(botId: string, changeId: string): MemoryCapture | null {
-    if (!/^[\w-]+$/.test(changeId)) return null;
-    const path = join(this.capturesDir(botId), `${changeId}.json`);
-    try { return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as MemoryCapture) : null; } catch { return null; }
-  }
-
-  /** one file per capture; a bot keeps its newest `CAPTURES_KEPT` */
+  /** one file per change (the memory's history); a bot keeps its newest `CAPTURES_KEPT` */
   private saveCapture(change: MemoryCapture): void {
     const dir = this.capturesDir(change.botId);
     mkdirSync(dir, { recursive: true });

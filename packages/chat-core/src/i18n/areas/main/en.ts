@@ -236,8 +236,6 @@ export const en = {
   'main.chat.nothingHeard': 'Nothing was heard in the recording',
   'main.chat.oldTelegram': 'That chat is from an older Telegram conversation and cannot be continued',
   'main.chat.groupThread': 'That is the bot\'s thread for a group and cannot be continued on its own',
-  'main.chat.memorySuggestions_one': '{name} has {count} suggestion to tidy its memory: they\'re in its Memory tab',
-  'main.chat.memorySuggestions_other': '{name} has {count} suggestions to tidy its memory: they\'re in its Memory tab',
   'main.chat.cloudBusy': 'Your cloud computer is already running {count} bots at once. Wait for one to finish, or stop it, and try again.',
   'main.chat.computerPaused': 'This AppuBot computer is paused',
   'main.chat.resumedAfterUpdate': 'AppuBot updated to {version} and picked up where it left off.',

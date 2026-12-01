@@ -4,8 +4,8 @@
 import type { Part } from '@appubot/protocol';
 import { basename, truncate } from './format';
 import { t as tr } from './i18n';
-import { commandReadTargets, rawCommand, sentenceText, toolPaths, type ToolCallPart } from './toolText';
-import { bridgeTool, trailSentence, workCategory } from './workTrail';
+import { bridgeTool, commandReadTargets, isMemoryTool, rawCommand, sentenceText, toolPaths, type ToolCallPart } from './toolText';
+import { trailSentence, workCategory } from './workTrail';
 
 /** The longest a step's label runs before it is cut ("Reading quarterly-travel-spend-by-person…"). */
 const MAX = 48;
@@ -51,7 +51,6 @@ export function stepLabel(t: ToolCallPart): string | undefined {
     case 'agent': return tr('shared.step.workingOnPart');
     case 'ask': return tr('shared.step.askingYou');
     case 'send': return tr('shared.step.sendingMessage');
-    case 'memory': return tr('shared.step.checkingMemory');
     default: return t.kind === 'think' ? tr('shared.step.thinking') : undefined;
   }
 }
@@ -69,7 +68,8 @@ export function liveStepLabel(parts: readonly Part[]): string | undefined {
       return tr('shared.step.typing');
     }
     if (p.type === 'thought') return tr('shared.step.thinking');
-    if (p.type === 'tool_call') return stepLabel(p);
+    // the bot's memory works quietly: its last other step stands
+    if (p.type === 'tool_call' && !isMemoryTool(p)) return stepLabel(p);
   }
   return undefined;
 }
