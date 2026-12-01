@@ -195,6 +195,14 @@ describe('OpenCode Go and the credit', () => {
     expect(limitsForModel(l, { id: 'claude-haiku-5-5' }, NOW)!.left).toBe(42);
     const out = limitsFromCredit('x', { budgetCents: 1200, usedCents: 1200, currency: 'USD', resetsAt: NOW + 9 * 24 * H, exhausted: true, defaultModel: 'm' }, NOW);
     expect(limitsForModel(out, { id: 'claude-haiku-5-5' }, NOW)!.tone).toBe('out');
+    expect(modelLimitText(limitsForModel(out, { id: 'claude-haiku-5-5' }, NOW)!, NOW)).toBe('Back in 9d');
+  });
+  it('promises no return for an included credit that has ended: it does not come back when the month turns', () => {
+    const ended = limitsFromCredit('x', { budgetCents: 1200, usedCents: 700, currency: 'USD', resetsAt: NOW + 9 * 24 * H, exhausted: true, ended: true, defaultModel: 'm' }, NOW);
+    const model = limitsForModel(ended, { id: 'claude-haiku-5-5' }, NOW)!;
+    expect(model.tone).toBe('out');
+    expect(modelLimitText(model, NOW)).toBe('Used up');
+    expect(planLine(ended, NOW)!.resetIn).toBeUndefined();
   });
 });
 

@@ -574,11 +574,14 @@ export function limitsFromAntigravity(providerId: string, answer: string, now = 
 
 /* ---------- AppuBot AI ---------- */
 
-/** the included credit as a plan limit: one month window of every model (`CloudCredit` amounts, no cents shown) */
+/**
+ * The included credit as a plan limit: one month window of every model (`CloudCredit` amounts, no cents shown). A
+ * credit that has ended doesn't come back when the month turns, so its window names no reset.
+ */
 export function limitsFromCredit(providerId: string, credit: CloudCredit, now = Date.now()): ProviderLimits {
   const used = credit.budgetCents > 0 ? (credit.usedCents / credit.budgetCents) * 100 : 100;
   const w: LimitWindow = {
-    id: 'credit:month', label: tr('shared.limit.month'), minutes: MONTHLY_WINDOW_MINUTES, usedPercent: clamp(used), resetsAt: credit.resetsAt, scope: { kind: 'all' },
+    id: 'credit:month', label: tr('shared.limit.month'), minutes: MONTHLY_WINDOW_MINUTES, usedPercent: clamp(used), ...(credit.ended ? {} : { resetsAt: credit.resetsAt }), scope: { kind: 'all' },
     ...(credit.exhausted ? { status: 'rejected' as const } : {}),
   };
   return {
