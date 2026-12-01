@@ -15,9 +15,10 @@ const lv = (...ids: string[]): SessionModel[] => ids.map((id) => ({ id, name: id
 const LEVELS: Record<string, SessionModel[]> = { big: lv('low', 'medium', 'high', 'max'), small: [], mid: lv('low', 'high') };
 const MODELS = [{ id: 'big', name: 'Big' }, { id: 'small', name: 'Small' }, { id: 'mid', name: 'Mid' }];
 
-function setup(opts: { version?: string; failStart?: boolean } = {}) {
+function setup(opts: { version?: string; failStart?: boolean; profiles?: string[]; failing?: string[]; threads?: unknown[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'appubot-catalog-'));
   const provider = { id: 'agent', name: 'Agent', installed: true, enabled: true, version: opts.version ?? '1.0.0', authStatus: 'authenticated' } as Provider;
+  const providers = [provider, ...(opts.profiles ?? []).map((id) => ({ ...provider, id }))];
   const sessions = new Map<string, SessionInfo>();
   const calls = { starts: 0, switches: [] as string[], closed: 0 };
   const info = (id: string, modelId: string): SessionInfo => ({
@@ -25,9 +26,9 @@ function setup(opts: { version?: string; failStart?: boolean } = {}) {
     ...(modelId === 'big' ? { currentEffortId: 'medium' } : {}),
   } as unknown as SessionInfo);
   const runtime = {
-    async createSession() {
+    async createSession({ providerId }: { providerId: string }) {
       calls.starts++;
-      if (opts.failStart) throw new Error('Agent: Authentication required');
+      if (opts.failStart || opts.failing?.includes(providerId)) throw new Error('Agent: Authentication required');
       const s = info('s' + calls.starts, 'big');
       sessions.set(s.id, s);
       return s;
@@ -38,7 +39,7 @@ function setup(opts: { version?: string; failStart?: boolean } = {}) {
   };
   const events: [string, unknown][] = [];
   const ctx = {
-    s: { providers: { list: () => [provider] }, threads: { list: () => [] } },
+    s: { providers: { list: () => providers }, threads: { list: () => opts.threads ?? [] } },
     runtime, paths: { dataDir: dir }, log: { warn() {}, info() {}, error() {} },
     bus: { emit: (name: string, v: unknown) => events.push([name, v]) },
   } as unknown as CoreCtx;
@@ -82,6 +83,33 @@ describe('model catalog', () => {
     const c = t.catalog.get(['agent'])[0]!;
     expect(c.models.map((m) => m.id)).toEqual(['big', 'small', 'mid']);
     expect(c.models.every((m) => m.efforts === undefined)).toBe(true);
+  });
+
+  it('before any read (a fresh install) or after a failed one, levels are not taken as none: the known ones stand in', async () => {
+    const chat = { providerId: 'agent', models: MODELS, efforts: [], modes: [], updatedAt: 1 };
+    const fresh = setup({ threads: [chat] });
+    dirs.push(fresh.dir);
+    expect(fresh.catalog.get(['agent'])[0]!.models.map((m) => [m.id, m.efforts])).toEqual([['big', undefined], ['small', undefined], ['mid', undefined]]);
+    const failing = setup({ failStart: true, threads: [chat] });
+    dirs.push(failing.dir);
+    await failing.catalog.read('agent');
+    const c = failing.catalog.get(['agent'])[0]!;
+    expect(c.error).toBe('Agent: Authentication required');
+    expect(c.models.every((m) => m.efforts === undefined)).toBe(true);
+  });
+
+  it("a profile that can't be read (a used-up account) or isn't read yet shows the levels another profile of the agent read", async () => {
+    const chat = { providerId: 'agent@used', models: MODELS, efforts: [], modes: [], updatedAt: 1 };
+    const t = setup({ profiles: ['agent@used', 'agent@new'], failing: ['agent@used'], threads: [chat] });
+    dirs.push(t.dir);
+    await t.catalog.read('agent');
+    await t.catalog.read('agent@used');
+    const levels = (id: string) => t.catalog.get([id])[0]!.models.map((m) => [m.id, m.efforts?.map((e) => e.id)]);
+    expect(levels('agent@used')).toEqual([['big', ['low', 'medium', 'high', 'max']], ['small', []], ['mid', ['low', 'high']]]);
+    expect(t.catalog.get(['agent@new'])[0]!.models).toEqual([]);
+    // only levels read from the same version of the agent are borrowed
+    for (const p of t.ctx.s.providers.list()) p.version = '2.0.0';
+    expect(levels('agent@used').every(([, e]) => e === undefined)).toBe(true);
   });
 
   it('says why a read failed, and reads only a stale catalog again unless forced', async () => {

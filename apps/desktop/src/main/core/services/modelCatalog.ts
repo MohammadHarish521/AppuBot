@@ -139,7 +139,8 @@ export class ModelCatalog {
     return {
       providerId: id,
       models: models.map((m) => {
-        const l = levels[m.id];
+        // a profile not read yet (or whose read failed: a used-up account) borrows what another profile of the agent read
+        const l = levels[m.id] ?? this.siblingLevels(id, p?.version ?? null, m.id);
         return l ? { ...m, efforts: l.efforts, ...(l.defaultEffort ? { defaultEffort: l.defaultEffort } : {}) } : m;
       }),
       ...(k?.defaultModelId ? { defaultModelId: k.defaultModelId } : {}),
@@ -148,6 +149,15 @@ export class ModelCatalog {
       refreshing: this.reads.has(id),
       ...(k?.error ? { error: k.error } : {}),
     };
+  }
+
+  /** A model's levels as another profile of the same agent, at the same version, read them. */
+  private siblingLevels(id: string, version: string | null, modelId: string): Levels | undefined {
+    const base = providerBase(id);
+    for (const [other, k] of Object.entries(this.store())) {
+      if (other !== id && providerBase(other) === base && k.version === version && k.levels[modelId]) return k.levels[modelId];
+    }
+    return undefined;
   }
 
   /** AppuBot AI lists the models its credit pays for; a free model OpenCode's server has retired is gone. */

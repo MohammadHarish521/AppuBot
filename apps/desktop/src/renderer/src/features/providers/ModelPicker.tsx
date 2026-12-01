@@ -530,15 +530,18 @@ export function ModelPicker({
     setActive((a) => (a + by + rows.length) % rows.length);
   };
 
-  const choose = (r: Row) => {
+  /** Pick a row's model, and with `effort` (a level picked in its column) that level too. */
+  const choose = (r: Row, effort?: string) => {
     if (r.key === UNSET_KEY) { setOpen(false); if (!unset?.on) unset?.onReset(); return; }
     const otherAgent = r.providerId !== providerId;
+    // a chat moving to another agent asks first, so the level waits for that
+    const level = effort !== undefined && !(otherAgent && context === 'thread') ? { effort } : {};
     // from "no pick" to a pick: the agent and model both, even on the agent shown
-    if (unset?.on || otherAgent) onChange({ providerId: r.providerId, modelId: r.modelId });
-    else if (r.modelId !== modelId) onChange({ modelId: r.modelId });
-    // a chat moving to another agent asks first; a model with no choice of effort is done
+    if (unset?.on || otherAgent) onChange({ providerId: r.providerId, modelId: r.modelId, ...level });
+    else if (r.modelId !== modelId) onChange({ modelId: r.modelId, ...level });
+    // a model with no choice of effort is done
     if ((otherAgent && context === 'thread') || stepsOf(r.providerId, r.modelId).levels.length < 2) { setOpen(false); return; }
-    window.requestAnimationFrame(() => { if (!focusEffort()) focusSearch(); });
+    if (effort === undefined) window.requestAnimationFrame(() => { if (!focusEffort()) focusSearch(); });
   };
 
   const railIds = [FAVS, ...agents.filter((a) => usable.includes(a)).map((a) => a.id)];
@@ -577,6 +580,12 @@ export function ModelPicker({
     else if (plain && e.key === 'ArrowLeft' && !query) { e.preventDefault(); focusRail(); }
     else if (plain && e.key === 'ArrowRight' && e.currentTarget.selectionStart === query.length) { if (focusEffort()) e.preventDefault(); }
   };
+
+  // the column shows the levels of the model the pointer or the arrow keys are on, so each model's own show before it
+  // is picked (another model's: `shownRow`; a level picked there picks that model with it)
+  const activeRow = open ? rows[active] : undefined;
+  const shownRow = activeRow && activeRow.key !== UNSET_KEY && !isCurrent(activeRow) ? activeRow : undefined;
+  const shownSteps = shownRow ? stepsOf(shownRow.providerId, shownRow.modelId) : steps;
 
   /* trigger */
   const curModel = curModels.find((m) => m.id === modelId);
@@ -733,13 +742,17 @@ export function ModelPicker({
           </div>
 
           <EffortColumn
-            efforts={steps.levels}
+            efforts={shownSteps.levels}
             value={effort}
-            defaultEffort={steps.defaultId}
-            modelName={unset?.on ? '' : modelName}
+            defaultEffort={shownSteps.defaultId}
+            modelName={shownRow ? shownRow.name : unset?.on ? '' : modelName}
             // the default level: a running chat goes back to the agent's own default, a bot and new bots to none of their own
-            onPick={(e) => onChange({ effort: e === steps.defaultId ? (context === 'thread' ? steps.resetId : '') : e })}
-            fast={fastAvailable && !unset?.on ? { on: fast, onToggle: (next) => onChange({ fast: next }) } : undefined}
+            onPick={(e) => {
+              const level = e === shownSteps.defaultId ? (context === 'thread' ? shownSteps.resetId : '') : e;
+              if (shownRow) choose(shownRow, level);
+              else onChange({ effort: level });
+            }}
+            fast={fastAvailable && !unset?.on && !shownRow ? { on: fast, onToggle: (next) => onChange({ fast: next }) } : undefined}
             onLeave={focusSearch}
           />
         </div>

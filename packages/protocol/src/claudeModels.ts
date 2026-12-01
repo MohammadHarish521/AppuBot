@@ -55,6 +55,10 @@ export function tidyModels<T extends { id: string; name: string }>(models: T[]):
   const labelled = labelFreeModels(models);
   if (labelled !== models) return labelled;
   const named = models.map((m) => {
+    // an alias Claude Code names by its family alone ("Sonnet", where AppuBot AI sets the models) takes the model its
+    // description says it runs ("Sonnet 5.5 · Efficient for routine tasks")
+    const described = ALIAS_NAMES[m.id] === m.name ? aliasModel(m) : undefined;
+    if (described) return { ...m, name: described };
     const r = m.name === m.id ? RAW_ID.exec(m.id) : null;
     if (!r) return m;
     const family = r[1]!.charAt(0).toUpperCase() + r[1]!.slice(1);
@@ -68,6 +72,12 @@ export function tidyModels<T extends { id: string; name: string }>(models: T[]):
       return a.r.family - b.r.family || b.r.version - a.r.version || a.i - b.i;
     })
     .map((x) => x.m);
+}
+
+/** "Sonnet 5.5" from an alias row's description "Sonnet 5.5 · Efficient for routine tasks", when it names that family. */
+function aliasModel(m: { name: string; description?: unknown }): string | undefined {
+  const lead = typeof m.description === 'string' ? m.description.split(' · ')[0]!.trim() : '';
+  return new RegExp(`^${m.name} \\d+(\\.\\d+)?$`).test(lead) ? lead : undefined;
 }
 
 /** Claude Code's family aliases and the ids its picker uses for "Default" */
