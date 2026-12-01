@@ -10,6 +10,7 @@
  *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
+ *               ?threadlist=1 (Appu in the list with more threads: two unread, one waiting on you)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
  *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)
  *               ?characters=off|fail|worn (a computer without characters / Generate failing / Ledger wearing one)
@@ -244,6 +245,7 @@ export class MockGateway implements GatewayLike {
       setState({ rightOpen: true, rightTab: 'threads' });
     }
     if (this.opts.unread) ui.markUnread(IDS.ledgerChat, 'm_gst_2');
+    if (this.opts.threadList) { ui.markUnread(IDS.appuScreens); ui.markUnread(IDS.appuGoa); }
     if (this.opts.editor) setState({ rightOpen: true, rightTab: 'bot' });
     if (this.opts.newBot) ui.openModal({ kind: 'new-bot' });
   }

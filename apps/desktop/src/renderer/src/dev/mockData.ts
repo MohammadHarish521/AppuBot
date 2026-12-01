@@ -51,6 +51,8 @@ export interface MockOptions {
   threads: boolean;
   /** `?unread=1`: Ledger pinned, with a reply you haven't seen (its tile's blue dot; its chat's NEW line) */
   unread: boolean;
+  /** `?threadlist=1`: Appu in the list (not pinned) with its threads open: more of them, two unread, one waiting on you */
+  threadList: boolean;
   /** `?editor=1` opens the side panel on Details (a bot's settings) for the bot on screen */
   editor: boolean;
   /** `?editor=new`: the New bot dialog open */
@@ -125,6 +127,7 @@ export function readOptions(): MockOptions {
     settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : undefined),
     threads: q.get('threads') === '1',
     unread: q.get('unread') === '1',
+    threadList: q.get('threadlist') === '1',
     editor: q.get('editor') === '1',
     newBot: q.get('editor') === 'new',
     updateRequired: q.get('update') === 'required',
@@ -470,6 +473,13 @@ export function buildSeed(opts: MockOptions): Seed {
     // `?thread=handoff`: a chat where Appu and the user handed Ledger tasks with @Ledger
     ...(opts.thread === 'handoff' ? [thread({ id: IDS.appuHandoff, botId: IDS.appu, title: 'Acme’s October invoice', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
     thread({ id: IDS.appuMedia, botId: IDS.appu, title: 'Photos, voice notes and a chart of this month’s spending, with a very long title that has to truncate', createdAt: ago(5 * DAY), lastActiveAt: ago(5 * DAY) }),
+    ...(opts.threadList ? [
+      thread({ id: 'th_appu_dogs', botId: IDS.appu, title: 'Gen a photo with two dogs', lastMessagePreview: 'Which style: photo or illustration?', status: 'waiting', createdAt: ago(40 * MIN), lastActiveAt: ago(25 * MIN) }),
+      thread({ id: 'th_appu_diwali', botId: IDS.appu, title: 'Diwali gifts for the team', lastMessagePreview: 'Shortlisted 12 gift boxes under ₹1,500.', createdAt: ago(2 * DAY), lastActiveAt: ago(2 * DAY) }),
+      thread({ id: 'th_appu_cab', botId: IDS.appu, title: 'Book a cab for Saturday', lastMessagePreview: 'Booked for 7:30 am, pickup at home.', createdAt: ago(6 * DAY), lastActiveAt: ago(6 * DAY) }),
+      thread({ id: 'th_appu_landlord', botId: IDS.appu, title: 'Email to the landlord', lastMessagePreview: 'Sent. He usually replies within a day.', createdAt: ago(9 * DAY), lastActiveAt: ago(9 * DAY) }),
+      thread({ id: 'th_appu_gym', botId: IDS.appu, title: 'Find a gym near the office', lastMessagePreview: 'Three options within a 10-minute walk.', createdAt: ago(12 * DAY), lastActiveAt: ago(12 * DAY) }),
+    ] : []),
     thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
     thread({ id: IDS.expenses, botId: IDS.ledger, title: 'Telegram chat', source: 'channel', channel: 'telegram:4242', createdAt: ago(2 * DAY + 3 * HOUR) }),
     // the film's Pixel has its own chat, where Echo wrote to it directly
@@ -478,7 +488,7 @@ export function buildSeed(opts: MockOptions): Seed {
     const list = messages[t.id] ?? [];
     const last = list[list.length - 1];
     const lastText = [...list].reverse().map((m) => messagePreview(m)).find(Boolean) ?? '';
-    return { ...t, lastMessagePreview: lastText, updatedAt: last ? last.updatedAt : t.createdAt };
+    return { ...t, lastMessagePreview: lastText || t.lastMessagePreview, updatedAt: last ? last.updatedAt : t.createdAt };
   });
   const many = mockRosterMany() ? rosterExtras({ bot: bots[0]!, thread }) : null;
   if (many) threads.push(...many.threads);
@@ -501,6 +511,7 @@ export function buildSeed(opts: MockOptions): Seed {
       bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/AppuBot/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Appu the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
+        : opts.threadList && b.id === IDS.appu ? { ...b, pinned: false }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' } : { ...b })),
       threads,
       providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : { ...p })), ...(prof ? [prof.provider] : [])],

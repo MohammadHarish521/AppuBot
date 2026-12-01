@@ -171,6 +171,8 @@ export function createCore(deps: CoreDeps): Core {
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
+      const retitled = s.threads.resetMemoryTitles();
+      if (retitled) log.info(`threads: ${retitled} title(s) taken from memory turns reset`);
       // before anything that can fail: it also undoes lid mode a crashed run left on
       await s.power.start().catch((e) => log.error('power start failed', errMsg(e)));
       traceMark('core:power');

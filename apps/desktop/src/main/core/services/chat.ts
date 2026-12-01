@@ -606,6 +606,7 @@ export class ChatService {
     if (!thread || !bot || !sid || run.inflight || run.queue.length || this.ctx.s.appUpdate?.stopped) return;
     if (run.userTurns < (why === 'idle' ? IDLE_SAVE_MIN_TURNS : 1)) return;
     run.userTurns = 0;
+    this.markMemoryTurns(thread);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
     const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), HIDDEN_TURN_MS);
@@ -640,6 +641,7 @@ export class ChatService {
     if (!groups.length) { this.ctx.s.bots.applyCleanup(bot.id, []); return; }
     const sid = this.liveSession(run.threadId);
     if (!sid || run.inflight || run.queue.length || this.ctx.s.appUpdate?.stopped || this.closing) return;
+    this.markMemoryTurns(thread);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
     const timer = setTimeout(() => void this.ctx.runtime.cancel(sid).catch(() => undefined), HIDDEN_TURN_MS);
@@ -653,6 +655,14 @@ export class ChatService {
     } finally {
       this.endHiddenTurn(run, timer);
     }
+  }
+
+  /**
+   * A memory turn is about to run in the thread's session: the agent's title for the session can come from it
+   * ("Appu Memory Summary"), and it lands after the turn, so the thread stops taking the agent's titles from now on.
+   */
+  private markMemoryTurns(thread: Thread): void {
+    if (!thread.memoryTurns) this.ctx.s.threads.update(thread.id, { memoryTurns: true }, false);
   }
 
   /** A hidden turn about the memory is over: the thread takes the message that came meanwhile, if any. */
@@ -1324,7 +1334,7 @@ export class ChatService {
         this.bypassIfNoAuto(threadId, sessionId, op.modeId);
         return;
       case 'title':
-        if (op.title.trim()) threads.update(threadId, { title: op.title.trim().slice(0, 120) }, false);
+        if (op.title.trim() && !thread.memoryTurns) threads.update(threadId, { title: op.title.trim().slice(0, 120) }, false);
         return;
       case 'usage':
         // how full the context is (the composer's ring); only a real window size counts

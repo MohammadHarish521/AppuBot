@@ -5,12 +5,16 @@
  */
 import { ThreadSchema, currentChat, messagePreview, newId, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CoreCtx } from '../context';
 import { notFound } from '../util';
 
 /** The title a thread gets until its first message names it (older versions called it "New chat"). */
 export const DEFAULT_TITLE = NEW_THREAD_TITLE;
 export const isDefaultTitle = isDefaultThreadTitle;
+
+const MEMORY_WORD = /memor/i;
 
 export function autoTitle(text: string): string {
   const t = text.replace(/\s+/g, ' ').trim();
@@ -175,6 +179,27 @@ export class ThreadsService {
   }
 
   /** One thread's messages, a page from the newest backwards (`threads.messages`, for phones on older builds). */
+  /**
+   * Once per computer: titles the agent made from AppuBot's own memory turns before they stopped renaming threads
+   * (`Thread.memoryTurns`), like "Appu Memory Summary". A title about memory that nothing the user wrote in the thread
+   * mentions goes back to "New thread", and the thread stops taking the agent's titles, which would bring it back
+   * when the chat resumes. No thread is hidden or removed.
+   */
+  resetMemoryTitles(): number {
+    const marker = join(this.ctx.paths.dataDir, 'memory-titles-reset');
+    if (existsSync(marker)) return 0;
+    let reset = 0;
+    for (const t of this.store.list()) {
+      if (isDefaultTitle(t.title) || !MEMORY_WORD.test(t.title)) continue;
+      const said = this.messages(t.id, { limit: 1000 }).some((m) => m.role === 'user' && m.parts.some((p) => p.type === 'text' && MEMORY_WORD.test(p.text)));
+      if (said) continue;
+      this.update(t.id, { title: DEFAULT_TITLE, memoryTurns: true }, false);
+      reset++;
+    }
+    writeFileSync(marker, '');
+    return reset;
+  }
+
   messages(id: string, o: { before?: number; limit?: number } = {}): Message[] {
     this.require(id);
     // a cursor that sorts before every message stamped `before`: strictly older ones only

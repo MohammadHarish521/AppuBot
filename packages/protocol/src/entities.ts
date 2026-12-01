@@ -322,6 +322,11 @@ export const ThreadSchema = z.object({
   groupChatId: Id.optional(),
   /** a goal it works toward on its own (`start_goal`) */
   goal: GoalSchema.optional(),
+  /**
+   * AppuBot has asked its agent about the bot's memory here, in turns nobody sees. The agent titles a session from
+   * everything said in it, those prompts too, so its titles for this thread are no longer taken.
+   */
+  memoryTurns: z.boolean().optional(),
   lastMessagePreview: z.string().default(''),
   createdAt: Timestamp,
   updatedAt: Timestamp,

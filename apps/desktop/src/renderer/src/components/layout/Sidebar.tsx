@@ -1,14 +1,13 @@
-import { tn, useT } from '../../lib/i18n';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, threadTitle } from '@appubot/chat-core';
-import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
+import { useT } from '../../lib/i18n';
+import { useMemo, useState } from 'react';
+import { type Bot, type Group, type Thread } from '@appubot/protocol';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
+import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
-import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
-import { rpc } from '../../lib/gateway';
+import { call, deleteBot, openBot, openBotDetails, setPinned } from '../../lib/actions';
 import { shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { SIDEBAR_WIDTH, setState, ui, upsertThreads, useStore } from '../../lib/store';
+import { SIDEBAR_WIDTH, setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -21,6 +20,8 @@ import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../fe
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
+import { BotThreads } from './ThreadList';
+import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 
 /**
@@ -166,10 +167,6 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
   );
 }
 
-/** threads an expanded bot shows at first, and how many more each "Show more" adds */
-const THREADS_SHOWN = 5;
-const THREADS_MORE = 10;
-
 /** A bot: its latest message (from whichever of its threads), an unread dot for any of them, its presence. */
 function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }: {
   bot: Bot; latest: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
@@ -271,125 +268,6 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
       </button>
       <BotRowMenu bot={bot} className="top-1.5 end-1.5" />
     </div>
-  );
-}
-
-/** A thread under its bot: opens on click; right-click for its actions (Rename edits the title in place). */
-function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename, onRenamed }: {
-  t: Thread; rowClass: string; onScreen: boolean; unread: boolean; waiting: boolean;
-  renaming: boolean; onRename: () => void; onRenamed: () => void;
-}) {
-  const tr = useT();
-  const [draft, setDraft] = useState('');
-  const input = useRef<HTMLInputElement>(null);
-  /** the edit ended (saved or cancelled): the blur of the input going away must not save it again */
-  const ended = useRef(false);
-  useEffect(() => {
-    if (!renaming) return;
-    ended.current = false;
-    setDraft(threadTitle(t));
-    requestAnimationFrame(() => input.current?.select());
-  }, [renaming]);
-  const save = () => { if (ended.current) return; ended.current = true; const v = draft; onRenamed(); void renameThread(t.id, v); };
-  const cancel = () => { ended.current = true; onRenamed(); };
-
-  if (renaming) {
-    return (
-      <li className="ms-1.5 flex h-7 w-[calc(100%-6px)] items-center ps-[15px]">
-        <input
-          ref={input}
-          value={draft}
-          maxLength={120}
-          aria-label={tr('sidebar.threadName')}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={save}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Enter') { e.preventDefault(); save(); }
-            else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
-          }}
-          className="ab-pill squircle no-drag h-6 w-full rounded-md bg-surface-2 px-2 text-ui text-fg outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_22%,transparent)]"
-        />
-      </li>
-    );
-  }
-  return (
-    <li
-      className="relative"
-      // right-click opens the thread's actions (the menu button only shows for keyboard focus)
-      onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-thread-actions]')?.click(); }}
-    >
-      <button
-        type="button"
-        aria-current={onScreen || undefined}
-        onClick={() => void openThread(t.id)}
-        title={threadTitle(t)}
-        className={cn(rowClass, onScreen ? 'font-medium text-fg' : unread ? 'text-fg-2 hover:text-fg' : 'text-muted hover:text-fg-2')}
-      >
-        {/* the thread on screen is the one in full ink (unread ones have their dot) */}
-        <span className="min-w-0 flex-1 truncate">{threadTitle(t)}</span>
-        {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-        {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
-        {unread ? <span role="img" aria-label={tr('sidebar.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
-      </button>
-      <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
-        <Menu
-          trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={tr('sidebar.actions', { name: threadTitle(t) })} data-thread-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
-          items={[
-            { label: tr('common.rename'), icon: Pencil, onSelect: onRename },
-            { label: tr('sidebar.newThread'), icon: SquarePen, onSelect: () => void startThread(t.botId) },
-            'separator',
-            { label: tr('sidebar.deleteThread'), icon: Trash2, danger: true, onSelect: () => deleteThread(t.id) },
-          ]}
-        />
-      </span>
-    </li>
-  );
-}
-
-/**
- * An expanded bot's threads under its row, indented: the latest activity first, each
- * with its state, the one on screen in bold; then "Show more" while there are more. Expanding brings
- * the bot's whole list in (the snapshot carries 200 threads in all).
- */
-function BotThreads({ bot }: { bot: Bot }) {
-  const tr = useT();
-  const all = useStore((s) => s.threads);
-  const onScreenId = useStore((s) => s.selectedThreadId);
-  const unread = useStore((s) => s.unread);
-  const pending = useStore((s) => s.pendingPermissions);
-  const threads = useMemo(() => botThreads(all, bot.id), [all, bot.id]);
-  const [shown, setShown] = useState(THREADS_SHOWN);
-  const [renaming, setRenaming] = useState<string | null>(null);
-
-  useEffect(() => {
-    void rpc('threads.list', { botId: bot.id, limit: 200 }).then((l) => upsertThreads(l)).catch(() => undefined);
-  }, [bot.id]);
-
-  // a hairline drops from the bot's avatar (its centre: the row's 8px inset + half the 36px avatar) and the titles
-  // line up with the bot's name (54px in); rows hover inside the line, quieter than the bot row's own fill
-  const ROW = 'no-drag ms-1.5 flex h-7 w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-[21px] text-start text-ui leading-normal outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_3.5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
-  return (
-    <ul className="mt-0.5 mb-2 ms-[26px] flex flex-col border-s border-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" aria-label={tr('nav.botThreads', { name: bot.name })}>
-      {threads.slice(0, shown).map((t) => {
-        const onScreen = t.id === onScreenId;
-        const isUnread = !!unread[t.id];
-        const waiting = t.status === 'waiting' || pending.some((p) => p.threadId === t.id);
-        return (
-          <ThreadRow
-            key={t.id} t={t} rowClass={ROW} onScreen={onScreen} unread={isUnread} waiting={waiting}
-            renaming={renaming === t.id} onRename={() => setRenaming(t.id)} onRenamed={() => setRenaming(null)}
-          />
-        );
-      })}
-      {threads.length > shown ? (
-        <li>
-          <button type="button" onClick={() => setShown((n) => n + THREADS_MORE)} className={cn(ROW, 'text-muted/80 hover:text-fg-2')}>
-            {tn('nav.botThreads.more', Math.min(THREADS_MORE, threads.length - shown))}
-          </button>
-        </li>
-      ) : null}
-    </ul>
   );
 }
 
@@ -556,7 +434,7 @@ export function Sidebar() {
                   bot={r.bot} latest={r.latest} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
                   expanded={expanded.has(r.bot.id)} onToggle={() => toggle(r.bot.id)}
                 />
-                {expanded.has(r.bot.id) ? <BotThreads bot={r.bot} /> : null}
+                <AnimatePresence initial={false}>{expanded.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
               </li>
             ))}
             {groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
