@@ -839,6 +839,8 @@ export default {
   'agents.model.noFavs': 'Burada tutmak için bir modele yıldız ver.',
   'agents.model.none': 'Bu ajan hiçbir model listelemiyor.',
   'agents.model.readFailed': 'Ajanın modelleri okunamadı',
+  'agents.model.default': 'Varsayılan',
+  'agents.model.tryAgain': 'Tekrar dene',
   'agents.custom.readFailed': 'Özel modellerin okunamadı',
   'agents.limits.readFailed': 'Plan sınırları okunamadı',
   'agents.update.action': 'Güncelle',

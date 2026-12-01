@@ -915,6 +915,8 @@ export default {
   'agents.model.noFavs': 'ضع نجمة على نموذج لإبقائه هنا.',
   'agents.model.none': 'لا يُدرج هذا الوكيل أي نماذج.',
   'agents.model.readFailed': 'تعذّرت قراءة نماذج الوكيل',
+  'agents.model.default': 'الافتراضي',
+  'agents.model.tryAgain': 'حاول مرة أخرى',
   'agents.custom.readFailed': 'تعذّرت قراءة نماذجك المخصّصة',
   'agents.limits.readFailed': 'تعذّرت قراءة حدود الخطة',
   'agents.update.action': 'تحديث',

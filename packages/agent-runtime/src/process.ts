@@ -47,8 +47,8 @@ import {
   rpcErrorCode,
   type AuthMethodInfo,
 } from './errors';
-import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig } from './normalize';
-import type { ExtractedConfig } from './normalize';
+import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig, initModelEfforts } from './normalize';
+import type { ExtractedConfig, ModelEfforts } from './normalize';
 import { APPROVAL_MODES, agentModeFor, providerModes, providerSessionMeta } from './providers';
 import { APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, hasPermissionModes, type SessionMode, type SessionModel } from '@appubot/protocol';
 import { TerminalManager } from './terminals';
@@ -537,6 +537,8 @@ export class AgentSession {
     }
     // config options come as a full set: without an effort option the current model has no effort choice
     this.info.efforts = cfg.efforts ?? [];
+    this.info.effortsModelId = cfg.currentModelId ?? this.info.currentModelId;
+    this.noteModelEfforts(cfg.modelEfforts);
     this.effortConfigId = cfg.effortConfigId;
     this.info.currentEffortId = cfg.currentEffortId;
     this.applyFast(cfg);
@@ -552,6 +554,12 @@ export class AgentSession {
         this.info.currentModeId = cfg.currentModeId;
       }
     }
+  }
+
+  /** Levels the agent advertises for its models (in `initialize` and on its model rows), kept beside the session's lists. */
+  private noteModelEfforts(more?: Record<string, ModelEfforts>): void {
+    const all = { ...initModelEfforts(this.init), ...this.info.modelEfforts, ...more };
+    if (Object.keys(all).length) this.info.modelEfforts = all;
   }
 
   private applyFast(cfg: ExtractedConfig): void {
@@ -657,6 +665,8 @@ export class AgentSession {
     }
     if (update.sessionUpdate === 'config_option_update') {
       const cfg = extractConfig(update.configOptions);
+      if (Array.isArray(update.configOptions)) this.info.effortsModelId = cfg.currentModelId ?? this.info.currentModelId;
+      this.noteModelEfforts(cfg.modelEfforts);
       if (cfg.modelConfigId) this.modelConfigId = cfg.modelConfigId;
       if (cfg.modeConfigId) this.modeConfigId = cfg.modeConfigId;
       this.effortConfigId = cfg.effortConfigId;

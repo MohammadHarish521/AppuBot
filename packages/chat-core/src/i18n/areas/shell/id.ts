@@ -820,6 +820,8 @@ export default {
   'agents.model.noFavs': 'Beri bintang pada model untuk menyimpannya di sini.',
   'agents.model.none': 'Agen ini tidak mencantumkan model.',
   'agents.model.readFailed': 'Model agen tidak bisa dibaca',
+  'agents.model.default': 'Bawaan',
+  'agents.model.tryAgain': 'Coba lagi',
   'agents.custom.readFailed': 'Model kustom Anda tidak bisa dibaca',
   'agents.limits.readFailed': 'Batas paket tidak bisa dibaca',
   'agents.update.action': 'Perbarui',

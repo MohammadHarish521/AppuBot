@@ -1,0 +1,101 @@
+/**
+ * Each agent's model catalog: a read opens one session, takes the model list and switches through the models to read
+ * each one's own levels; running chats teach it too; what was read is kept on disk, its levels for that agent version.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Provider, SessionModel } from '@appubot/protocol';
+import type { SessionInfo } from '@appubot/agent-runtime';
+import type { CoreCtx } from '../context';
+import { ModelCatalog } from './modelCatalog';
+
+const lv = (...ids: string[]): SessionModel[] => ids.map((id) => ({ id, name: id }));
+const LEVELS: Record<string, SessionModel[]> = { big: lv('low', 'medium', 'high', 'max'), small: [], mid: lv('low', 'high') };
+const MODELS = [{ id: 'big', name: 'Big' }, { id: 'small', name: 'Small' }, { id: 'mid', name: 'Mid' }];
+
+function setup(opts: { version?: string; failStart?: boolean } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'appubot-catalog-'));
+  const provider = { id: 'agent', name: 'Agent', installed: true, enabled: true, version: opts.version ?? '1.0.0', authStatus: 'authenticated' } as Provider;
+  const sessions = new Map<string, SessionInfo>();
+  const calls = { starts: 0, switches: [] as string[], closed: 0 };
+  const info = (id: string, modelId: string): SessionInfo => ({
+    id, providerId: 'agent', cwd: dir, modes: [], models: MODELS, currentModelId: modelId, efforts: LEVELS[modelId]!, effortsModelId: modelId,
+    ...(modelId === 'big' ? { currentEffortId: 'medium' } : {}),
+  } as unknown as SessionInfo);
+  const runtime = {
+    async createSession() {
+      calls.starts++;
+      if (opts.failStart) throw new Error('Agent: Authentication required');
+      const s = info('s' + calls.starts, 'big');
+      sessions.set(s.id, s);
+      return s;
+    },
+    async setModel(sid: string, modelId: string) { calls.switches.push(modelId); const s = info(sid, modelId); sessions.set(sid, s); return s; },
+    getSession: (sid: string) => sessions.get(sid),
+    async closeSession() { calls.closed++; },
+  };
+  const events: [string, unknown][] = [];
+  const ctx = {
+    s: { providers: { list: () => [provider] }, threads: { list: () => [] } },
+    runtime, paths: { dataDir: dir }, log: { warn() {}, info() {}, error() {} },
+    bus: { emit: (name: string, v: unknown) => events.push([name, v]) },
+  } as unknown as CoreCtx;
+  return { dir, provider, ctx, calls, events, catalog: new ModelCatalog(ctx) };
+}
+
+const dirs: string[] = [];
+afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+describe('model catalog', () => {
+  it("reads every model's own levels in one session, and keeps them for the next launch", async () => {
+    const t = setup();
+    dirs.push(t.dir);
+    await t.catalog.read('agent');
+    const [c] = t.catalog.get(['agent']);
+    expect(t.calls).toMatchObject({ starts: 1, switches: ['small', 'mid'], closed: 1 });
+    expect(c).toMatchObject({ providerId: 'agent', defaultModelId: 'big', refreshing: false });
+    expect(c!.models.map((m) => [m.id, m.efforts?.map((e) => e.id), m.defaultEffort])).toEqual([
+      ['big', ['low', 'medium', 'high', 'max'], 'medium'],
+      ['small', [], undefined],
+      ['mid', ['low', 'high'], undefined],
+    ]);
+    expect(t.events.some(([name]) => name === 'providers.catalog')).toBe(true);
+    const again = new ModelCatalog(t.ctx).get(['agent'])[0]!;
+    expect(again.models.find((m) => m.id === 'mid')?.efforts?.map((e) => e.id)).toEqual(['low', 'high']);
+  });
+
+  it('learns from a running chat: the levels its session reports replace those kept for that model', async () => {
+    const t = setup();
+    dirs.push(t.dir);
+    await t.catalog.read('agent');
+    t.catalog.learn({ providerId: 'agent', effortsModelId: 'mid', efforts: lv('low', 'medium', 'high') });
+    expect(t.catalog.get(['agent'])[0]!.models.find((m) => m.id === 'mid')?.efforts?.map((e) => e.id)).toEqual(['low', 'medium', 'high']);
+  });
+
+  it("drops the levels read from another version of the agent, keeping its models until it's read again", async () => {
+    const t = setup();
+    dirs.push(t.dir);
+    await t.catalog.read('agent');
+    t.provider.version = '2.0.0';
+    const c = t.catalog.get(['agent'])[0]!;
+    expect(c.models.map((m) => m.id)).toEqual(['big', 'small', 'mid']);
+    expect(c.models.every((m) => m.efforts === undefined)).toBe(true);
+  });
+
+  it('says why a read failed, and reads only a stale catalog again unless forced', async () => {
+    const failing = setup({ failStart: true });
+    dirs.push(failing.dir);
+    await failing.catalog.read('agent');
+    expect(failing.catalog.get(['agent'])[0]).toMatchObject({ models: [], error: 'Agent: Authentication required' });
+
+    const t = setup();
+    dirs.push(t.dir);
+    await t.catalog.read('agent');
+    t.catalog.get(['agent'], 'stale');
+    expect(t.calls.starts).toBe(1);
+    t.catalog.get(['agent'], 'force');
+    expect(t.calls.starts).toBe(2);
+  });
+});

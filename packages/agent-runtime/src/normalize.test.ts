@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionUpdate } from '@agentclientprotocol/sdk';
-import { TurnAssembler, bridgeToolName, extractConfig, friendlyToolTitle, mapToolKind } from './normalize';
+import { TurnAssembler, advertisedEfforts, bridgeToolName, extractConfig, friendlyToolTitle, initModelEfforts, mapToolKind } from './normalize';
 import type { TurnOp } from './types';
 
 const text = (t: string): SessionUpdate => ({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: t } });
@@ -357,3 +357,27 @@ describe('rate limits on usage updates', () => {
     expect(feed(a, [{ sessionUpdate: 'usage_update', used: 10, size: 200, _meta: { other: 1 } } as SessionUpdate])).toEqual([{ op: 'usage', used: 10, size: 200 }]);
   });
 });
+
+describe('levels a model advertises up front', () => {
+  it("reads a model's _meta levels and default; none when it says it has none, nothing when it says nothing", () => {
+    expect(advertisedEfforts({ supportsReasoningEffort: true, reasoningEfforts: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High', default: true }] }))
+      .toEqual({ efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'high' });
+    expect(advertisedEfforts({ supportsReasoningEffort: false })).toEqual({ efforts: [] });
+    expect(advertisedEfforts({})).toBeUndefined();
+    expect(advertisedEfforts(undefined)).toBeUndefined();
+  });
+
+  it("takes every model's levels from initialize's modelState", () => {
+    const init = { _meta: { modelState: { availableModels: [
+      { modelId: 'grok-4.5', _meta: { reasoningEfforts: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High', default: true }] } },
+      { modelId: 'grok-fast', _meta: { supportsReasoningEffort: false } },
+      { modelId: 'grok-x' },
+    ] } } };
+    expect(initModelEfforts(init)).toEqual({
+      'grok-4.5': { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'high' },
+      'grok-fast': { efforts: [] },
+    });
+    expect(initModelEfforts(undefined)).toEqual({});
+  });
+});
+

@@ -142,9 +142,47 @@ export function toolCallContentToToolContent(c: ToolCallContent): ToolContent | 
   }
 }
 
+/** A model's reasoning-effort levels and default as its agent advertises them up front. */
+export interface ModelEfforts { efforts: SessionModel[]; defaultEffort?: string }
+
+/**
+ * The levels a model advertises in its `_meta` (Grok's shape: `supportsReasoningEffort`, `reasoningEfforts[]` with
+ * `value`, `label` and `default`). No levels when it says it has none; undefined when it says nothing.
+ */
+export function advertisedEfforts(meta: unknown): ModelEfforts | undefined {
+  if (!meta || typeof meta !== 'object') return undefined;
+  const m = meta as Record<string, unknown>;
+  if (m.supportsReasoningEffort === false) return { efforts: [] };
+  if (!Array.isArray(m.reasoningEfforts)) return undefined;
+  let defaultEffort: string | undefined;
+  const efforts: SessionModel[] = [];
+  for (const level of m.reasoningEfforts) {
+    if (!level || typeof level !== 'object') continue;
+    const l = level as Record<string, unknown>;
+    const id = typeof l.value === 'string' ? l.value : typeof l.id === 'string' ? l.id : undefined;
+    if (!id) continue;
+    efforts.push({ id, name: typeof l.label === 'string' ? l.label : id, ...(typeof l.description === 'string' && l.description ? { description: l.description } : {}) });
+    if (l.default === true) defaultEffort = id;
+  }
+  return { efforts, ...(defaultEffort ? { defaultEffort } : {}) };
+}
+
+/** Every model's advertised levels in an `initialize` response (Grok sends them in `_meta.modelState.availableModels`). */
+export function initModelEfforts(init: { _meta?: unknown } | undefined): Record<string, ModelEfforts> {
+  const out: Record<string, ModelEfforts> = {};
+  const state = (init?._meta as { modelState?: { availableModels?: unknown } } | undefined)?.modelState;
+  if (!Array.isArray(state?.availableModels)) return out;
+  for (const model of state.availableModels) {
+    const m = model as { modelId?: unknown; _meta?: unknown } | null;
+    const levels = typeof m?.modelId === 'string' ? advertisedEfforts(m._meta) : undefined;
+    if (levels && typeof m?.modelId === 'string') out[m.modelId] = levels;
+  }
+  return out;
+}
+
 /** Flatten (possibly grouped) select options. */
-function flattenSelectOptions(options: unknown): { value: string; name: string; description?: string }[] {
-  const out: { value: string; name: string; description?: string }[] = [];
+function flattenSelectOptions(options: unknown): { value: string; name: string; description?: string; meta?: unknown }[] {
+  const out: { value: string; name: string; description?: string; meta?: unknown }[] = [];
   if (!Array.isArray(options)) return out;
   for (const o of options) {
     if (!o || typeof o !== 'object') continue;
@@ -156,6 +194,7 @@ function flattenSelectOptions(options: unknown): { value: string; name: string; 
         value: rec.value,
         name: typeof rec.name === 'string' ? rec.name : rec.value,
         ...(typeof rec.description === 'string' && rec.description ? { description: rec.description } : {}),
+        ...(rec._meta ? { meta: rec._meta } : {}),
       });
     }
   }
@@ -169,6 +208,8 @@ export interface ExtractedConfig {
   efforts?: SessionModel[];
   currentEffortId?: string;
   effortConfigId?: string;
+  /** levels the model rows advertise in their own `_meta`, by model */
+  modelEfforts?: Record<string, ModelEfforts>;
   modes?: SessionMode[];
   currentModeId?: string;
   modeConfigId?: string;
@@ -210,7 +251,8 @@ export function extractConfig(configOptions: SessionConfigOption[] | null | unde
     const isMode = category === 'mode' || (!category && id === 'mode');
     const isEffort = category === 'thought_level';
     if (!isModel && !isMode && !isEffort) continue;
-    const items = flattenSelectOptions(o.options).map((x) => ({
+    const flat = flattenSelectOptions(o.options);
+    const items = flat.map((x) => ({
       id: x.value,
       name: x.name,
       ...(x.description ? { description: x.description } : {}),
@@ -219,6 +261,10 @@ export function extractConfig(configOptions: SessionConfigOption[] | null | unde
     if (isModel && !result.models) {
       // rows the agent couldn't name (Claude Code's older versions from AppuBot's lineup) get a readable one
       result.models = tidyModels(items);
+      for (const x of flat) {
+        const levels = advertisedEfforts(x.meta);
+        if (levels) (result.modelEfforts ??= {})[x.value] = levels;
+      }
       result.modelConfigId = id;
       if (current) result.currentModelId = current;
     } else if (isEffort && !result.efforts) {

@@ -6,6 +6,7 @@ import type { Part, ProviderAuth, SessionMode, SessionModel, SlashCommand, Permi
 import type { z } from 'zod';
 import type { AuthMethodInfo } from './errors';
 import type { ElicitationAnswer, ElicitationAsk } from './elicitation';
+import type { ModelEfforts } from './normalize';
 
 export type PermissionOption = z.infer<typeof PermissionOptionSchema>;
 
@@ -93,6 +94,10 @@ export interface SessionInfo {
   /** the current model's reasoning efforts (none when it has no such choice) */
   efforts: SessionModel[];
   currentEffortId?: string;
+  /** the model `efforts` was reported for (the agent's latest full set of options came while it was current) */
+  effortsModelId?: string;
+  /** each model's levels as the agent advertises them up front (Grok), by model */
+  modelEfforts?: Record<string, ModelEfforts>;
   /** the current model offers fast mode (Claude Code's `fast` option) */
   fastAvailable: boolean;
   fastEnabled: boolean;

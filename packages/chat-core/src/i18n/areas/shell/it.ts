@@ -839,6 +839,8 @@ export default {
   'agents.model.noFavs': 'Metti una stella a un modello per tenerlo qui.',
   'agents.model.none': 'Questo agente non elenca modelli.',
   'agents.model.readFailed': 'Impossibile leggere i modelli dell’agente',
+  'agents.model.default': 'Predefinito',
+  'agents.model.tryAgain': 'Riprova',
   'agents.custom.readFailed': 'Impossibile leggere i tuoi modelli personalizzati',
   'agents.limits.readFailed': 'Impossibile leggere i limiti del piano',
   'agents.update.action': 'Aggiorna',

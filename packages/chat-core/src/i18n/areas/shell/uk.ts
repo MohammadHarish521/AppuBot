@@ -877,6 +877,8 @@ export default {
   'agents.model.noFavs': 'Позначте модель зірочкою, щоб вона була тут.',
   'agents.model.none': 'У цього агента немає моделей.',
   'agents.model.readFailed': 'Не вдалося прочитати моделі агента',
+  'agents.model.default': 'Типово',
+  'agents.model.tryAgain': 'Спробувати ще раз',
   'agents.custom.readFailed': 'Не вдалося прочитати ваші власні моделі',
   'agents.limits.readFailed': 'Не вдалося прочитати ліміти тарифу',
   'agents.update.action': 'Оновити',

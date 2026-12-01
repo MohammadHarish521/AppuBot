@@ -5,7 +5,7 @@
  * one, earlier) last reported for the same agent and model stand in, so the picker keeps its slider instead of
  * "Set by the model". A model that has never reported any (Haiku has none) still shows none.
  */
-import { effortSteps, type EffortSteps, type Thread } from '@appubot/protocol';
+import { catalogEffortSteps, effortSteps, type EffortSteps, type Thread } from '@appubot/protocol';
 import { en, t, type MessageKey } from './i18n';
 
 type EffortList = Thread['efforts'];
@@ -44,6 +44,12 @@ export function effortText<L extends { id: string; name: string }>(l: L): L {
 /** `effortSteps` with its levels named in the app's language (`effortText`). */
 export function shownEffortSteps(...args: Parameters<typeof effortSteps>): EffortSteps {
   const steps = effortSteps(...args);
+  return { ...steps, levels: steps.levels.map(effortText) };
+}
+
+/** `catalogEffortSteps` (a model's levels as its agent's catalog has them) with its levels named in the app's language. */
+export function shownCatalogSteps(...args: Parameters<typeof catalogEffortSteps>): EffortSteps {
+  const steps = catalogEffortSteps(...args);
   return { ...steps, levels: steps.levels.map(effortText) };
 }
 

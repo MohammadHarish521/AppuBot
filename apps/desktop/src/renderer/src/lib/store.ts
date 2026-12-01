@@ -2,7 +2,7 @@ import { loadMacRemembered, type RememberedMap } from './rememberedData';
 import { create } from 'zustand';
 import type {
   AppsStatus, Bot, Channel, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, NotificationAccess, PairingInfo,
-  PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, ProviderLimits, Group, GroupMessage,
+  PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, ProviderLimits, Group, GroupMessage, AgentCatalog,
 } from '@appubot/protocol';
 import { currentChat, currentGroupChat } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
@@ -156,6 +156,8 @@ export interface AppState {
   limits: ProviderLimits[];
   /** the computer reads plan limits (one that predates them sends none in the snapshot) */
   limitsSupported: boolean;
+  /** each agent's models with their effort levels, by agent (`providers.catalog`; features/providers/useChoices.ts) */
+  catalogs: Record<string, AgentCatalog>;
   /** screens' last answers from this computer (lib/remembered.ts), shown at once while they ask again */
   remembered: RememberedMap;
 
@@ -302,7 +304,7 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
 const initial: AppState = {
   conn: 'idle', hydrated: false,
   bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [],
-  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, remembered: loadMacRemembered(),
+  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: {}, unread: loadUnread(),

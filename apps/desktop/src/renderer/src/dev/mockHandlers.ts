@@ -21,6 +21,7 @@ import { createCharacterHandlers } from './mockCharacters';
 import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
+import { mockCatalogs } from './mockCatalog';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
@@ -320,6 +321,7 @@ export function createHandlers(g: MockGateway): Handlers {
     /* ---------- providers ---------- */
     'providers.list': () => g.db.providers,
     'providers.choices': (p) => (p.id === 'codex' ? { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 mini' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: [] } : { models: [], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: MODES }),
+    'providers.catalog': (p) => ({ catalogs: mockCatalogs(g.db.providers, p?.ids) }),
     'providers.refresh': () => {
       const now = Date.now();
       g.db.providers = g.db.providers.map((p) => (p.auth ? { ...p, auth: { ...p.auth, checkedAt: now } } : p));

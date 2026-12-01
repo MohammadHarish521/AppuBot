@@ -839,6 +839,8 @@ export default {
   'agents.model.noFavs': 'Geef een model een ster om het hier te houden.',
   'agents.model.none': 'Deze agent heeft geen modellen.',
   'agents.model.readFailed': 'De modellen van de agent konden niet worden gelezen',
+  'agents.model.default': 'Standaard',
+  'agents.model.tryAgain': 'Opnieuw proberen',
   'agents.custom.readFailed': 'Je eigen modellen konden niet worden gelezen',
   'agents.limits.readFailed': 'De limieten van het abonnement konden niet worden gelezen',
   'agents.update.action': 'Bijwerken',

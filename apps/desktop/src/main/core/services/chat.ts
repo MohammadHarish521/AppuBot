@@ -1267,6 +1267,7 @@ export class ChatService {
   }
 
   private onSessionState(info: SessionInfo): void {
+    this.ctx.s.providers.catalog.learn(info);
     if (info.state !== 'closed' && info.state !== 'error') return;
     const threadId = this.sessionToThread.get(info.id);
     if (!threadId) return;

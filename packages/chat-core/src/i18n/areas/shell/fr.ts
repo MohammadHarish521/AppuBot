@@ -839,6 +839,8 @@ export default {
   'agents.model.noFavs': 'Ajoutez une étoile à un modèle pour le garder ici.',
   'agents.model.none': 'Cet agent ne liste aucun modèle.',
   'agents.model.readFailed': 'Impossible de lire les modèles de l’agent',
+  'agents.model.default': 'Par défaut',
+  'agents.model.tryAgain': 'Réessayer',
   'agents.custom.readFailed': 'Impossible de lire vos modèles personnalisés',
   'agents.limits.readFailed': 'Impossible de lire les limites de l’offre',
   'agents.update.action': 'Mettre à jour',

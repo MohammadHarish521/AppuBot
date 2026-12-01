@@ -79,16 +79,18 @@ export interface EffortSteps {
 /**
  * The stops and default of an agent's model. `reported`: the levels the agent reported for this model (empty when it
  * hasn't, or when the model has none). `fromModel` false: `reported` may be another model's (an agent's latest
- * chat), so the known levels of this one win.
+ * chat), so the known levels of this one win. `reportedDefault`: the model's default as the agent said.
  */
-export function effortSteps(providerId: string, modelId: string | undefined, reported: readonly EffortLevel[], fromModel = true): EffortSteps {
+export function effortSteps(providerId: string, modelId: string | undefined, reported: readonly EffortLevel[], fromModel = true, reportedDefault?: string): EffortSteps {
   const known = knownLadder(providerId, modelId);
   const useReported = reported.length > 0 && (fromModel || !known);
   const agentDefault = useReported && reported.some((l) => l.id === AGENT_DEFAULT_EFFORT);
   let levels: EffortLevel[] = useReported
     ? ordered(reported.filter((l) => l.id !== AGENT_DEFAULT_EFFORT).map((l) => ({ ...l, name: effortName(l.id, l.name) })))
     : (known?.ids ?? []).map((id) => ({ id, name: effortName(id) }));
-  const knownDefault = known && levels.some((l) => l.id === known.defaultId) ? known.defaultId : undefined;
+  // the model's default as its agent said, else as known here
+  const knownDefault = reportedDefault && reportedDefault !== AGENT_DEFAULT_EFFORT && levels.some((l) => l.id === reportedDefault) ? reportedDefault
+    : known && levels.some((l) => l.id === known.defaultId) ? known.defaultId : undefined;
   if (!knownDefault && agentDefault && levels.length >= 2) {
     const own = reported.find((l) => l.id === AGENT_DEFAULT_EFFORT)!;
     levels = [{ ...own, name: effortName(own.id, own.name) }, ...levels];

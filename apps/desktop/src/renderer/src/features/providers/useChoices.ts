@@ -1,56 +1,64 @@
-// An agent's models, reasoning efforts and permission modes, for the pickers (ModelPicker, PermissionPicker). Agents
-// only list their models in a session: the choices are what that agent's latest chat reported (protocol
-// `agentChoices`), else what the Mac reads from a short session of the agent's own (`providers.choices`, asked once
-// per agent while the app runs).
-import { useEffect, useMemo, useState } from 'react';
-import { agentChoices, offeredModels, type MethodResult } from '@appubot/protocol';
+/**
+ * Each agent's model catalog for the pickers (protocol `modelCatalog.ts`): its models, each with its own effort levels
+ * and default, as the computer keeps them (main `modelCatalog.ts`). Asked for when a picker opens: the computer answers
+ * with what it has and reads again from any agent whose catalog is over five minutes old; those reads come back as
+ * `providers.catalog` events. A chat's own lists (what its running agent reports) still win for that chat.
+ */
+import { useEffect } from 'react';
+import { catalogModel, offeredModels, type AgentCatalog, type SessionModel } from '@appubot/protocol';
 import { call } from '../../lib/actions';
-import { useStore } from '../../lib/store';
+import { getState, setState, useStore } from '../../lib/store';
 import { t } from '../../lib/i18n';
 
-export type Choices = MethodResult<'providers.choices'>;
-const asked = new Map<string, Promise<Choices | undefined>>();
-/** what `providers.choices` answered, per agent (the favourites name models of agents not on screen) */
-export const fetchedChoices = new Map<string, Choices>();
+let lastAsk = 0;
+/** a stale read is asked at most this often from the window (the computer keeps its own five minutes) */
+const STALE_ASK_MS = 30_000;
 
-/** Forget the lists read for these agents (their models changed: OpenCode's custom models), so pickers ask again. */
-export function forgetChoices(match: (providerId: string) => boolean): void {
-  for (const id of [...asked.keys()]) if (match(id)) asked.delete(id);
-  for (const id of [...fetchedChoices.keys()]) if (match(id)) fetchedChoices.delete(id);
+/** Put catalogs the computer sent into the store (an answer, or a `providers.catalog` event). */
+function noteCatalogs(list: readonly AgentCatalog[]): void {
+  setState((s) => ({ catalogs: { ...s.catalogs, ...Object.fromEntries(list.map((c) => [c.providerId, c])) } }));
 }
 
-/** Ask the Mac for these agents' lists now (it answers from its saved copy at once), so their tabs open without a wait. */
-export function prefetchChoices(ids: readonly string[]): void {
-  for (const id of ids) {
-    if (!id || asked.has(id)) continue;
-    const p = call('providers.choices', { id }, { timeoutMs: 60_000 });
-    asked.set(id, p);
-    void p.then((v) => { if (v?.models.length) fetchedChoices.set(id, v); else asked.delete(id); });
-  }
+/** Ask for the catalogs (every agent's, or these); `stale` reads again what's over five minutes old, `force` all of them. */
+export function refreshCatalog(mode: 'stale' | 'force' = 'stale', ids?: string[]): Promise<void> {
+  if (mode === 'stale' && !ids && Date.now() - lastAsk < STALE_ASK_MS) return Promise.resolve();
+  if (!ids) lastAsk = Date.now();
+  return call('providers.catalog', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 30_000, ...(mode === 'force' ? { errorTitle: t('agents.model.readFailed') } : {}) })
+    .then((res) => { if (res) noteCatalogs(res.catalogs); });
 }
 
-/** `enabled: false` reads only what the chats reported and never asks the Mac (a chat that has its own lists). */
-export function useChoices(providerId: string, enabled = true): Choices & { loading: boolean } {
-  const threads = useStore((s) => s.threads);
-  const local = useMemo(() => agentChoices(threads, providerId), [threads, providerId]);
-  const [fetched, setFetched] = useState<{ id: string; v?: Choices } | null>(null);
-  const need = enabled && !local.models.length && !!providerId;
+/** An agent's catalog as the store has it (asked for once when none is there yet). */
+export function useCatalog(providerId: string): AgentCatalog | undefined {
+  const c = useStore((s) => s.catalogs[providerId]);
+  const connected = useStore((s) => s.conn === 'connected');
   useEffect(() => {
-    if (!need) return;
-    let live = true;
-    let p = asked.get(providerId);
-    if (!p) {
-      p = call('providers.choices', { id: providerId }, { errorTitle: t('agents.model.readFailed'), timeoutMs: 60_000 });
-      asked.set(providerId, p);
-      void p.then((v) => { if (v?.models.length) fetchedChoices.set(providerId, v); else asked.delete(providerId); });
-    }
-    void p.then((v) => { if (live) setFetched({ id: providerId, v }); });
-    return () => { live = false; };
-  }, [need, providerId]);
-  if (!need) return { ...local, loading: false };
-  // a list already read this run shows at once (the fetch above only refreshes it)
-  const v = fetched?.id === providerId ? fetched.v : fetchedChoices.get(providerId);
-  // AppuBot AI's lists are narrowed to Sonnet and Haiku, also from an older computer or a list kept from before
-  if (v?.models.length && fetched?.id !== providerId) return { models: offeredModels(providerId, v.models), efforts: v.efforts.length ? v.efforts : local.efforts, modes: v.modes ?? [], loading: false };
-  return { models: offeredModels(providerId, v?.models ?? []), efforts: v?.efforts.length ? v.efforts : local.efforts, modes: v?.modes ?? [], loading: fetched?.id !== providerId };
+    if (providerId && connected && !getState().catalogs[providerId]) void refreshCatalog('stale', [providerId]);
+  }, [providerId, connected]);
+  return c;
+}
+
+/** The models to offer for an agent: its catalog's (AppuBot AI's narrowed to what its credit pays for). */
+export function catalogModels(providerId: string, c: AgentCatalog | undefined): SessionModel[] {
+  return offeredModels(providerId, c?.models ?? []);
+}
+
+/** A model's name in an agent's catalog, if it lists it. */
+export function catalogModelName(providerId: string, modelId: string): string | undefined {
+  return getState().catalogs[providerId]?.models.find((m) => m.id === modelId)?.name;
+}
+
+/**
+ * An agent's models, the levels of its default model and its permission modes, for pickers without a chat of their own
+ * (PermissionPicker). `enabled: false`: nothing is asked.
+ */
+export function useChoices(providerId: string, enabled = true): { models: SessionModel[]; efforts: SessionModel[]; modes: SessionModel[]; loading: boolean } {
+  const c = useCatalog(enabled ? providerId : '');
+  if (!enabled) return { models: [], efforts: [], modes: [], loading: false };
+  return { models: catalogModels(providerId, c), efforts: catalogModel(c, '')?.efforts ?? [], modes: c?.modes ?? [], loading: !c || (c.refreshing && !c.models.length) };
+}
+
+/** Forget the catalogs of these agents (their models changed: OpenCode's custom models), and read them again. */
+export function forgetChoices(match: (providerId: string) => boolean): void {
+  const ids = Object.keys(getState().catalogs).filter(match);
+  if (ids.length) void refreshCatalog('force', ids);
 }

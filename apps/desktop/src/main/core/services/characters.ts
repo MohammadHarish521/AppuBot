@@ -4,7 +4,7 @@
  * with the user's own agent.
  *
  * Generating runs on the user's own subscription (Claude Code, Codex…): a hidden one-off session of that agent in an
- * empty folder of its own, like the model pickers' probe (providers.ts `readChoices`): no MCP bridge, no files, and
+ * empty folder of its own, like the model catalog's read (modelCatalog.ts `read`): no MCP bridge, no files, and
  * whatever tool it asks for is refused (ChatService refuses permission requests from sessions that aren't a chat's).
  * Its text comes back through `ChatService.listenSession` (never a thread, never an event), is read by chat-core's
  * `parseCharacterReply`, asked again (twice at most) when nothing in it was usable, and the session is closed. 90 s at

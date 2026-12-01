@@ -877,6 +877,8 @@ export default {
   'agents.model.noFavs': 'Отметьте модель звёздочкой, чтобы она была здесь.',
   'agents.model.none': 'У этого агента нет моделей.',
   'agents.model.readFailed': 'Не удалось прочитать модели агента',
+  'agents.model.default': 'По умолчанию',
+  'agents.model.tryAgain': 'Повторить',
   'agents.custom.readFailed': 'Не удалось прочитать ваши собственные модели',
   'agents.limits.readFailed': 'Не удалось прочитать лимиты тарифа',
   'agents.update.action': 'Обновить',

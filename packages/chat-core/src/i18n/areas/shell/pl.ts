@@ -877,6 +877,8 @@ export default {
   'agents.model.noFavs': 'Oznacz model gwiazdką, aby go tu trzymać.',
   'agents.model.none': 'Ten agent nie ma żadnych modeli.',
   'agents.model.readFailed': 'Nie udało się odczytać modeli agenta',
+  'agents.model.default': 'Domyślny',
+  'agents.model.tryAgain': 'Spróbuj ponownie',
   'agents.custom.readFailed': 'Nie udało się odczytać twoich własnych modeli',
   'agents.limits.readFailed': 'Nie udało się odczytać limitów planu',
   'agents.update.action': 'Aktualizuj',

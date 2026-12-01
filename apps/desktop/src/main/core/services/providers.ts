@@ -6,10 +6,11 @@
 import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
-import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, type SessionInfo, withBuiltinLogins } from '@appubot/agent-runtime';
+import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, isFreeAgent, PROFILE_HOME_ENV, catalogModel, ProviderSchema, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
+import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { findProfiles, profileSlug } from './providerProfiles';
+import { ModelCatalog } from './modelCatalog';
 import { quietInstall } from './cloudInstall';
 import { installFreeAgent } from './freeAgentInstall';
 import { installNativeAgent, installRoute, type InstallRoute } from './nativeInstall';
@@ -25,13 +26,6 @@ const NO_CAPS = { loadSession: false, image: false, audio: false, embeddedContex
 /** How often, and how long, a login started from AppuBot is watched for. */
 const LOGIN_POLL_MS = 3000;
 const LOGIN_WATCH_MS = 5 * 60_000;
-/** how long models read from a session of the agent's own are reused */
-const CHOICES_TTL_MS = 6 * 60 * 60_000;
-/** what a kept list was read with: lists from before (Claude Code without the older versions) are read again */
-const CHOICES_VERSION = 3;
-const CHOICES_TIMEOUT_MS = 45_000;
-/** how long OpenCode's full model list may take after its session starts */
-const OPENCODE_MODELS_WAIT_MS = 6000;
 
 const real = (p: string): string => {
   try { return realpathSync(p); } catch { return resolve(p); }
@@ -47,11 +41,8 @@ export class ProvidersService {
   private detecting: Promise<void> | null = null;
   /** logins being watched, by provider id: stop() */
   private watches = new Map<string, () => void>();
-  /** models and efforts read from a short session of the agent's own, by provider id */
-  private choicesCache = new Map<string, { at: number; value: Promise<MethodResult<'providers.choices'>> }>();
-  /** the last lists read per agent, kept on disk (`provider-choices.json`) so the pickers have them at once, even after a restart */
-  private saved: Record<string, { at: number; v?: number } & MethodResult<'providers.choices'>> | null = null;
-  private warmTimer: ReturnType<typeof setTimeout> | null = null;
+  /** each agent's models with their effort levels (`modelCatalog.ts`) */
+  readonly catalog: ModelCatalog;
   /** keys saved for agents' logins (API keys), by login scope (`LoginsService`: `''` the computer's own `agent-keys.json`, a team member's their own), provider id and variable */
   private keys = new Map<string, Record<string, Record<string, string>>>();
   /** the CLI's own login as seen with a team member's logins (`own` mode), by scope and provider id; the computer's own is the runtime's status */
@@ -66,7 +57,9 @@ export class ProvidersService {
   /** npm is on this computer's PATH (read at each refresh): an npm-only install line can run */
   private npm = true;
 
-  constructor(private ctx: CoreCtx) {}
+  constructor(private ctx: CoreCtx) {
+    this.catalog = new ModelCatalog(ctx);
+  }
 
   /** Push custom specs into the runtime (and, on an AppuBot Cloud computer with included credit, the AppuBot AI agent: `CreditService.spec`). */
   applyCustom(): void {
@@ -210,128 +203,28 @@ export class ProvidersService {
     return { authStatus: 'authenticated', auth: { state: 'logged_in', account: by, checkedAt: st.auth?.checkedAt ?? Date.now() } };
   }
 
-  /** Drop an agent's kept model lists (its models changed: custom endpoints); the next picker reads them again. */
+  /** Drop an agent's model catalog (its models changed: custom endpoints); the next picker reads it again. */
   forgetChoices(id: string): void {
-    this.choicesCache.delete(id);
-    const saved = this.savedChoices();
-    if (!saved[id]) return;
-    const { [id]: _gone, ...rest } = saved;
-    this.saved = rest;
-    try { writeFileSync(this.choicesFile(), JSON.stringify(rest)); } catch (e) { this.ctx.log.warn('providers: could not save model lists', errMsg(e)); }
+    this.catalog.forget(id);
   }
 
   /**
-   * What the model and effort pickers offer for an agent: its latest chat's lists, else a session of its own opened in
-   * an empty folder just to read them, then closed (agents only list models in a session). Reused for a while; on
-   * failure, no models (the agent's own default) and no efforts.
+   * The lists an older phone's pickers ask for (`providers.choices`): the agent's catalog (`catalog`), read first when it
+   * was never read, with the levels of its default model.
    */
   async choices(id: string): Promise<MethodResult<'providers.choices'>> {
-    const lists = await this.readKnownChoices(id);
-    // the permission choices as AppuBot offers them now (a list read before an agent had AppuBot's approvals has its own);
-    // AppuBot AI (the launch bonus) lists Sonnet and Haiku only, also from a list kept from before
-    // and a free model OpenCode's server has retired is gone from a list kept from before it was learnt (freeModels.ts)
-    const models = id === APPUBOT_AI_PROVIDER_ID ? lists.models.filter((m) => creditModelAllowed(m.id)) : withoutRetired(lists.models);
-    return { ...lists, models, modes: providerModes(id, lists.modes) };
+    let [c] = this.catalog.get([id], 'stale');
+    if (c && !c.models.length) { await this.catalog.read(id); [c] = this.catalog.get([id]); }
+    const model = catalogModel(c, '');
+    return { models: (c?.models ?? []).map(({ id: mid, name, description }) => ({ id: mid, name, ...(description ? { description } : {}) })), efforts: model?.efforts ?? [], modes: c?.modes ?? providerModes(id, []) };
   }
 
-  private readKnownChoices(id: string): Promise<MethodResult<'providers.choices'>> {
-    const known = agentChoices(this.ctx.s.threads.list({ limit: 10_000 }), id);
-    if (known.models.length) return Promise.resolve(known);
-    const hit = this.choicesCache.get(id);
-    if (hit && Date.now() - hit.at < CHOICES_TTL_MS) return hit.value;
-    // what was read before (this run or an earlier one) answers at once; an old list is read again behind it
-    const kept = this.savedChoices()[id];
-    if (kept?.models.length) {
-      if (Date.now() - kept.at >= CHOICES_TTL_MS && !hit) void this.refreshChoices(id);
-      const { at: _at, v: _v, ...lists } = kept;
-      return Promise.resolve(lists);
-    }
-    return this.refreshChoices(id);
-  }
-
-  /** Read an agent's lists from a session of its own, and keep them (in memory and on disk). */
-  private refreshChoices(id: string): Promise<MethodResult<'providers.choices'>> {
-    const value = this.readChoices(id).then((v) => {
-      if (v.models.length) this.saveChoices(id, v);
-      return v;
-    }).catch((e) => {
-      this.ctx.log.warn(`providers: could not read ${id}'s models`, errMsg(e));
-      this.choicesCache.delete(id);
-      return { models: [], efforts: [], modes: [] };
-    });
-    this.choicesCache.set(id, { at: Date.now(), value });
-    return value;
-  }
-
-  private choicesFile(): string { return join(this.ctx.paths.dataDir, 'provider-choices.json'); }
-
-  private savedChoices(): NonNullable<ProvidersService['saved']> {
-    if (!this.saved) {
-      try { this.saved = JSON.parse(readFileSync(this.choicesFile(), 'utf8')) as NonNullable<ProvidersService['saved']>; } catch { this.saved = {}; }
-      this.saved = Object.fromEntries(Object.entries(this.saved!).filter(([, e]) => e.v === CHOICES_VERSION));
-    }
-    return this.saved!;
-  }
-
-  private saveChoices(id: string, v: MethodResult<'providers.choices'>): void {
-    const all = { ...this.savedChoices(), [id]: { at: Date.now(), v: CHOICES_VERSION, ...v } };
-    this.saved = all;
-    try { writeFileSync(this.choicesFile(), JSON.stringify(all)); } catch (e) { this.ctx.log.warn('providers: could not save model lists', errMsg(e)); }
-  }
-
-  /**
-   * A little after launch, read the lists of every installed agent that has none yet (or only old ones), one at a
-   * time, so the pickers show them at once rather than "Loading models…".
-   */
   warmChoices(delayMs = 20_000): void {
-    if (this.warmTimer) return;
-    this.warmTimer = setTimeout(() => {
-      this.warmTimer = null;
-      void (async () => {
-        const threads = this.ctx.s.threads.list({ limit: 10_000 });
-        for (const p of this.list().filter((x) => x.installed && x.enabled)) {
-          if (agentChoices(threads, p.id).models.length) continue;
-          const kept = this.savedChoices()[p.id];
-          if (kept?.models.length && Date.now() - kept.at < CHOICES_TTL_MS) continue;
-          await this.refreshChoices(p.id).catch(() => undefined);
-        }
-      })();
-    }, delayMs);
-    this.warmTimer.unref?.();
+    this.catalog.warm(delayMs);
   }
 
   stopWarm(): void {
-    if (this.warmTimer) clearTimeout(this.warmTimer);
-    this.warmTimer = null;
-  }
-
-  private async readChoices(id: string): Promise<MethodResult<'providers.choices'>> {
-    const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
-    mkdirSync(cwd, { recursive: true });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const info = await Promise.race([
-      this.ctx.runtime.createSession({ providerId: id, cwd }),
-      new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('the agent took too long to start')), CHOICES_TIMEOUT_MS); }),
-    ]).finally(() => clearTimeout(timer));
-    const read = providerBase(id) === 'opencode' ? await this.fullModelList(info) : info;
-    void this.ctx.runtime.closeSession(info.id).catch(() => undefined);
-    return { models: read.models, efforts: read.efforts, modes: providerModes(id, read.modes) };
-  }
-
-  /**
-   * OpenCode answers a new session with the models it knows at once and sends the rest (custom model endpoints,
-   * Ollama and LM Studio it found) moments later as a config update: wait for that list, briefly.
-   */
-  private async fullModelList(info: SessionInfo): Promise<SessionInfo> {
-    const until = Date.now() + OPENCODE_MODELS_WAIT_MS;
-    const first = JSON.stringify(info.models.map((m) => m.id));
-    while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, 200));
-      const now = this.ctx.runtime.getSession(info.id);
-      if (!now) break;
-      if (JSON.stringify(now.models.map((m) => m.id)) !== first) return now;
-    }
-    return this.ctx.runtime.getSession(info.id) ?? info;
+    this.catalog.stopWarm();
   }
 
   /** `scope`: a team member's own view (their keys and sign-ins) on a team's computer set to each person's own logins */
@@ -396,18 +289,13 @@ export class ProvidersService {
     return unchecked.length ? this.refresh(ids) : this.list();
   }
 
-  /** A short session of the agent's own (see `readChoices`): the runtime marks it signed in when it starts, out when it asks for a login. A scope's check is its own login state instead. */
+  /** A short session of the agent's own (the catalog's read, `ModelCatalog.read`): the runtime marks it signed in when it starts, out when it asks for a login. A scope's check is its own login state instead. */
   private async checkSignIn(id: string, scope = ''): Promise<boolean> {
     if (scope) { const a = await this.ctx.runtime.loginState(id, this.ctx.s.logins.loginEnv(scope)).catch(() => undefined); return a?.state === 'logged_in'; }
-    this.choicesCache.delete(id);
-    try {
-      const lists = await this.readChoices(id);
-      if (lists.models.length) this.saveChoices(id, lists);
-      return true;
-    } catch (e) {
-      this.ctx.log.info(`providers: ${id} did not start a session`, errMsg(e));
-      return false;
-    }
+    await this.catalog.read(id);
+    const error = this.catalog.get([id])[0]?.error;
+    if (error) this.ctx.log.info(`providers: ${id} did not start a session`, error);
+    return !error;
   }
 
   private setStatus(st: ProviderStatus): void {

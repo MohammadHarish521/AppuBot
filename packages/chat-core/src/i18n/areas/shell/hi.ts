@@ -839,6 +839,8 @@ export default {
   'agents.model.noFavs': 'किसी मॉडल को यहाँ रखने के लिए उसे स्टार करें।',
   'agents.model.none': 'यह एजेंट कोई मॉडल नहीं बताता।',
   'agents.model.readFailed': 'एजेंट के मॉडल पढ़े नहीं जा सके',
+  'agents.model.default': 'डिफ़ॉल्ट',
+  'agents.model.tryAgain': 'फिर से कोशिश करें',
   'agents.custom.readFailed': 'आपके कस्टम मॉडल पढ़े नहीं जा सके',
   'agents.limits.readFailed': 'प्लान की सीमाएँ पढ़ी नहीं जा सकीं',
   'agents.update.action': 'अपडेट करें',

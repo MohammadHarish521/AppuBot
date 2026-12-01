@@ -224,6 +224,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'providers.limits':
       setState({ limits: payload as P<'providers.limits'>, limitsSupported: true });
       return;
+    case 'providers.catalog': {
+      const list = payload as P<'providers.catalog'>;
+      setState((s) => ({ catalogs: { ...s.catalogs, ...Object.fromEntries(list.map((c) => [c.providerId, c])) } }));
+      return;
+    }
 
     /* ---------- skills & teach ---------- */
     case 'skill.updated': {
