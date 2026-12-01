@@ -98,6 +98,8 @@ export interface MockOptions {
    * being installed
    */
   agents?: 'signin' | 'installing';
+  /** `?grok=on`: Grok installed and signed in (SuperGrok), its model list not read yet */
+  grok?: boolean;
 }
 
 const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer'];
@@ -138,6 +140,7 @@ export function readOptions(): MockOptions {
     profile: q.get('profile')?.trim() || undefined,
     limits: MOCK_LIMITS_STATES.find((x) => x === q.get('limits')),
     agents: (['signin', 'installing'] as const).find((x) => x === q.get('agents')),
+    grok: q.get('grok') === 'on',
   };
 }
 
@@ -419,6 +422,12 @@ const CLAUDE_MODELS = [
 ];
 
 /** `?agents=`: Claude Code signed out with the runtime's logins, Codex missing (or being installed) */
+/** Grok installed and signed in (`?grok=on`); every other agent as it is. */
+function withGrok(p: Provider, on: boolean | undefined): Provider {
+  if (!on || p.id !== 'grok') return { ...p };
+  return { ...p, enabled: true, installed: true, authStatus: 'authenticated', version: '1.0.97', auth: { state: 'logged_in', account: 's***@gmail.com', plan: 'SuperGrok', checkedAt: T0 }, canLogOut: true };
+}
+
 function freshAgent(p: Provider, agents: 'signin' | 'installing'): Provider {
   if (p.id === 'claude-code') {
     return {
@@ -503,7 +512,7 @@ export function buildSeed(opts: MockOptions): Seed {
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' } : { ...b })),
       threads,
-      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : { ...p })), ...(prof ? [prof.provider] : [])],
+      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
       pendingPermissions: opts.approval ? [permissionRequest()] : [],
       computer,
       settings,
@@ -515,7 +524,7 @@ export function buildSeed(opts: MockOptions): Seed {
       skills: skills.map((s) => ({ ...s })),
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),
-      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers, ...(prof ? [prof.provider] : [])]) }),
+      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers.map((p) => withGrok(p, opts.grok)), ...(prof ? [prof.provider] : [])]) }),
     }),
     messages,
   };

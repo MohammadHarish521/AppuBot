@@ -11,7 +11,7 @@ const LEVELS = [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { 
 describe('effort column', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
   const { EffortColumn } = await import('./ModelPicker');
-  const render = (efforts: typeof LEVELS, value = '', fast?: boolean) => renderToStaticMarkup(createElement(EffortColumn, {
+  const render = (efforts: typeof LEVELS | null, value = '', fast?: boolean) => renderToStaticMarkup(createElement(EffortColumn, {
     efforts, value, defaultEffort: 'medium', onPick: () => undefined, modelName: 'Sonnet 5.5',
     ...(fast === undefined ? {} : { fast: { on: fast, onToggle: () => undefined } }),
   }));
@@ -38,6 +38,12 @@ describe('effort column', async () => {
       expect(html).toContain('Set by the model');
       expect(html).not.toContain('role="radio"');
     }
+  });
+
+  it('stays empty with no model to show, never claiming one is set by the model', () => {
+    const html = render(null);
+    expect(html).not.toContain('Set by the model');
+    expect(html).not.toContain('role="radio"');
   });
 
   it("puts fast mode's switch under the levels where it applies", () => {

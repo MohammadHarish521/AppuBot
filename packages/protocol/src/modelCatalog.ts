@@ -4,8 +4,9 @@
  * show these; a model whose levels the agent hasn't told yet falls back to the known ones (`effortLevels.ts`).
  */
 import { z } from 'zod';
-import { SessionModelSchema } from './entities';
+import { SessionModelSchema, type SessionModel } from './entities';
 import { effortSteps, type EffortSteps } from './effortLevels';
+import { providerBase } from './util';
 
 export const CatalogModelSchema = z.object({
   id: z.string(),
@@ -32,6 +33,16 @@ export const AgentCatalogSchema = z.object({
   error: z.string().optional(),
 });
 export type AgentCatalog = z.infer<typeof AgentCatalogSchema>;
+
+/** The models an agent is known to offer (Grok 1.0.97's), for when it hasn't listed any; their levels are the known ones. */
+const KNOWN_MODELS: Record<string, SessionModel[]> = {
+  grok: [{ id: 'grok-4.6', name: 'Grok 4.6' }, { id: 'grok-4.5', name: 'Grok 4.5' }],
+};
+
+/** An agent's known models (none for an agent without a list here). */
+export function knownModels(providerId: string): SessionModel[] {
+  return KNOWN_MODELS[providerBase(providerId)] ?? [];
+}
 
 /** How long a catalog is used before an open picker reads it again. */
 export const CATALOG_STALE_MS = 5 * 60_000;

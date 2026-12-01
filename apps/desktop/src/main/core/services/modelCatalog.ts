@@ -10,12 +10,13 @@
  *
  * What was read is kept on disk (`model-catalog.json`), the levels only for the agent version that reported them: a new
  * version reads them again. Pickers get the kept catalog at once; an open picker reads an agent again when its catalog
- * is over five minutes old (`CATALOG_STALE_MS`), and a failed read keeps what was there with the reason. An agent never
- * read has no models of its own yet (a chat's list stands in), and its levels fall back to the known ones.
+ * is over five minutes old (`CATALOG_STALE_MS`), and a failed read keeps what was there with the reason. A read that
+ * lists no models is no answer: it isn't kept, and the agent is read again next time. An agent with no list of its own yet
+ * shows a chat's list, else the models it's known to offer (`knownModels`), and its levels fall back to the known ones.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPUBOT_AI_PROVIDER_ID, CATALOG_STALE_MS, agentChoices, creditModelAllowed, providerBase, withoutRetired, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, CATALOG_STALE_MS, agentChoices, creditModelAllowed, knownModels, providerBase, withoutRetired, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
 import { providerModes, type SessionInfo } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
@@ -127,13 +128,14 @@ export class ModelCatalog {
     if (!p?.installed || !p.enabled || p.authStatus === 'not_installed') return false;
     if (refresh === 'force') return true;
     const k = this.store()[p.id];
-    return !k || k.version !== (p.version ?? null) || Date.now() - k.checkedAt >= CATALOG_STALE_MS;
+    return !k || !k.models.length || k.version !== (p.version ?? null) || Date.now() - k.checkedAt >= CATALOG_STALE_MS;
   }
 
   private view(id: string, p: Provider | undefined, threads: ReturnType<CoreCtx['s']['threads']['list']>): AgentCatalog {
     const k = this.store()[id];
     const chats = agentChoices(threads, id);
-    const models = this.offered(id, k?.models.length ? k.models : chats.models);
+    // never an empty list for an agent that runs: a chat's list, else the models it's known to offer, stand in
+    const models = this.offered(id, k?.models.length ? k.models : chats.models.length ? chats.models : knownModels(id));
     // levels read from another version of the agent may be out of date: the known ones stand in until it is read again
     const levels = k && k.version === (p?.version ?? null) ? k.levels : {};
     return {
@@ -187,7 +189,14 @@ export class ModelCatalog {
       return;
     }
     try {
-      if (providerBase(id) === 'opencode') info = await this.fullModelList(info);
+      if (providerBase(id) === 'opencode' || !info.models.length) info = await this.fullModelList(info);
+      if (!info.models.length) {
+        // no list is no answer: what was kept stays, and the next picker reads the agent again
+        this.ctx.log.warn(`models: ${id} listed no models`);
+        all[id] = before ? { ...before, checkedAt: 0 } : { version, checkedAt: 0, models: [], modes: [], levels: {} };
+        this.save();
+        return;
+      }
       // what the agent advertises up front, and the level the session started on: its first model's own default (a
       // later switch carries the previous level over on some agents, so only the first one shows a default)
       for (const [modelId, l] of Object.entries(info.modelEfforts ?? {})) levels[modelId] = l;
@@ -232,7 +241,7 @@ export class ModelCatalog {
     return undefined;
   }
 
-  /** OpenCode answers a new session with the models it knows at once and sends the rest moments later. */
+  /** OpenCode answers a new session with the models it knows at once and sends the rest moments later; an agent that came with none may send them so too. */
   private async fullModelList(info: SessionInfo): Promise<SessionInfo> {
     const until = Date.now() + OPENCODE_MODELS_WAIT_MS;
     const first = JSON.stringify(info.models.map((m) => m.id));

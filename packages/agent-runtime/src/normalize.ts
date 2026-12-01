@@ -180,6 +180,20 @@ export function initModelEfforts(init: { _meta?: unknown } | undefined): Record<
   return out;
 }
 
+/** The models an `initialize` response names (Grok's `_meta.modelState`), and the one a new session starts on. */
+export function initModels(init: { _meta?: unknown } | undefined): { models: SessionModel[]; currentModelId?: string } {
+  const state = (init?._meta as { modelState?: { availableModels?: unknown; currentModelId?: unknown } } | undefined)?.modelState;
+  if (!Array.isArray(state?.availableModels)) return { models: [] };
+  const models: SessionModel[] = [];
+  for (const model of state.availableModels) {
+    const m = model as { modelId?: unknown; name?: unknown; description?: unknown } | null;
+    if (typeof m?.modelId !== 'string' || !m.modelId) continue;
+    models.push({ id: m.modelId, name: typeof m.name === 'string' && m.name ? m.name : m.modelId, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
+  }
+  const current = typeof state.currentModelId === 'string' && models.some((m) => m.id === state.currentModelId) ? state.currentModelId : undefined;
+  return { models: tidyModels(models), ...(current ? { currentModelId: current } : {}) };
+}
+
 /** Flatten (possibly grouped) select options. */
 function flattenSelectOptions(options: unknown): { value: string; name: string; description?: string; meta?: unknown }[] {
   const out: { value: string; name: string; description?: string; meta?: unknown }[] = [];

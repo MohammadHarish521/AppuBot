@@ -340,6 +340,14 @@ describe('runtime against fake ACP agent', () => {
     ]);
   }, 30000);
 
+  it("a session that came without its model list gets the models the agent named in initialize, with their levels", async () => {
+    runtime = makeRuntime({ FAKE_INIT_MODELS: '1' });
+    const named = await runtime.createSession({ providerId: 'fake', cwd: dir });
+    expect(named.models.map((m) => m.name)).toEqual(['Grok 4.6', 'Grok 4.5']);
+    expect(named.currentModelId).toBe('grok-4.6');
+    expect(named.modelEfforts?.['grok-4.6']).toMatchObject({ defaultEffort: 'high' });
+  }, 30000);
+
   it('signs an agent out through ACP when it offers that, and remembers it can after a re-check', async () => {
     runtime = makeRuntime({ FAKE_LOGOUT: '1' });
     expect((await runtime.probe('fake')).canLogOut).toBe(true);

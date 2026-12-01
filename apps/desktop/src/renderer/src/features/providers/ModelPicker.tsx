@@ -146,8 +146,9 @@ function moveBetweenRows(e: KeyboardEvent<HTMLElement>) {
  * checked. A picked level the model doesn't offer shows on its default, which is what the agent runs. A model with no
  * choice of effort says so in one line. Fast mode's switch sits under the levels where it applies.
  */
-export function EffortColumn({ efforts, value, defaultEffort, onPick, fast, modelName, onLeave }: {
-  efforts: Option[]; value: string;
+export function EffortColumn({ efforts: given, value, defaultEffort, onPick, fast, modelName, onLeave }: {
+  /** null: no model to show (none highlighted, and the chosen one is another agent's): the column stays empty */
+  efforts: Option[] | null; value: string;
   /** the model's own default level */
   defaultEffort: string;
   onPick: (id: string) => void;
@@ -159,6 +160,7 @@ export function EffortColumn({ efforts, value, defaultEffort, onPick, fast, mode
   onLeave?: () => void;
 }) {
   const tr = useT();
+  const efforts = given ?? [];
   const has = (id: string) => efforts.some((e) => e.id === id);
   const current = has(value) ? value : defaultEffort;
   const choice = efforts.length >= 2;
@@ -205,9 +207,9 @@ export function EffortColumn({ efforts, value, defaultEffort, onPick, fast, mode
               ) : isDefault ? <span className="shrink-0 text-note text-muted">{tr('agents.model.default')}</span> : null}
             </button>
           );
-        }) : (
+        }) : given ? (
           <div className="flex h-8 items-center px-2.5 text-ui text-muted">{tr('agents.model.effortFixed')}</div>
-        )}
+        ) : null}
         {fast ? (
           <button
             type="button"
@@ -586,6 +588,8 @@ export function ModelPicker({
   const activeRow = open ? rows[active] : undefined;
   const shownRow = activeRow && activeRow.key !== UNSET_KEY && !isCurrent(activeRow) ? activeRow : undefined;
   const shownSteps = shownRow ? stepsOf(shownRow.providerId, shownRow.modelId) : steps;
+  // with none highlighted, the chosen model's levels show only on its own agent's tab: never another agent's model
+  const noModel = open && !activeRow && tab !== providerId;
 
   /* trigger */
   const curModel = curModels.find((m) => m.id === modelId);
@@ -742,17 +746,17 @@ export function ModelPicker({
           </div>
 
           <EffortColumn
-            efforts={shownSteps.levels}
+            efforts={noModel ? null : shownSteps.levels}
             value={effort}
             defaultEffort={shownSteps.defaultId}
-            modelName={shownRow ? shownRow.name : unset?.on ? '' : modelName}
+            modelName={shownRow ? shownRow.name : unset?.on || noModel ? '' : modelName}
             // the default level: a running chat goes back to the agent's own default, a bot and new bots to none of their own
             onPick={(e) => {
               const level = e === shownSteps.defaultId ? (context === 'thread' ? shownSteps.resetId : '') : e;
               if (shownRow) choose(shownRow, level);
               else onChange({ effort: level });
             }}
-            fast={fastAvailable && !unset?.on && !shownRow ? { on: fast, onToggle: (next) => onChange({ fast: next }) } : undefined}
+            fast={fastAvailable && !unset?.on && !shownRow && !noModel ? { on: fast, onToggle: (next) => onChange({ fast: next }) } : undefined}
             onLeave={focusSearch}
           />
         </div>

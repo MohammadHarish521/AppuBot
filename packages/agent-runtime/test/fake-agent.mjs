@@ -32,6 +32,8 @@ const EFFORTS = [
 function configOptions(currentModel, effort = 'high') {
   const model = { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: currentModel, options: MODELS };
   if (process.env.FAKE_CLAUDE) return [model, FAST];
+  // the models only in `initialize` (Grok, when its session's own list isn't ready)
+  if (process.env.FAKE_INIT_MODELS) return [];
   if (currentModel !== 'smart') return [model];
   return [model, { id: 'effort', name: 'Effort', category: 'thought_level', type: 'select', currentValue: effort, options: EFFORTS }];
 }
@@ -55,6 +57,10 @@ class FakeAgent {
         ...(process.env.FAKE_LOGOUT ? { auth: { logout: {} } } : {}),
       },
       authMethods: process.env.FAKE_AUTH_METHODS ? JSON.parse(process.env.FAKE_AUTH_METHODS) : process.env.FAKE_AUTH_REQUIRED ? [{ id: 'fake-login', name: 'Fake login' }] : [],
+      ...(process.env.FAKE_INIT_MODELS ? { _meta: { modelState: { currentModelId: 'grok-4.6', availableModels: [
+        { modelId: 'grok-4.6', name: 'Grok 4.6', _meta: { supportsReasoningEffort: true, reasoningEfforts: [{ value: 'low', label: 'Low Effort' }, { value: 'high', label: 'High Effort', default: true }] } },
+        { modelId: 'grok-4.5', name: 'Grok 4.5' },
+      ] } } } : {}),
       agentInfo: { name: 'fake-agent', version: '0.0.1' },
     };
   }

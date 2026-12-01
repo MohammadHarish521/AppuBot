@@ -3,7 +3,7 @@
  * each one's own levels; running chats teach it too; what was read is kept on disk, its levels for that agent version.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Provider, SessionModel } from '@appubot/protocol';
@@ -15,14 +15,14 @@ const lv = (...ids: string[]): SessionModel[] => ids.map((id) => ({ id, name: id
 const LEVELS: Record<string, SessionModel[]> = { big: lv('low', 'medium', 'high', 'max'), small: [], mid: lv('low', 'high') };
 const MODELS = [{ id: 'big', name: 'Big' }, { id: 'small', name: 'Small' }, { id: 'mid', name: 'Mid' }];
 
-function setup(opts: { version?: string; failStart?: boolean; profiles?: string[]; failing?: string[]; threads?: unknown[] } = {}) {
+function setup(opts: { version?: string; failStart?: boolean; profiles?: string[]; failing?: string[]; threads?: unknown[]; noModels?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'appubot-catalog-'));
   const provider = { id: 'agent', name: 'Agent', installed: true, enabled: true, version: opts.version ?? '1.0.0', authStatus: 'authenticated' } as Provider;
   const providers = [provider, ...(opts.profiles ?? []).map((id) => ({ ...provider, id }))];
   const sessions = new Map<string, SessionInfo>();
   const calls = { starts: 0, switches: [] as string[], closed: 0 };
   const info = (id: string, modelId: string): SessionInfo => ({
-    id, providerId: 'agent', cwd: dir, modes: [], models: MODELS, currentModelId: modelId, efforts: LEVELS[modelId]!, effortsModelId: modelId,
+    id, providerId: 'agent', cwd: dir, modes: [], models: opts.noModels ? [] : MODELS, currentModelId: modelId, efforts: LEVELS[modelId]!, effortsModelId: modelId,
     ...(modelId === 'big' ? { currentEffortId: 'medium' } : {}),
   } as unknown as SessionInfo);
   const runtime = {
@@ -110,6 +110,28 @@ describe('model catalog', () => {
     // only levels read from the same version of the agent are borrowed
     for (const p of t.ctx.s.providers.list()) p.version = '2.0.0';
     expect(levels('agent@used').every(([, e]) => e === undefined)).toBe(true);
+  });
+
+  it('never keeps an empty list: what was kept stays, and the next picker reads the agent again', async () => {
+    const t = setup({ noModels: true, profiles: ['grok'] });
+    dirs.push(t.dir);
+    await t.catalog.read('agent');
+    expect(t.catalog.get(['agent'])[0]).toMatchObject({ models: [], checkedAt: 0 });
+    expect(t.calls.starts).toBe(1);
+    t.catalog.get(['agent'], 'stale');
+    expect(t.calls.starts).toBe(2);
+    // an agent known to offer models shows those, with the known levels, until it lists its own
+    await t.catalog.read('grok');
+    const grok = t.catalog.get(['grok'])[0]!;
+    expect(grok.models.map((m) => [m.id, m.name, m.efforts])).toEqual([['grok-4.6', 'Grok 4.6', undefined], ['grok-4.5', 'Grok 4.5', undefined]]);
+  }, 30_000);
+
+  it('reads again a catalog kept empty (by an earlier version), however fresh', async () => {
+    const t = setup();
+    dirs.push(t.dir);
+    writeFileSync(join(t.dir, 'model-catalog.json'), JSON.stringify({ v: 1, agents: { agent: { version: '1.0.0', checkedAt: Date.now(), models: [], modes: [], levels: {} } } }));
+    t.catalog.get(['agent'], 'stale');
+    expect(t.calls.starts).toBe(1);
   });
 
   it('says why a read failed, and reads only a stale catalog again unless forced', async () => {

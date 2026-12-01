@@ -2,7 +2,7 @@
  * Each agent's model catalog in the mock (main `modelCatalog.ts` reads the real ones): its models, each with the levels
  * its agent offers for it. A profile lists what its agent does.
  */
-import type { AgentCatalog, Provider, SessionModel } from '@appubot/protocol';
+import { knownModels, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
 import { MODES } from './mockIds';
 
 const lv = (...ids: string[]): SessionModel[] => ids.map((id) => ({ id, name: id === 'xhigh' ? 'Extra high' : id[0]!.toUpperCase() + id.slice(1) }));
@@ -54,6 +54,8 @@ const MODELS: Record<string, Pick<AgentCatalog, 'models' | 'defaultModelId'> & {
 export function mockCatalogs(providers: readonly Provider[], ids?: readonly string[]): AgentCatalog[] {
   return providers.filter((p) => !ids || ids.includes(p.id)).map((p) => {
     const m = MODELS[p.profile?.of ?? p.id] ?? { models: [] };
+    // a signed-in Grok whose list isn't read: like main's, the models it's known to offer stand in
+    if (p.id === 'grok' && p.authStatus === 'authenticated') return { providerId: p.id, models: knownModels(p.id), modes: MODES, checkedAt: 0, refreshing: false };
     return { providerId: p.id, models: m.models, ...(m.defaultModelId ? { defaultModelId: m.defaultModelId } : {}), modes: p.id === 'codex' ? [] : MODES, checkedAt: Date.now(), refreshing: false, ...(m.error ? { error: m.error } : {}) };
   });
 }

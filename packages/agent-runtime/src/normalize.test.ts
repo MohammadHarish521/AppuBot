@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionUpdate } from '@agentclientprotocol/sdk';
-import { TurnAssembler, advertisedEfforts, bridgeToolName, extractConfig, friendlyToolTitle, initModelEfforts, mapToolKind } from './normalize';
+import { TurnAssembler, advertisedEfforts, bridgeToolName, extractConfig, friendlyToolTitle, initModelEfforts, initModels, mapToolKind } from './normalize';
 import type { TurnOp } from './types';
 
 const text = (t: string): SessionUpdate => ({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: t } });
@@ -378,6 +378,15 @@ describe('levels a model advertises up front', () => {
       'grok-fast': { efforts: [] },
     });
     expect(initModelEfforts(undefined)).toEqual({});
+  });
+
+  it("names the models initialize lists, and the one a session starts on when it's among them", () => {
+    const init = { _meta: { modelState: { currentModelId: 'grok-4.6', availableModels: [
+      { modelId: 'grok-4.6', name: 'Grok 4.6', description: 'latest' }, { modelId: 'grok-4.5' }, { name: 'no id' },
+    ] } } };
+    expect(initModels(init)).toEqual({ models: [{ id: 'grok-4.6', name: 'Grok 4.6', description: 'latest' }, { id: 'grok-4.5', name: 'grok-4.5' }], currentModelId: 'grok-4.6' });
+    expect(initModels({ _meta: { modelState: { currentModelId: 'gone', availableModels: [] } } })).toEqual({ models: [] });
+    expect(initModels(undefined)).toEqual({ models: [] });
   });
 });
 

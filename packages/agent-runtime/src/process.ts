@@ -47,7 +47,7 @@ import {
   rpcErrorCode,
   type AuthMethodInfo,
 } from './errors';
-import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig, initModelEfforts } from './normalize';
+import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig, initModelEfforts, initModels } from './normalize';
 import type { ExtractedConfig, ModelEfforts } from './normalize';
 import { APPROVAL_MODES, agentModeFor, providerModes, providerSessionMeta } from './providers';
 import { APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, hasPermissionModes, type SessionMode, type SessionModel } from '@appubot/protocol';
@@ -448,6 +448,13 @@ export class AgentSession {
 
       this.applyModes(modes);
       this.applyConfigOptions(configOptions);
+      // a session that came without its model list (Grok's, when its own list isn't ready): the models the agent named
+      // in `initialize` stand in until a config update brings the list
+      const named = this.info.models.length ? undefined : initModels(this.init);
+      if (named?.models.length) {
+        this.info.models = this.offeredModels(named.models);
+        if (!this.info.currentModelId && named.currentModelId && !this.spec.oneModel) this.info.currentModelId = named.currentModelId;
+      }
       this.info.state = 'ready';
 
       if (this.approvals) {
