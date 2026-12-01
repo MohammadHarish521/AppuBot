@@ -39,7 +39,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
-/** Code ported into AppuBot's own source (each file names where it came from) and files copied in as is. */
+/** Code ported into AppuBot's own source (the list's `files` says which files hold it) and files copied in as is. */
 // The list itself is chat-core's `credits.json`, the one the apps show under Settings › About › Credits, so nothing is
 // credited in one place and missed in the other. Here: the code and the faces and icons the app carries, each with its
 // licence's text (an MIT one from its copyright lines, another from scripts/licenses).

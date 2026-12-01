@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CREDITS, creditByline, creditGroups, creditLinkText, modelCredits } from './credits';
 
@@ -25,6 +27,16 @@ describe('credits', () => {
     }
     // Rare UI's licence asks for a credit with a link people can find
     expect(CREDITS.find((c) => c.name === 'Rare UI')?.url).toBe('https://rareui.com');
+  });
+
+  it('says which files each port covers, and every one is there', () => {
+    for (const c of CREDITS.filter((c) => c.kind === 'code')) {
+      expect(c.files?.length, c.name).toBeGreaterThan(0);
+      for (const file of c.files ?? []) {
+        expect(existsSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url))), `${c.name}: ${file}`).toBe(true);
+      }
+    }
+    expect(CREDITS.filter((c) => c.kind !== 'code').every((c) => !c.files)).toBe(true);
   });
 
   it('groups them for the page, the models from the voice list', () => {

@@ -2,11 +2,12 @@
  * Credits: whose work AppuBot is made with, for people to read (the desktop's Settings › About › Credits, the phone's
  * About) and for the notices file every build writes (apps/desktop/scripts/notices.mjs reads `credits.json` itself).
  * One list, so nothing is credited in one place and missed in another:
- *  - `code`: code or a design ported into AppuBot's own source (each ported file names where it came from);
+ *  - `code`: code or a design ported into AppuBot's own source (`files` says which files hold it);
  *  - `asset`: faces and icons the apps carry;
  *  - `service`: what the apps run on or talk to.
  * Only what is in the apps is listed: products whose ideas were merely studied are not named here (the owner's call).
- * A new port goes into `credits.json` as it is made. The speech models are credited from protocol `VOICE_MODELS`.
+ * A new port goes into `credits.json` as it is made, with its files. The speech models are credited from protocol
+ * `VOICE_MODELS`.
  */
 import { VOICE_MODELS } from '@appubot/protocol';
 import list from './credits.json';
@@ -22,6 +23,8 @@ export interface Credit {
   url?: string;
   /** what of it AppuBot uses, in plain words */
   used: string;
+  /** a port's files, from the repository's root; a folder (ending in `/`) stands for all it holds */
+  files?: string[];
   /** its licence's name, where the app carries its code */
   license?: string;
   /** an MIT licence's copyright lines ("2026 Nick") */

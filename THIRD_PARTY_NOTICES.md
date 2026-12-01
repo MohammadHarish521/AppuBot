@@ -1,6 +1,6 @@
 # Third-party notices
 
-AppuBot contains code adapted from the projects below. Each ported file names its source in a comment at the top. The full list, with what each one was used for, is `packages/chat-core/src/credits.json` (shown in the apps under Settings › About › Credits). The licences of npm packages, fonts, icons and speech models are in the built app's THIRD_PARTY_NOTICES.txt (`apps/desktop/scripts/notices.mjs`).
+AppuBot contains code adapted from the projects below. `packages/chat-core/src/credits.json` lists every port, what it was used for and the files it covers (the apps show the list under Settings › About › Credits). The licences of npm packages, fonts, icons and speech models are in the built app's THIRD_PARTY_NOTICES.txt (`apps/desktop/scripts/notices.mjs`).
 
 ## Synara
 
