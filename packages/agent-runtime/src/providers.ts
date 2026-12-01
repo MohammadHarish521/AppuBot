@@ -307,13 +307,15 @@ export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.Pro
 /**
  * What a session of this agent starts with beyond plain ACP (`_meta` on session/new, load and resume): Claude Code
  * gets the built-in model catalog as extra picker rows (protocol `claudeSessionSettings`), so it lists the older versions
- * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones).
+ * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones). `sessionSettings` are switches of
+ * Claude Code's own settings the caller starts the session with (`CreateSessionOptions.sessionSettings`); what AppuBot
+ * sets itself wins over them.
  */
-export function providerSessionMeta(spec: ProviderSpec): Record<string, unknown> | undefined {
+export function providerSessionMeta(spec: ProviderSpec, sessionSettings?: Record<string, boolean>): Record<string, unknown> | undefined {
   if (providerBase(spec.id) !== 'claude-code') return undefined;
   // AppuBot AI (the launch bonus) pays for Sonnet and Haiku only: the older Fable and Opus rows aren't added
   const settings = spec.id === APPUBOT_AI_PROVIDER_ID ? claudeSessionSettings(creditModelAllowed) : claudeSessionSettings();
-  return { claudeCode: { options: { settings } } };
+  return { claudeCode: { options: { settings: { ...sessionSettings, ...settings } } } };
 }
 
 /** Default interactive login command per provider (used when the agent did not advertise terminal auth). */

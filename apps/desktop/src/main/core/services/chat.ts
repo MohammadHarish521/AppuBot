@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyDelta, computerUseSupported, currentChat, effortSteps, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
+import { AGENT_DEFAULT_EFFORT, applyDelta, claudePickStart, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
@@ -88,6 +88,8 @@ interface ThreadRun {
   appsKey?: string;
   /** what the bot looked like to the agent when the session started (its instructions file, computer use) */
   profileKey?: string;
+  /** the settings its model's switches gave the agent when the session started (`pickStart`) */
+  startKey?: string;
   /** the session started fresh and hasn't had a prompt yet: the next one opens with the memory (and the thread's recent turns) */
   needsPreface?: boolean;
   /**
@@ -1023,11 +1025,15 @@ export class ChatService {
     const computerUse = bot.computerUse && this.ctx.s.settings.get().computer.enabled && computerUseSupported(process.platform);
     // a change of logins (the team's setting, the bot's person) restarts the agent with its conversation resumed
     const profileKey = createHash('sha256').update(`${computerUse}\n${scope}\n${renderAgentInstructions(bot, this.ctx.s.bots.instructionsOptions(bot))}`).digest('hex');
+    // what the model's switches set in the agent's own settings (Claude Code's Thinking): it reads them when its
+    // session starts, so a change restarts it, resuming the conversation
+    const pickStart = this.pickStart(thread);
+    const startKey = JSON.stringify(pickStart.settings);
     if (run.sessionId) {
       const sid = run.sessionId;
       const info = rt.getSession(sid);
       const alive = !!info && info.state !== 'closed' && info.state !== 'error';
-      if (alive && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && info.providerId === thread.providerId) return sid;
+      if (alive && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
       run.restart = false;
       this.dropSession(run);
       // the bot got its first app or lost its last one since the agent started (the apps tools come or go), or its
@@ -1062,10 +1068,11 @@ export class ChatService {
       ...this.ctx.s.logins.loginEnv(scope),
       modeId: thread.modeId,
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers
-      modelId: isRetiredModel(thread.modelId) ? undefined : thread.modelId,
+      modelId: isRetiredModel(thread.modelId) || !thread.modelId ? undefined : this.route(thread.providerId, thread.modelId),
       // a member answering a group that picks an effort for everyone starts on that one
       effortId: this.ctx.s.groups?.effortFor(thread) ?? bot.effort,
       fast: bot.fast,
+      ...(Object.keys(pickStart.settings).length ? { sessionSettings: pickStart.settings } : {}),
     };
     let info: SessionInfo | undefined;
     const resumeId = thread.acpSessionId;
@@ -1098,6 +1105,9 @@ export class ChatService {
         }
       }
     }
+    // the model's other options as picked: Claude Code took its own with the session's settings, any other agent is
+    // told each one now (one its session doesn't have is left as the agent has it)
+    info = await this.applyOptions(info, thread);
     // a new agent session knows nothing yet: its first prompt brings the memory (and the thread's recent turns) along
     const fresh = !resumeId || info.id !== resumeId;
     // and, to an agent that doesn't read the bot's instructions file, the instructions: on a fresh session, and on a
@@ -1109,6 +1119,7 @@ export class ChatService {
     run.agentToken = token;
     run.appsKey = appsKey;
     run.profileKey = profileKey;
+    run.startKey = startKey;
     run.needsPreface = fresh;
     this.ctx.s.providers.sessionStarted(thread.providerId);
     if (run.needsPreface && resumeId) this.ctx.log.info(`thread ${thread.id}: session ${resumeId} could not be resumed; priming ${info.id} with its recent turns`);
@@ -1222,12 +1233,45 @@ export class ChatService {
       try { info = await set(); } catch (e) { this.ctx.log.warn(`applying ${now.id}'s ${what} to its agent failed`, errMsg(e)); }
     };
     if (now.modeId && now.modeId !== info.currentModeId && info.modes.some((m) => m.id === now.modeId)) await apply('mode', () => rt.setMode(info.id, now.modeId!));
-    if (now.modelId && !isRetiredModel(now.modelId) && now.modelId !== info.currentModelId) await apply('model', () => rt.setModel(info.id, now.modelId!));
+    const modelId = now.modelId && !isRetiredModel(now.modelId) ? this.route(now.providerId, now.modelId) : undefined;
+    if (modelId && modelId !== info.currentModelId) await apply('model', () => rt.setModel(info.id, modelId));
     if (now.effortId && now.effortId !== before.effortId && now.effortId !== info.currentEffortId && info.efforts.some((e) => e.id === now.effortId)) {
       await apply('effort', () => rt.setEffort(info.id, now.effortId!));
     }
     if (now.fast !== before.fast && info.fastAvailable && now.fast !== info.fastEnabled) await apply('fast mode', () => rt.setFast(info.id, now.fast));
     return info;
+  }
+
+  /** Tell a running session the thread's other model options (not Claude Code's: its session starts with them). */
+  private async applyOptions(info: SessionInfo, thread: Pick<Thread, 'id' | 'providerId' | 'modelOptions'>): Promise<SessionInfo> {
+    if (providerBase(thread.providerId) === 'claude-code') return info;
+    for (const option of thread.modelOptions ?? []) {
+      try {
+        info = await this.ctx.runtime.setOption?.(info.id, option.id, option.value) ?? info;
+      } catch (e) { this.ctx.log.warn(`applying ${thread.id}'s ${option.id} to its agent failed`, errMsg(e)); }
+    }
+    return info;
+  }
+
+  /** What to send the thread's agent for a model: the id its session lists for it (`ModelCatalog.routeFor`). */
+  private route(providerId: string, modelId: string): string {
+    return this.ctx.s.providers.catalog.routeFor(providerId, modelId);
+  }
+
+  /** The options of the thread's model, as its agent's catalog has them. */
+  private modelOptions(thread: Pick<Thread, 'providerId' | 'modelId'>) {
+    return this.ctx.s.providers.catalog.model(thread.providerId, thread.modelId);
+  }
+
+  /**
+   * What the thread's pick gives its agent beyond the session's own options: for Claude Code the settings its model's
+   * switches set (Thinking, Ultracode; protocol `claudePickStart`).
+   */
+  private pickStart(thread: Pick<Thread, 'providerId' | 'modelId' | 'modelOptions'>): ClaudePickStart {
+    if (providerBase(thread.providerId) !== 'claude-code') return { settings: {} };
+    const model = this.modelOptions(thread);
+    if (!model) return { settings: {} };
+    return claudePickStart(model.id, model.capabilities?.optionDescriptors, { modelOptions: thread.modelOptions });
   }
 
   /** The chat's agent session when it is up (not closed or failed): a pick goes to it, else it waits for the next start. */
@@ -1823,7 +1867,7 @@ export class ChatService {
     const known = threads.list({ limit: 10_000 }).find((t) => t.providerId === bot.providerId && (t.models.length || t.modes.length));
     for (const t of threads.list({ limit: 10_000 }).filter((x) => x.botId === bot.id && x.providerId !== bot.providerId)) {
       threads.update(t.id, {
-        providerId: bot.providerId, acpSessionId: undefined, modeId: bot.modeId, modelId: bot.modelId, effortId: bot.effort, fast: bot.fast,
+        providerId: bot.providerId, acpSessionId: undefined, modeId: bot.modeId, modelId: bot.modelId, effortId: bot.effort, fast: bot.fast, modelOptions: bot.modelOptions ?? [],
         modes: known?.modes ?? [], models: known?.models ?? [], efforts: threads.knownEfforts(bot.providerId, bot.modelId), fastAvailable: known?.fastAvailable ?? false, commands: known?.commands ?? [],
       }, false);
       const run = this.runs.get(t.id);
@@ -1865,12 +1909,15 @@ export class ChatService {
   async setModel(threadId: string, modelId: string): Promise<Thread> {
     const thread = this.ctx.s.threads.require(threadId);
     checkCreditPick(thread.providerId, { modelId });
+    // another model starts without the old one's other options (its switches are its own)
+    const same = modelId === thread.modelId || (!!modelId && this.modelOptions(thread)?.id === this.modelOptions({ providerId: thread.providerId, modelId })?.id);
+    const options: Partial<Thread> = same || !thread.modelOptions?.length ? {} : { modelOptions: [] };
     // kept for the agent's next start: the new model's levels as known until then, never the old model's
-    const pick: Partial<Thread> = modelId === thread.modelId ? { modelId } : { modelId, efforts: this.ctx.s.threads.knownEfforts(thread.providerId, modelId, thread) };
+    const pick: Partial<Thread> = modelId === thread.modelId ? { modelId } : { modelId, ...options, efforts: this.ctx.s.threads.knownEfforts(thread.providerId, modelId, thread) };
     const sid = this.liveSession(threadId);
     if (sid) {
       try {
-        const info = await this.ctx.runtime.setModel(sid, modelId);
+        const info = await this.ctx.runtime.setModel(sid, this.route(thread.providerId, modelId));
         // the efforts on offer are the new model's, and so is fast mode: one it offers gets the thread's own
         const wanted = this.ctx.s.threads.require(threadId).fast;
         let fastInfo = info;
@@ -1882,6 +1929,7 @@ export class ChatService {
         }
         return this.ctx.s.threads.update(threadId, {
           modelId: info.currentModelId ?? modelId, models: info.models.length ? info.models : this.ctx.s.threads.require(threadId).models,
+          ...options,
           efforts: info.efforts, effortId: info.currentEffortId,
           fastAvailable: fastInfo.fastAvailable, ...(fastInfo.fastAvailable ? { fast: fastInfo.fastEnabled } : {}),
         });
@@ -1896,9 +1944,11 @@ export class ChatService {
    */
   async setEffort(threadId: string, picked: string): Promise<Thread> {
     const thread = this.ctx.s.threads.require(threadId);
-    const effortId = picked || effortSteps(thread.providerId, thread.modelId, thread.efforts).resetId;
-    if (!effortId || (!picked && effortId === thread.effortId)) return thread;
+    const descriptors = this.modelOptions(thread)?.capabilities?.optionDescriptors ?? [];
+    const ownDefault = thread.efforts.some((e) => e.id === AGENT_DEFAULT_EFFORT) ? AGENT_DEFAULT_EFFORT : undefined;
     const sid = this.liveSession(threadId);
+    const effortId = picked || ownDefault || reasoningSelect(descriptors)?.options.find((o) => o.isDefault)?.id || effortSteps(thread.providerId, thread.modelId, thread.efforts).resetId;
+    if (!effortId || (!picked && effortId === thread.effortId)) return thread;
     if (sid) {
       try {
         const info = await this.ctx.runtime.setEffort(sid, effortId);
@@ -1922,6 +1972,35 @@ export class ChatService {
       } catch (e) { return this.keepForRestart(threadId, 'fast mode', e, { fast }); }
     }
     return this.ctx.s.threads.update(threadId, { fast });
+  }
+
+  /**
+   * One of the model's other options (Thinking, …). Its level and fast mode go the way they always do. Claude Code
+   * reads the rest from the settings its session starts with, so a running one starts again, resuming the
+   * conversation, before its next turn (`ensureSession` compares what it started with); any other agent's session
+   * takes it as one of its own options.
+   */
+  async setOption(threadId: string, optionId: string, value: string | boolean): Promise<{ thread: Thread; kind: 'effort' | 'fast' | 'other' }> {
+    const thread = this.ctx.s.threads.require(threadId);
+    const descriptors = this.modelOptions(thread)?.capabilities?.optionDescriptors ?? [];
+    if (typeof value === 'string' && reasoningSelect(descriptors)?.id === optionId) return { thread: await this.setEffort(threadId, value), kind: 'effort' };
+    if (typeof value === 'boolean' && fastModeSwitch(descriptors)?.id === optionId) return { thread: await this.setFast(threadId, value), kind: 'fast' };
+    const descriptor = descriptors.find((d) => d.id === optionId);
+    if (!descriptor || (descriptor.type === 'boolean' ? typeof value !== 'boolean' : !descriptor.options.some((o) => o.id === value))) {
+      throw new RpcError('invalid_params', `This model has no such option: ${optionId}`);
+    }
+    const next = this.ctx.s.threads.update(threadId, { modelOptions: withModelOption(thread.modelOptions, optionId, value) });
+    // any agent but Claude Code is told now where its chat is running; a pick it refuses stays for its next start
+    const sid = this.liveSession(threadId);
+    if (sid && providerBase(thread.providerId) !== 'claude-code') {
+      try { await this.ctx.runtime.setOption?.(sid, optionId, value); } catch (e) { this.ctx.log.warn(`applying ${threadId}'s ${optionId} to its agent failed`, errMsg(e)); }
+    }
+    return { thread: next, kind: 'other' };
+  }
+
+  /** The thread's other model options, all at once (its bot's changed). */
+  setOptions(threadId: string, modelOptions: NonNullable<Thread['modelOptions']>): Thread {
+    return this.ctx.s.threads.update(threadId, { modelOptions });
   }
 
   /* ------------------------------------------------------------ permissions */

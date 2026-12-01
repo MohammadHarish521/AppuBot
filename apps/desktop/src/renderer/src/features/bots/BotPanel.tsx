@@ -8,7 +8,7 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { offersFastMode, type Bot } from '@appubot/protocol';
+import { offersFastMode, withModelOption, type Bot } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
@@ -60,6 +60,7 @@ function BotModel({ bot }: { bot: Bot }) {
     } else if (n.modelId !== undefined) patch.modelId = n.modelId;
     if (n.effort !== undefined) patch.effort = n.effort;
     if (n.fast !== undefined) patch.fast = n.fast;
+    if (n.option) patch.modelOptions = withModelOption(bot.modelOptions, n.option.id, n.option.value);
     if (Object.keys(patch).length) void updateBot(bot, patch, { errorTitle: t('bots.saveFailed') });
   };
   return (
@@ -74,6 +75,7 @@ function BotModel({ bot }: { bot: Bot }) {
       effort={bot.effort}
       fast={bot.fast}
       fastAvailable={offersFastMode(bot.providerId)}
+      modelOptions={bot.modelOptions ?? []}
       onChange={pick}
     />
   );

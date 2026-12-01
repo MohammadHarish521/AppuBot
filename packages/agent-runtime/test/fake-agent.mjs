@@ -28,8 +28,45 @@ const EFFORTS = [
   { value: 'high', name: 'High' },
 ];
 
+/** Each model's own reasoning levels, named on the model in the session's list (FAKE_MODEL_LEVELS, Grok's shape). */
+const MODEL_LEVELS = {
+  fast: { supportsReasoningEffort: false },
+  smart: { supportsReasoningEffort: true, reasoningEffort: 'high', reasoningEfforts: [{ value: 'low', label: 'Low Effort' }, { value: 'high', label: 'High Effort', default: true }] },
+};
+
+/** An agent whose default choice of an option has the empty value (GitHub Copilot's own agent), and a boolean fast mode. */
+function extraOptions(s) {
+  return [
+    ...(process.env.FAKE_BOOLEAN_FAST ? [{ id: 'fast', name: 'Fast mode', category: 'model_config', type: 'boolean', currentValue: !!s?.fast }] : []),
+    ...(process.env.FAKE_EMPTY_AGENT_OPTION ? [{ id: 'agent', name: 'Agent', type: 'select', currentValue: s?.agent ?? '', options: [{ value: '', name: 'Copilot' }, { value: 'example', name: 'example' }] }] : []),
+  ];
+}
+
+/**
+ * Kiro's ways (FAKE_KIRO): its model option comes a moment after the session opens, a model write is answered without
+ * it and advertised afterwards (FAKE_KIRO=early: just before the answer), and its effort option exists only while a
+ * model with levels runs, starting at that model's own level.
+ */
+const KIRO_MODELS = [{ value: 'auto', name: 'Auto' }, { value: 'claude-opus-5.5', name: 'Claude Opus 5.5' }, { value: 'claude-opus-4.6', name: 'Claude Opus 4.6' }, { value: 'claude-sonnet-4.5', name: 'Claude Sonnet 4.5' }];
+const KIRO_EFFORT = {
+  'claude-opus-5.5': { levels: ['low', 'medium', 'high', 'xhigh', 'max'], defaultLevel: 'medium' },
+  'claude-opus-4.6': { levels: ['low', 'medium', 'high', 'max'], defaultLevel: 'high' },
+};
+function kiroOptions(s, withModel = true) {
+  const out = [{ type: 'select', id: 'mode', name: 'Mode', category: 'mode', currentValue: 'vibe', options: [{ value: 'vibe', name: 'Default' }, { value: 'spec', name: 'Spec' }] }];
+  if (!withModel) return out;
+  out.push({ type: 'select', id: 'model', name: 'Model', category: 'model', currentValue: s.model, options: KIRO_MODELS });
+  const effort = KIRO_EFFORT[s.model];
+  if (effort) out.push({ type: 'select', id: 'effortLevel', name: 'Effort', category: 'thought_level', currentValue: s.effort ?? effort.defaultLevel, options: effort.levels.map((value) => ({ value, name: value })) });
+  return out;
+}
+
 /** Only the smart model has a reasoning effort. */
-function configOptions(currentModel, effort = 'high') {
+function configOptions(currentModel, effort = 'high', s) {
+  return [...baseOptions(currentModel, effort), ...extraOptions(s)];
+}
+
+function baseOptions(currentModel, effort) {
   const model = { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: currentModel, options: MODELS };
   if (process.env.FAKE_CLAUDE) return [model, FAST];
   // the models in the session's `models` (switched with session/set_model), the effort an uncategorised select
@@ -98,7 +135,14 @@ class FakeAgent {
     }
     // unique across processes, as an agent's own ids are: two sessions in one runtime never share one
     const sessionId = `fake-${process.pid}-${this.nextId++}`;
-    this.sessions.set(sessionId, { cwd: params.cwd, cancel: null, model: 'fast', mode: 'default', mcpServers: params.mcpServers });
+    this.sessions.set(sessionId, { cwd: params.cwd, cancel: null, model: 'fast', mode: 'default', mcpServers: params.mcpServers, meta: params._meta, writes: 0 });
+    if (process.env.FAKE_KIRO) {
+      const s = this.sessions.get(sessionId);
+      s.model = 'auto';
+      // the model option comes a moment later, unless a model write (which advertises it itself) came first
+      setTimeout(() => { if (!s.writes) void this.update(sessionId, { sessionUpdate: 'config_option_update', configOptions: kiroOptions(s) }); }, 30);
+      return { sessionId, configOptions: kiroOptions(s, false) };
+    }
     setTimeout(() => {
       void this.update(sessionId, {
         sessionUpdate: 'available_commands_update',
@@ -117,8 +161,8 @@ class FakeAgent {
           { id: 'yolo', name: 'YOLO', description: 'Approve everything' },
         ],
       },
-      configOptions: process.env.FAKE_LATE_OPTIONS ? [] : configOptions('fast'),
-      ...(process.env.FAKE_LISTED_MODELS ? { models: { currentModelId: 'fast', availableModels: MODELS.map((m) => ({ modelId: m.value, name: m.name, ...(m.description ? { description: m.description } : {}) })) } } : {}),
+      configOptions: process.env.FAKE_LATE_OPTIONS ? [] : configOptions('fast', undefined, this.sessions.get(sessionId)),
+      ...(process.env.FAKE_LISTED_MODELS ? { models: { currentModelId: 'fast', availableModels: MODELS.map((m) => ({ modelId: m.value, name: m.name, ...(m.description ? { description: m.description } : {}), ...(process.env.FAKE_MODEL_LEVELS ? { _meta: MODEL_LEVELS[m.value] } : {}) })) } } : {}),
     };
   }
 
@@ -168,9 +212,28 @@ class FakeAgent {
 
   async setSessionConfigOption(params) {
     const s = this.sessions.get(params.sessionId);
+    if (process.env.FAKE_LOG_WRITES) process.stderr.write(`fake: set_config ${params.configId}=${JSON.stringify(params.value)}\n`);
+    // an option the agent refuses to set (FAKE_FAIL_OPTION names it)
+    if (process.env.FAKE_FAIL_OPTION === params.configId) throw new RequestError(-32603, `cannot set ${params.configId}`);
+    if (process.env.FAKE_KIRO) {
+      const write = ++s.writes;
+      if (params.configId === 'effortLevel') s.effort = params.value;
+      if (params.configId !== 'model') return { configOptions: kiroOptions(s) };
+      s.model = params.value;
+      s.effort = undefined;
+      const advertise = () => this.update(params.sessionId, { sessionUpdate: 'config_option_update', configOptions: kiroOptions(s) });
+      if (process.env.FAKE_KIRO === 'early') await advertise();
+      else setTimeout(() => { if (s.writes === write) void advertise(); }, 40);
+      return { configOptions: kiroOptions(s, false) };
+    }
     if (params.configId === 'model') s.model = params.value;
     if (params.configId === 'effort') s.effort = params.value;
-    return { configOptions: configOptions(s.model, s.effort) };
+    if (params.configId === 'agent') s.agent = params.value;
+    if (params.configId === 'fast' && process.env.FAKE_BOOLEAN_FAST) {
+      if (params.type !== 'boolean' || typeof params.value !== 'boolean') throw RequestError.invalidParams({ fast: params.value });
+      s.fast = params.value;
+    }
+    return { configOptions: configOptions(s.model, s.effort, s) };
   }
 
   update(sessionId, update) {
@@ -225,6 +288,24 @@ class FakeAgent {
       });
       await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JSON.stringify(res) } });
       return { stopReason: res.action === 'accept' ? 'end_turn' : 'cancelled' };
+    }
+
+    // what the session was started with beyond plain ACP (`_meta` on session/new)
+    if (text === 'meta') {
+      await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JSON.stringify(s.meta ?? null) } });
+      return { stopReason: 'end_turn' };
+    }
+
+    // Kiro takes the write of a model it doesn't have and fails the prompt
+    if (process.env.FAKE_KIRO && !KIRO_MODELS.some((m) => m.value === s.model)) {
+      throw new RequestError(-32000, `The model '${s.model}' is not available. Please select a different model and try again.`, { errorType: 'InvalidModelError', retryErrorType: 'CLIENT_ERROR' });
+    }
+
+    // the agent leaves its mode itself, as one does when its plan is accepted
+    if (text === 'leave-mode') {
+      s.mode = 'default';
+      await this.update(sid, { sessionUpdate: 'current_mode_update', currentModeId: 'default' });
+      return { stopReason: 'end_turn' };
     }
 
     if (text === 'which-mode') {

@@ -50,7 +50,14 @@ import {
 import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig, initModelEfforts, initModels, listedModels } from './normalize';
 import type { ExtractedConfig, ModelEfforts } from './normalize';
 import { APPROVAL_MODES, agentModeFor, providerModes, providerSessionMeta, resendsModel } from './providers';
-import { APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, hasPermissionModes, type SessionMode, type SessionModel } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, hasPermissionModes, type ProviderOptionDescriptor, type SessionMode, type SessionModel } from '@appubot/protocol';
+import { KIRO_DEFAULT_MODEL, KIRO_MODEL_ADVERT_BOUND_MS, acpModelFlavor, kiroAdvertisesModel, kiroEffortWrite, kiroModelWrite, type AcpModelFlavor } from './agentModels';
+import { acpRegistryProbeResult, discoverAcpRegistryModelOptions, normalizeAcpRegistryLiveConfiguration, type AcpRegistryModelDiscovery } from './acpProbe';
+import {
+  adoptSessionSetup, applyConfigOptionWriteResult, applyCurrentModeId, applyCurrentModelId, applySessionConfigurationUpdate, configOptionWrite,
+  emptyAcpSessionConfigurationState, findModelConfigOption, optionSelectionWrite, parseSessionModelState, sessionModelStateFromInitialize,
+  type AcpSessionConfigurationState,
+} from './runtimeModel';
 import { TerminalManager } from './terminals';
 import { killGroup, killTree, processGroup, spawnCommand } from './spawn';
 import { capturedUrl, quirksFor } from './quirks';
@@ -229,6 +236,14 @@ export class AgentSession {
   private signingIn = false;
   /** the sign-in page the agent opened; outside `login` it means this session needs a login */
   private authUrl?: string;
+  /** the session's options, its mode and its own model list as the agent last stated them (`runtimeModel.ts`) */
+  private cfg: AcpSessionConfigurationState = emptyAcpSessionConfigurationState;
+  /** what this agent's models and options need beyond plain ACP (`agentModels.ts`) */
+  private readonly flavor: AcpModelFlavor;
+  /** told each new set of options (`configOptionsWhen`) */
+  private configWaiters = new Set<(options: readonly SessionConfigOption[]) => void>();
+  /** the reasoning effort picked for this session: Kiro goes back to a model's own level on every model change */
+  private chosenEffortId?: string;
   init?: InitializeResponse;
 
   constructor(
@@ -239,6 +254,8 @@ export class AgentSession {
     private readonly events: AgentSessionEvents,
   ) {
     this.approvals = !hasPermissionModes(spec.id);
+    this.flavor = acpModelFlavor(spec);
+    this.chosenEffortId = opts.effortId;
     this.info = {
       id: '',
       providerId: spec.id,
@@ -249,6 +266,8 @@ export class AgentSession {
       efforts: [],
       fastAvailable: false,
       fastEnabled: false,
+      optionDescriptors: [],
+      modelOptionIds: [],
       commands: [],
       state: 'starting',
     };
@@ -404,7 +423,7 @@ export class AgentSession {
       const mcpServers = toAcpMcpServers(this.opts.mcpServers ?? [], init.agentCapabilities?.mcpCapabilities, (msg) => this.hooks.log('warn', `[${this.spec.id}] ${msg}`));
 
       // what this agent's sessions start with beyond plain ACP (Claude Code: its model catalog)
-      const sessionMeta = providerSessionMeta(this.spec);
+      const sessionMeta = providerSessionMeta(this.spec, this.opts.sessionSettings);
       const meta = sessionMeta ? { _meta: sessionMeta } : {};
       let modes: SessionModeState | null | undefined;
       let configOptions: SessionConfigOption[] | null | undefined;
@@ -456,6 +475,8 @@ export class AgentSession {
         throw err;
       }
 
+      // the models Grok names in `initialize` stand in for a session's own list, as they do below
+      this.cfg = adoptSessionSetup(this.cfg, { modes, configOptions, models: parseSessionModelState(listed) ?? sessionModelStateFromInitialize(init) });
       this.applyModes(modes);
       this.applyConfigOptions(configOptions);
       this.applyListedModels(listed);
@@ -466,6 +487,7 @@ export class AgentSession {
         this.info.models = this.offeredModels(named.models);
         if (!this.info.currentModelId && named.currentModelId && !this.spec.oneModel) this.info.currentModelId = named.currentModelId;
       }
+      this.refreshOptions();
       this.info.state = 'ready';
 
       if (this.approvals) {
@@ -474,18 +496,24 @@ export class AgentSession {
         // a mode AppuBot no longer offers (e.g. an older bot's "plan") is left to the agent's default
         await this.setMode(this.opts.modeId).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setMode(${this.opts.modeId}) failed: ${errorMessage(e)}`));
       }
-      // an agent whose new session names a model it isn't running (`resendsModel`) is told its model even when they match
-      if (this.opts.modelId && (this.opts.modelId !== this.info.currentModelId || (resendsModel(this.spec) && this.info.models.some((m) => m.id === this.opts.modelId)))) {
+      if (this.flavor.kiro) {
+        // Kiro states a model's options only after the model is written: its model, then the effort it then offers
+        if (this.opts.modelId || this.opts.effortId) {
+          await this.setKiroModel(this.opts.modelId ?? KIRO_DEFAULT_MODEL).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setModel(${this.opts.modelId}) failed: ${errorMessage(e)}`));
+        }
+      } else if (this.opts.modelId && (this.opts.modelId !== this.info.currentModelId || ((this.flavor.alwaysSetModel || resendsModel(this.spec)) && this.info.models.some((m) => m.id === this.opts.modelId)))) {
+        // an agent whose new session names a model it isn't running (`resendsModel`) is told its model even when they match
         await this.setModel(this.opts.modelId, true).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setModel(${this.opts.modelId}) failed: ${errorMessage(e)}`));
       }
       // after the model: its efforts are the ones on offer; an effort the model lacks is left to the agent
-      if (this.opts.effortId && this.opts.effortId !== this.info.currentEffortId && this.info.efforts.some((x) => x.id === this.opts.effortId)) {
+      if (!this.flavor.kiro && this.opts.effortId && this.opts.effortId !== this.info.currentEffortId && this.info.efforts.some((x) => x.id === this.opts.effortId)) {
         await this.setEffort(this.opts.effortId).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setEffort(${this.opts.effortId}) failed: ${errorMessage(e)}`));
       }
       // fast mode likewise, only where the model offers it
       if (this.opts.fast !== undefined && this.info.fastAvailable && this.opts.fast !== this.info.fastEnabled) {
         await this.setFast(this.opts.fast).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setFast(${this.opts.fast}) failed: ${errorMessage(e)}`));
       }
+      this.refreshOptions();
       return this.snapshot();
     } catch (err) {
       await this.close(false);
@@ -526,6 +554,76 @@ export class AgentSession {
     } catch (err) {
       this.hooks.log('error', `onTurnOp hook threw: ${errorMessage(err)}`);
     }
+  }
+
+  /**
+   * `info.optionDescriptors` and what goes with it, from the session's options as they stand. True when any of it
+   * changed.
+   */
+  private refreshOptions(): boolean {
+    const live = normalizeAcpRegistryLiveConfiguration(this.categorisedOptions(), this.cfg.modeState, this.cfg.modelState);
+    // AppuBot AI has no fast mode: its descriptors say what `fastAvailable` says
+    const hidden = this.creditOnly ? extractConfig([...this.cfg.configOptions]).fastConfigId : undefined;
+    const optionDescriptors = live.configOptions.filter((d) => d.id !== hidden);
+    const modelOptionIds = (live.modelOptionIds ?? []).filter((id) => id !== hidden);
+    const modelCapabilities: Record<string, ProviderOptionDescriptor[]> = {};
+    for (const model of live.models) {
+      if (model.reasoningEffort !== undefined) modelCapabilities[model.id] = model.reasoningEffort ? [model.reasoningEffort] : [];
+    }
+    const next = {
+      optionDescriptors, modelOptionIds,
+      ...(live.modelsFromModelSelect ? { modelsFromModelSelect: true } : {}),
+      ...(Object.keys(modelCapabilities).length ? { modelCapabilities } : {}),
+    };
+    const { optionDescriptors: was, modelOptionIds: wasIds, modelsFromModelSelect: wasSelect, modelCapabilities: wasCapabilities } = this.info;
+    const before = { optionDescriptors: was, modelOptionIds: wasIds, ...(wasSelect ? { modelsFromModelSelect: true } : {}), ...(wasCapabilities ? { modelCapabilities: wasCapabilities } : {}) };
+    if (JSON.stringify(before) === JSON.stringify(next)) return false;
+    this.info.optionDescriptors = [...optionDescriptors];
+    this.info.modelOptionIds = modelOptionIds;
+    if (next.modelsFromModelSelect) this.info.modelsFromModelSelect = true;
+    else delete this.info.modelsFromModelSelect;
+    if (next.modelCapabilities) this.info.modelCapabilities = next.modelCapabilities;
+    else delete this.info.modelCapabilities;
+    return true;
+  }
+
+  /**
+   * The session's options, each under the ACP category AppuBot reads it by (`extractConfig`): an agent that leaves its
+   * model, mode or reasoning effort option unmarked has it read by its id, and what the session says of its options
+   * (`optionDescriptors`, `modelOptionIds`, `modelCapabilities`) says the same as `models` and `efforts` do.
+   */
+  private categorisedOptions(): SessionConfigOption[] {
+    const known = extractConfig([...this.cfg.configOptions]);
+    return this.cfg.configOptions.map((option) => {
+      const category = option.id === known.modelConfigId ? 'model' : option.id === known.modeConfigId ? 'mode' : option.id === known.effortConfigId ? 'thought_level' : undefined;
+      // `thinking` is a reasoning category of its own (Mistral Vibe's)
+      return !category || option.category === category || (category === 'thought_level' && option.category === 'thinking') ? option : { ...option, category };
+    });
+  }
+
+  /**
+   * The session's options once they satisfy `ready`: as they stand, else the first later set that does. Undefined
+   * when none does within `ms`.
+   */
+  private configOptionsWhen(ready: (options: readonly SessionConfigOption[]) => boolean, ms: number): Promise<readonly SessionConfigOption[] | undefined> {
+    if (ready(this.cfg.configOptions)) return Promise.resolve(this.cfg.configOptions);
+    return new Promise((resolve) => {
+      const waiter = (options: readonly SessionConfigOption[]): void => {
+        if (!ready(options)) return;
+        clearTimeout(timer);
+        this.configWaiters.delete(waiter);
+        resolve(options);
+      };
+      const timer = setTimeout(() => {
+        this.configWaiters.delete(waiter);
+        resolve(undefined);
+      }, ms);
+      this.configWaiters.add(waiter);
+    });
+  }
+
+  private tellConfigWaiters(): void {
+    for (const waiter of [...this.configWaiters]) waiter(this.cfg.configOptions);
   }
 
   private applyModes(modes: SessionModeState | null | undefined): void {
@@ -662,6 +760,9 @@ export class AgentSession {
   private onSessionUpdate(params: SessionNotification): void {
     if (!this.info.id) this.info.id = params.sessionId;
     const update = params.update;
+    const cfgBefore = this.cfg;
+    // a set of options that isn't a list says nothing
+    if (update.sessionUpdate !== 'config_option_update' || Array.isArray(update.configOptions)) this.cfg = applySessionConfigurationUpdate(this.cfg, params);
     const ops = this.assembler.handle(update, this.replaying);
     if (ops.length === 0 && !['agent_message_chunk', 'agent_thought_chunk', 'user_message_chunk'].includes(update.sessionUpdate)) {
       this.hooks.log('debug', `[${this.spec.id}] ignored session/update ${update.sessionUpdate}`);
@@ -729,6 +830,10 @@ export class AgentSession {
         this.fastConfigId = cfg.fastConfigId;
         this.fastKind = cfg.fastKind;
       }
+    }
+    if (this.cfg !== cfgBefore) {
+      if (this.refreshOptions()) stateChanged = true;
+      if (update.sessionUpdate === 'config_option_update') this.tellConfigWaiters();
     }
     if (stateChanged && this.info.state !== 'starting') this.emitState();
   }
@@ -933,6 +1038,7 @@ export class AgentSession {
       await this.switchMode(modeId, this.info.modes);
       this.info.currentModeId = modeId;
     }
+    this.refreshOptions();
     this.emitState();
     return this.snapshot();
   }
@@ -940,15 +1046,38 @@ export class AgentSession {
   /** Put the agent on one of its own modes (`modes`: the ones it reported). */
   private async switchMode(modeId: string, modes: SessionMode[]): Promise<void> {
     if (this.nativeModes && modes.some((m) => m.id === modeId)) {
-      await this.conn!.setSessionMode({ sessionId: this.info.id, modeId });
+      await this.writeSessionMode(modeId);
     } else if (this.modeConfigId) {
-      const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.modeConfigId, value: modeId });
-      this.applyConfigOptions(res.configOptions);
+      await this.writeConfigOption(this.modeConfigId, modeId, { allowUnlistedValue: true, resendCurrentValue: true });
     } else if (this.nativeModes) {
-      await this.conn!.setSessionMode({ sessionId: this.info.id, modeId });
+      await this.writeSessionMode(modeId);
     } else {
       throw new Error(`${this.spec.name} does not support session modes`);
     }
+  }
+
+  /** `session/set_mode`, for an agent whose modes came in `modes`. */
+  private async writeSessionMode(modeId: string): Promise<void> {
+    await this.conn!.setSessionMode({ sessionId: this.info.id, modeId });
+    this.cfg = applyCurrentModeId(this.cfg, modeId);
+  }
+
+  /**
+   * Write one of the session's options (`session/set_config_option`), as every setter here does. Nothing is sent for
+   * the value the option already has, unless `resendCurrentValue`; a value the option doesn't list is refused before
+   * anything is sent, unless `allowUnlistedValue` leaves it to the agent. The agent's answer becomes the session's
+   * options, unless a set of its own came while the write was on its way (that one is newer).
+   */
+  private async writeConfigOption(configId: string, value: string | boolean, options?: { allowUnlistedValue?: boolean; resendCurrentValue?: boolean }): Promise<void> {
+    const write = configOptionWrite({ state: this.cfg, sessionId: this.info.id, configId, value, ...(options ? { options } : {}) });
+    if (write._tag === 'Unchanged') return;
+    const updatesBefore = this.cfg.configOptionUpdates;
+    const res = await this.conn!.setSessionConfigOption(write.payload);
+    // an answer without options says nothing of them: what was known stays
+    if (!Array.isArray(res?.configOptions) || this.cfg.configOptionUpdates !== updatesBefore) return;
+    this.cfg = applyConfigOptionWriteResult(this.cfg, updatesBefore, res);
+    this.applyConfigOptions(res.configOptions);
+    this.tellConfigWaiters();
   }
 
   /** The agent's own mode for the user's choice (`agentModeFor`): its no-questions mode for Full access, and back. */
@@ -969,16 +1098,42 @@ export class AgentSession {
       return this.snapshot();
     }
     if (this.creditOnly && !creditModelAllowed(modelId)) throw new Error(`AppuBot AI runs ${CREDIT_MODELS_TEXT} only`);
+    if (this.flavor.kiro) return this.setKiroModel(modelId);
     if (!this.modelConfigId && !this.modelsListed) throw new Error(`${this.spec.name} does not expose model selection`);
     if (modelId === this.info.currentModelId && !resend) return this.snapshot();
     if (this.modelConfigId) {
-      const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.modelConfigId, value: modelId });
-      this.applyConfigOptions(res?.configOptions);
+      // a model the agent doesn't list is its to judge (a custom id); a model it is said to be on is sent all the same
+      await this.writeConfigOption(this.modelConfigId, modelId, { allowUnlistedValue: true, resendCurrentValue: true });
     } else {
       // its options stay as they were reported, for the model they were reported for, until the agent sends others
       await this.conn!.extMethod('session/set_model', { sessionId: this.info.id, modelId });
+      this.cfg = applyCurrentModelId(this.cfg, modelId);
     }
     this.info.currentModelId = modelId;
+    this.refreshOptions();
+    this.emitState();
+    return this.snapshot();
+  }
+
+  /**
+   * Kiro's order of writes (`agentModels.ts`): the model, to its `model` option even before Kiro advertises one, then
+   * the session's reasoning effort once Kiro has advertised that model, when the model offers that level. A rejected
+   * effort, or no advert in time, keeps Kiro's level.
+   */
+  private async setKiroModel(modelId: string): Promise<SessionInfo> {
+    const write = kiroModelWrite({ configOptions: this.cfg.configOptions, model: modelId });
+    const applied = write._tag === 'Unchanged' ? write.model : write.value;
+    if (write._tag === 'SetConfigOption') await this.writeConfigOption(write.configId, write.value, { allowUnlistedValue: true });
+    if (applied) this.info.currentModelId = applied;
+    if (this.chosenEffortId !== undefined) {
+      const advertised = await this.configOptionsWhen((options) => kiroAdvertisesModel(options, applied), KIRO_MODEL_ADVERT_BOUND_MS);
+      if (!advertised) this.hooks.log('warn', `[${this.spec.id}] did not advertise the model's reasoning effort`);
+      const effort = kiroEffortWrite(advertised, this.chosenEffortId);
+      if (effort._tag === 'SetConfigOption') {
+        await this.writeConfigOption(effort.configId, effort.value).catch((e) => this.hooks.log('warn', `[${this.spec.id}] rejected the reasoning effort ${effort.value}: ${errorMessage(e)}`));
+      }
+    }
+    this.refreshOptions();
     this.emitState();
     return this.snapshot();
   }
@@ -1018,9 +1173,10 @@ export class AgentSession {
   async setEffort(effortId: string): Promise<SessionInfo> {
     this.ensureUsable();
     if (!this.effortConfigId) throw new Error(`${this.spec.name} offers no reasoning effort for this model`);
-    const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.effortConfigId, value: effortId });
-    this.applyConfigOptions(res?.configOptions);
+    await this.writeConfigOption(this.effortConfigId, effortId, { allowUnlistedValue: true, resendCurrentValue: true });
+    this.chosenEffortId = effortId;
     this.info.currentEffortId = effortId;
+    this.refreshOptions();
     this.emitState();
     return this.snapshot();
   }
@@ -1029,15 +1185,85 @@ export class AgentSession {
     this.ensureUsable();
     if (this.creditOnly && enabled) throw new Error('AppuBot AI has no fast mode');
     if (!this.fastConfigId) throw new Error(`${this.spec.name} offers no fast mode for this model`);
-    const res = await this.conn!.setSessionConfigOption(
-      this.fastKind === 'boolean'
-        ? { sessionId: this.info.id, configId: this.fastConfigId, type: 'boolean', value: enabled }
-        : { sessionId: this.info.id, configId: this.fastConfigId, value: enabled ? 'on' : 'off' },
-    );
-    this.applyConfigOptions(res?.configOptions);
+    await this.writeConfigOption(this.fastConfigId, this.fastKind === 'boolean' ? enabled : enabled ? 'on' : 'off', { resendCurrentValue: true });
     if (this.info.fastAvailable) this.info.fastEnabled = enabled;
+    this.refreshOptions();
     this.emitState();
     return this.snapshot();
+  }
+
+  /** See `AgentRuntime.setOption`. */
+  async setOption(optionId: string, value: string | boolean): Promise<SessionInfo> {
+    this.ensureUsable();
+    // the options with setters of their own go through them, so their rules hold (AppuBot AI's models and fast mode)
+    const known = extractConfig([...this.cfg.configOptions]);
+    if (typeof value === 'string' && (optionId === this.modelConfigId || optionId === findModelConfigOption(this.cfg.configOptions)?.id)) return this.setModel(value);
+    if (this.creditOnly && optionId === known.fastConfigId) {
+      if (value === true || value === 'on') throw new Error('AppuBot AI has no fast mode');
+      return this.snapshot();
+    }
+    const write = optionSelectionWrite(this.cfg, { id: optionId, value });
+    switch (write._tag) {
+      case 'Skipped':
+        this.hooks.log('debug', `[${this.spec.id}] left option ${optionId} as it is: ${write.reason}`);
+        break;
+      case 'Unchanged':
+        break;
+      case 'SetMode':
+        await this.writeSessionMode(write.modeId);
+        this.noteOwnMode(write.modeId);
+        break;
+      case 'SetConfigOption':
+        await this.writeConfigOption(write.configId, write.value);
+        if (write.configId === known.effortConfigId && typeof write.value === 'string') {
+          this.chosenEffortId = write.value;
+          this.info.currentEffortId = write.value;
+        }
+        if (write.configId === known.fastConfigId && this.info.fastAvailable) this.info.fastEnabled = write.value === true || write.value === 'on';
+        break;
+    }
+    this.refreshOptions();
+    this.emitState();
+    return this.snapshot();
+  }
+
+  /** The agent was put on one of its own modes through its options: what the session says of its mode follows. */
+  private noteOwnMode(modeId: string): void {
+    if (this.approvals) this.agentModeId = modeId;
+    else if (this.info.modes.some((m) => m.id === modeId)) this.info.currentModeId = modeId;
+  }
+
+  /** See `AgentRuntime.discoverModelOptions`. */
+  async discoverModelOptions(discovery: AcpRegistryModelDiscovery): Promise<void> {
+    this.ensureUsable();
+    if (this.info.state === 'prompting') throw new AgentBusyError(this.info.id);
+    // one model, or only the ones AppuBot AI pays for: there is nothing to open, or nothing else may be opened
+    if (this.spec.oneModel) return;
+    const live = normalizeAcpRegistryLiveConfiguration(this.categorisedOptions(), this.cfg.modeState, this.cfg.modelState);
+    const result = {
+      probe: acpRegistryProbeResult(
+        this.spec.id,
+        { sessionId: this.info.id, initializeResult: this.init ?? { protocolVersion: PROTOCOL_VERSION }, sessionSetupResult: {}, modelConfigId: this.modelConfigId ?? this.cfg.modelConfigId },
+        null,
+        undefined,
+        live,
+      ),
+      slashCommands: this.info.commands.map((c) => ({ name: c.name, ...(c.description ? { description: c.description } : {}) })),
+      skills: [],
+      modelsFromModelSelect: live.modelsFromModelSelect === true,
+    };
+    await discoverAcpRegistryModelOptions(
+      {
+        getConfigOptions: () => this.categorisedOptions(),
+        getModeState: () => this.cfg.modeState,
+        setConfigOption: (configId, value, options) => this.writeConfigOption(configId, value, options),
+      },
+      live.currentModelId,
+      result,
+      this.creditOnly ? { ...discovery, onProbed: async (probed) => (await discovery.onProbed(probed)).filter((id) => creditModelAllowed(id)) } : discovery,
+    );
+    this.refreshOptions();
+    this.emitState();
   }
 
   /** Kill the agent process tree (SIGTERM, then SIGKILL after 2s). */

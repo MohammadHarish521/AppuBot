@@ -1,6 +1,8 @@
 /**
- * Each agent's model catalog (protocol `modelCatalog.ts`): the models the agent lists, each with its own reasoning-effort
- * levels and default.
+ * Each agent's model catalog (protocol `modelCatalog.ts`): the models the agent offers, each with its options (its
+ * reasoning levels and their default, its switches). What a session lists is turned into the catalog by protocol
+ * `agentModels.ts`: Claude Code's models (its profiles' and AppuBot AI's too) take their options from the bundled
+ * catalog, Codex's and any other agent's from what the agent reported for each model.
  *
  * Agents list their models in a session, and most report effort levels only for the session's current model. So a read
  * opens a short session of the agent's own in an empty folder, takes its model list, then switches once to each model
@@ -17,8 +19,9 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPUBOT_AI_PROVIDER_ID, CATALOG_STALE_MS, agentChoices, creditModelAllowed, knownModels, providerBase, withoutRetired, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
-import { providerModes, type SessionInfo } from '@appubot/agent-runtime';
+import { CATALOG_STALE_MS, agentChoices, agentModels, claudeCatalogHasModel, findCatalogModel, knownModels, modelRoute, providerBase, type AgentCatalog, type AgentModels, type CatalogModel, type Provider, type SessionModel } from '@appubot/protocol';
+import type { ProviderOptionDescriptor, ServerProviderModel } from '@appubot/protocol';
+import { acpRegistryCurrentModelOptions, acpRegistryLearnedModelOptionsBinding, makeAcpRegistryLearnedModelOptionsStore, providerModes, withAcpRegistryLearnedModelOptions, type AcpRegistryLearnedModelOptionsStore, type SessionInfo } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
 
@@ -46,15 +49,25 @@ interface Kept {
   modes: SessionModel[];
   /** each model's levels, by model id */
   levels: Record<string, Levels>;
+  /** what the models that say so up front offer beside their levels, by model id (an agent without a catalog of its own) */
+  stated?: Record<string, ProviderOptionDescriptor[]>;
+  /** the options its sessions stated for each model they ran, as the learned-options store keeps them */
+  learned?: string;
   error?: string;
 }
 
+/** What a session says that the catalog keeps. */
+type Learnt = Pick<SessionInfo, 'providerId' | 'efforts' | 'effortsModelId' | 'modelEfforts'> & Partial<Pick<SessionInfo, 'currentModelId' | 'optionDescriptors' | 'modelOptionIds' | 'modelsFromModelSelect' | 'modelCapabilities'>>;
+
+/** Claude Code and Codex take their models' options from catalogs of their own (protocol `agentModels.ts`). */
+const hasOwnCatalog = (id: string): boolean => providerBase(id) === 'claude-code' || providerBase(id) === 'codex';
 const sameLevels = (a: Levels | undefined, b: Levels): boolean => !!a && a.defaultEffort === b.defaultEffort && JSON.stringify(a.efforts) === JSON.stringify(b.efforts);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ModelCatalog {
   private kept: Record<string, Kept> | null = null;
   private reads = new Map<string, Promise<void>>();
+  private learnedStores = new Map<string, AcpRegistryLearnedModelOptionsStore>();
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -70,8 +83,18 @@ export class ModelCatalog {
     return targets.map((id) => this.view(id, providers.find((p) => p.id === id), threads));
   }
 
-  /** What a session reports teaches the catalog: the levels of the model they were reported for. */
-  learn(info: Pick<SessionInfo, 'providerId' | 'efforts' | 'effortsModelId' | 'modelEfforts'>): void {
+  /** What to send an agent for a model: the id its session lists for it (`opus` for Opus 5.5), else the id as it is. */
+  routeFor(id: string, modelId: string): string {
+    return modelRoute(this.models(id).routes, modelId);
+  }
+
+  /** An agent's model by its id or any id it answers to ('' is the model a chat starts on), with its options. */
+  model(id: string, modelId: string | undefined): CatalogModel | undefined {
+    return findCatalogModel(this.models(id).models, modelId);
+  }
+
+  /** What a session reports teaches the catalog: the levels of the model they were reported for, and what else it states for that model. */
+  learn(info: Learnt): void {
     const k = this.store()[info.providerId];
     if (!k) return;
     let changed = false;
@@ -84,12 +107,70 @@ export class ModelCatalog {
     };
     for (const [modelId, l] of Object.entries(info.modelEfforts ?? {})) set(modelId, l);
     if (info.effortsModelId) set(info.effortsModelId, { efforts: info.efforts });
-    if (changed) this.saveSoon();
+    if (this.learnOptions(info, 'live')) changed = true;
+    if (!changed) return;
+    this.saveSoon();
+    // an open picker shows what the chat just taught
+    this.ctx.bus.emit('providers.catalog', this.get([info.providerId]));
+  }
+
+  /**
+   * Keep what a session states for its current model beside its levels (an agent's own choices), and what its models
+   * say up front. A running chat's word replaces what was kept; a read's only fills a model nothing has reported yet.
+   * True when something changed.
+   */
+  private learnOptions(info: Learnt, source: 'live' | 'discovered'): boolean {
+    const k = this.store()[info.providerId];
+    if (!k || hasOwnCatalog(info.providerId)) return false;
+    let changed = false;
+    if (info.modelCapabilities) {
+      const stated = { ...k.stated, ...info.modelCapabilities };
+      if (JSON.stringify(stated) !== JSON.stringify(k.stated ?? {})) { k.stated = stated; changed = true; }
+    }
+    const current = acpRegistryCurrentModelOptions({
+      models: [], currentModelId: info.currentModelId ?? null, configOptions: info.optionDescriptors ?? [],
+      ...(info.modelOptionIds ? { modelOptionIds: info.modelOptionIds } : {}), ...(info.modelsFromModelSelect ? { modelsFromModelSelect: true } : {}),
+    });
+    if (current) {
+      const store = this.learnedOf(info.providerId);
+      const before = store.get();
+      store.learn(current.modelId, current.options, source);
+      if (store.get() !== before) changed = true;
+    }
+    return changed;
+  }
+
+  /** The options an agent's sessions stated for each model, trusted for the agent's version they were read from. */
+  private learnedOf(id: string, p = this.ctx.s.providers.list().find((x) => x.id === id)): AcpRegistryLearnedModelOptionsStore {
+    let store = this.learnedStores.get(id);
+    if (!store) {
+      store = makeAcpRegistryLearnedModelOptionsStore({
+        binding: acpRegistryLearnedModelOptionsBinding({ command: p?.command ?? id, args: p?.args ?? [], registry: p?.registry ? { id: p.registry.id } : null }),
+        persistence: {
+          load: () => this.store()[id]?.learned,
+          save: (json) => { const k = this.store()[id]; if (k && k.learned !== json) { k.learned = json; this.saveSoon(); } },
+        },
+      });
+      this.learnedStores.set(id, store);
+    }
+    store.setVersion(p?.version ?? null);
+    return store;
+  }
+
+  /**
+   * What an agent's models offer beside their levels, by model: what a model says up front, then what its sessions
+   * stated while they ran it.
+   */
+  private statedOptions(id: string, p: Provider | undefined, k: Kept | undefined, listed: readonly SessionModel[]): ReadonlyMap<string, ReadonlyArray<ProviderOptionDescriptor>> {
+    if (!k || hasOwnCatalog(id)) return new Map();
+    const models = listed.map((m): ServerProviderModel => ({ slug: m.id, name: m.name, isCustom: false, capabilities: k.stated?.[m.id] ? { optionDescriptors: k.stated[m.id]! } : null }));
+    return new Map(withAcpRegistryLearnedModelOptions({ models }, this.learnedOf(id, p).get()).models.map((m) => [m.slug, m.capabilities?.optionDescriptors ?? []]));
   }
 
   /** Drop an agent's catalog (its models changed: custom endpoints); the next picker reads it again. */
   forget(id: string): void {
     const all = this.store();
+    this.learnedStores.delete(id);
     if (!all[id]) return;
     delete all[id];
     this.save();
@@ -138,21 +219,35 @@ export class ModelCatalog {
     return !k || !k.models.length || k.version !== (p.version ?? null) || Date.now() - k.checkedAt >= CATALOG_STALE_MS;
   }
 
+  /** The agent's models as its catalog has them, from what was read (`agentModels`). */
+  private models(id: string, p = this.ctx.s.providers.list().find((x) => x.id === id), threads?: ReturnType<CoreCtx['s']['threads']['list']>): AgentModels {
+    const k = this.store()[id];
+    // never an empty list for an agent that runs: a chat's list, else the models it's known to offer, stand in
+    const chats = k?.models.length ? [] : agentChoices(threads ?? this.ctx.s.threads.list({ limit: 10_000 }), id).models;
+    const listed = k?.models.length ? k.models : chats.length ? chats : knownModels(id);
+    // levels read from another version of the agent may be out of date: the known ones stand in until it is read again
+    const levels = k && k.version === (p?.version ?? null) ? k.levels : {};
+    const stated = this.statedOptions(id, p, k, listed);
+    return agentModels({
+      providerId: id,
+      rows: listed.map((m) => {
+        // a profile not read yet (or whose read failed: a used-up account) borrows what another profile of the agent read
+        const l = levels[m.id] ?? this.siblingLevels(id, p?.version ?? null, m.id);
+        const options = stated.get(m.id);
+        return { ...m, ...(l ? { efforts: l.efforts, ...(l.defaultEffort ? { defaultEffort: l.defaultEffort } : {}) } : {}), ...(options?.length ? { options } : {}) };
+      }),
+      ...(k?.defaultModelId ? { startModelId: k.defaultModelId } : {}),
+    });
+  }
+
   private view(id: string, p: Provider | undefined, threads: ReturnType<CoreCtx['s']['threads']['list']>): AgentCatalog {
     const k = this.store()[id];
     const chats = agentChoices(threads, id);
-    // never an empty list for an agent that runs: a chat's list, else the models it's known to offer, stand in
-    const models = this.offered(id, k?.models.length ? k.models : chats.models.length ? chats.models : knownModels(id));
-    // levels read from another version of the agent may be out of date: the known ones stand in until it is read again
-    const levels = k && k.version === (p?.version ?? null) ? k.levels : {};
+    const { models, defaultModelId } = this.models(id, p, threads);
     return {
       providerId: id,
-      models: models.map((m) => {
-        // a profile not read yet (or whose read failed: a used-up account) borrows what another profile of the agent read
-        const l = levels[m.id] ?? this.siblingLevels(id, p?.version ?? null, m.id);
-        return l ? { ...m, efforts: l.efforts, ...(l.defaultEffort ? { defaultEffort: l.defaultEffort } : {}) } : m;
-      }),
-      ...(k?.defaultModelId ? { defaultModelId: k.defaultModelId } : {}),
+      models,
+      ...(defaultModelId ? { defaultModelId } : {}),
       modes: providerModes(id, k?.modes.length ? k.modes : chats.modes),
       checkedAt: k?.checkedAt ?? 0,
       refreshing: this.reads.has(id),
@@ -167,11 +262,6 @@ export class ModelCatalog {
       if (other !== id && providerBase(other) === base && k.version === version && k.levels[modelId]) return k.levels[modelId];
     }
     return undefined;
-  }
-
-  /** AppuBot AI lists the models its credit pays for; a free model OpenCode's server has retired is gone. */
-  private offered(id: string, models: SessionModel[]): SessionModel[] {
-    return id === APPUBOT_AI_PROVIDER_ID ? models.filter((m) => creditModelAllowed(m.id)) : withoutRetired(models);
   }
 
   private async readOnce(id: string, fresh: boolean): Promise<void> {
@@ -211,7 +301,10 @@ export class ModelCatalog {
         const start = info.currentEffortId && !info.efforts.some((e) => e.id === 'default') ? info.currentEffortId : undefined;
         levels[info.effortsModelId] = { efforts: info.efforts, ...(levels[info.effortsModelId]?.defaultEffort ?? start ? { defaultEffort: levels[info.effortsModelId]?.defaultEffort ?? start } : {}) };
       }
-      all[id] = { version, checkedAt: Date.now(), models: info.models, ...(info.currentModelId ? { defaultModelId: info.currentModelId } : {}), modes: info.modes, levels };
+      all[id] = { version, checkedAt: Date.now(), models: info.models, ...(info.currentModelId ? { defaultModelId: info.currentModelId } : {}), modes: info.modes, levels, ...(!fresh && before?.stated ? { stated: before.stated } : {}), ...(!fresh && before?.learned ? { learned: before.learned } : {}) };
+      // a forced read starts over on what the models stated, too
+      if (fresh && !hasOwnCatalog(id)) this.learnedOf(id, p).clear();
+      this.learnOptions(info, 'live');
       this.save();
       await this.discover(info, levels);
       all[id] = { ...all[id]!, levels };
@@ -229,7 +322,11 @@ export class ModelCatalog {
    */
   private async discover(info: SessionInfo, levels: Record<string, Levels>): Promise<void> {
     if (info.modelsListed) return;
-    const todo = info.models.map((m) => m.id).filter((m) => !levels[m] && m !== info.currentModelId);
+    // Claude Code's models have their options in the catalog: only one it doesn't know is opened
+    const inCatalog = (modelId: string) => providerBase(info.providerId) === 'claude-code' && claudeCatalogHasModel(modelId);
+    // an agent that states options for its models has each one opened once for those, too
+    const learned = !hasOwnCatalog(info.providerId) && info.optionDescriptors?.length ? this.learnedOf(info.providerId).get() : undefined;
+    const todo = info.models.map((m) => m.id).filter((m) => (!levels[m] || (learned && !learned.has(m))) && m !== info.currentModelId && !inCatalog(m));
     let switched = false;
     try {
       for (let i = 0; i < todo.length; i += DISCOVERY_BATCH) {
@@ -240,7 +337,10 @@ export class ModelCatalog {
           const now = await this.ctx.runtime.setModel(info.id, modelId).catch(() => undefined);
           if (!now) continue;
           const read = now.effortsModelId === modelId ? now : await this.settled(info.id, modelId);
-          if (read) levels[modelId] = { efforts: read.efforts };
+          const known = levels[modelId]?.defaultEffort;
+          if (read) levels[modelId] = { efforts: read.efforts, ...(known ? { defaultEffort: known } : {}) };
+          // a model that states nothing is kept as such, so it isn't opened again on the next read
+          if (learned && !this.learnOptions({ ...(read ?? now), currentModelId: modelId }, 'discovered')) this.learnedOf(info.providerId).learn(modelId, [], 'discovered');
         }
       }
     } finally {

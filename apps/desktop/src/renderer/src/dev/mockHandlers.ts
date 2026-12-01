@@ -8,7 +8,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
@@ -229,6 +229,12 @@ export function createHandlers(g: MockGateway): Handlers {
     'threads.setFast': (p) => {
       const t = g.patchThread(p.id, { fast: p.fast });
       putBot(BotSchema.parse({ ...bot(t.botId), fast: p.fast, updatedAt: Date.now() }));
+      return t;
+    },
+    'threads.setOption': (p) => {
+      const modelOptions = withModelOption(g.thread(p.id).modelOptions, p.optionId, p.value);
+      const t = g.patchThread(p.id, { modelOptions });
+      putBot(BotSchema.parse({ ...bot(t.botId), modelOptions, updatedAt: Date.now() }));
       return t;
     },
     'threads.warm': (p) => {

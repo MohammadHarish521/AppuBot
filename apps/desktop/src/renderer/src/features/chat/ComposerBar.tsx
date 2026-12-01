@@ -5,7 +5,7 @@ import { memo } from 'react';
 import { APPUBOT_AI_PROVIDER_ID, offeredModels, type Thread } from '@appubot/protocol';
 import { effortsFor } from '@appubot/chat-core';
 import { confirm } from '../../lib/actions';
-import { setThreadEffort, setThreadFast, setThreadMode, setThreadModel, switchThreadAgent, useThreadChoices } from '../../lib/choices';
+import { setThreadEffort, setThreadFast, setThreadMode, setThreadModel, setThreadOption, switchThreadAgent, useThreadChoices } from '../../lib/choices';
 import { getState, useStore } from '../../lib/store';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker } from '../providers/PermissionPicker';
@@ -70,6 +70,7 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
     if (n.modelId !== undefined && n.modelId !== thread.modelId) { void setThreadModel(thread, n.modelId); onModel?.(n.modelId); }
     if (n.effort !== undefined && n.effort !== thread.effortId) void setThreadEffort(thread, n.effort);
     if (n.fast !== undefined && n.fast !== thread.fast) void setThreadFast(thread, n.fast);
+    if (n.option) void setThreadOption(thread, n.option.id, n.option.value);
   };
   return (
     <ModelPicker
@@ -86,6 +87,7 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
       efforts={own ? effortsFor(thread, threads) : undefined}
       fast={thread.fast}
       fastAvailable={thread.fastAvailable && thread.providerId !== APPUBOT_AI_PROVIDER_ID}
+      modelOptions={thread.modelOptions ?? []}
       contextSize={thread.context?.size}
       onChange={onChange}
     />

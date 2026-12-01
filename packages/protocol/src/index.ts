@@ -23,3 +23,6 @@ export * from './freeModels';
 export * from './carry';
 export * from './effortLevels';
 export * from './modelCatalog';
+export * from './agentModels';
+export * from './modelPick';
+export * from './model';

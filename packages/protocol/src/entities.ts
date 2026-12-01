@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ProviderOptionSelection } from './model/contracts';
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
 
 /**
@@ -223,6 +224,8 @@ export const BotSchema = z.object({
   effort: z.string().default(''),
   /** fast mode (Claude Code's `fast` option), applied to its chat's session where the model offers it */
   fast: z.boolean().default(false),
+  /** its model's other options as picked (Thinking off, …), by the option's id; one the model lacks is left out when applied */
+  modelOptions: z.array(ProviderOptionSelection).optional(),
   workspace: z.string(),                   // absolute dir (~/AppuBot/<slug>)
   computerUse: z.boolean().default(true),
   /** unused for now (permissions follow the agent's own mode); kept so saved bots and older phones still parse */
@@ -312,6 +315,8 @@ export const ThreadSchema = z.object({
   /** the current model offers fast mode (Claude Code's `fast` option), and whether it is on */
   fastAvailable: z.boolean().default(false),
   fast: z.boolean().default(false),
+  /** the model's other options as picked for this chat (`Bot.modelOptions`) */
+  modelOptions: z.array(ProviderOptionSelection).optional(),
   commands: z.array(SlashCommandSchema).default([]),
   /** `group`: the bot's thread for one group's conversation (never its current thread; `groupId` names the group) */
   source: z.enum(['desktop', 'mobile', 'routine', 'channel', 'group']).default('desktop'),

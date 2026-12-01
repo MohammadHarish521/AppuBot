@@ -419,6 +419,11 @@ export class BotsService {
     if (!next.characterId) delete next.characterId;
     // an empty model is the agent's own default; another agent doesn't have the old one's model
     if (patch.modelId === '' || (next.providerId !== prev.providerId && patch.modelId === undefined)) delete next.modelId;
+    // another model (or agent) starts without the old one's other options, unless they came along
+    if (patch.modelOptions === undefined && prev.modelOptions?.length && (next.providerId !== prev.providerId || (next.modelId ?? '') !== (prev.modelId ?? ''))) {
+      const catalog = this.ctx.s.providers.catalog;
+      if (next.providerId !== prev.providerId || catalog.model(next.providerId, next.modelId)?.id !== catalog.model(prev.providerId, prev.modelId)?.id) next.modelOptions = [];
+    }
     // AppuBot AI (the launch bonus): Sonnet and Haiku, no fast mode; a pick of anything else is refused, an old one dropped
     checkCreditPick(next.providerId, { modelId: patch.modelId, fast: patch.fast }, !!this.ctx.s.credit?.promo());
     if (isAppubotAi(next.providerId)) {
@@ -454,6 +459,9 @@ export class BotsService {
       }
       if (chat && next.fast !== prev.fast && next.fast !== chat.fast) {
         void this.ctx.s.chat.setFast(chat.id, next.fast).catch((e) => this.ctx.log.warn(`setting fast mode of ${next.name} failed`, String(e)));
+      }
+      if (chat && JSON.stringify(next.modelOptions ?? []) !== JSON.stringify(prev.modelOptions ?? []) && JSON.stringify(next.modelOptions ?? []) !== JSON.stringify(chat.modelOptions ?? [])) {
+        this.ctx.s.chat.setOptions(chat.id, next.modelOptions ?? []);
       }
       if (chat && next.modeId && next.modeId !== prev.modeId && next.modeId !== chat.modeId) {
         void this.ctx.s.chat.setMode(chat.id, next.modeId).catch((e) => this.ctx.log.warn(`setting the mode of ${next.name} failed`, String(e)));

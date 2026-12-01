@@ -23,6 +23,12 @@ export { resolveExecutable, getPathEntries, getPathString, getLoginShellPath } f
 export { TurnAssembler, extractConfig, mapToolKind, friendlyToolTitle } from './normalize';
 export type { ModelEfforts } from './normalize';
 export { TerminalManager } from './terminals';
+export * from './sessionConfig';
+export * from './runtimeModel';
+export * from './acpProbe';
+export * from './acpRegistryModels';
+export * from './learnedModelOptions';
+export * from './agentModels';
 export {
   applyLoginHome, cmdLaunch, cmdLine, cmdShimTarget, directExecutable, escapeCmdArg, executableNames, killGroup, killTree, launchSpec, mergeEnv,
   pathKey, processGroup, spawnCommand, taskkillCommand, whichSync, withPath, withoutEnv, type Launch,
@@ -273,6 +279,18 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       const s = sessions.get(sessionId);
       if (!s) throw new SessionNotFoundError(sessionId);
       return s.setFast(enabled);
+    },
+
+    async setOption(sessionId, optionId, value) {
+      const s = sessions.get(sessionId);
+      if (!s) throw new SessionNotFoundError(sessionId);
+      return s.setOption(optionId, value);
+    },
+
+    async discoverModelOptions(sessionId, discovery) {
+      const s = sessions.get(sessionId);
+      if (!s) throw new SessionNotFoundError(sessionId);
+      await s.discoverModelOptions(discovery);
     },
 
     async closeSession(sessionId) {

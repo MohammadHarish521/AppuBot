@@ -2,11 +2,12 @@
  * Public contract of @appubot/agent-runtime.
  * The desktop gateway depends ONLY on these types + `createAgentRuntime()`.
  */
-import type { Part, ProviderAuth, SessionMode, SessionModel, SlashCommand, PermissionOptionSchema, ToolContent } from '@appubot/protocol';
+import type { Part, ProviderAuth, ProviderOptionDescriptor, SessionMode, SessionModel, SlashCommand, PermissionOptionSchema, ToolContent } from '@appubot/protocol';
 import type { z } from 'zod';
 import type { AuthMethodInfo } from './errors';
 import type { ElicitationAnswer, ElicitationAsk } from './elicitation';
 import type { ModelEfforts } from './normalize';
+import type { AcpRegistryModelDiscovery } from './acpProbe';
 
 export type PermissionOption = z.infer<typeof PermissionOptionSchema>;
 
@@ -81,6 +82,12 @@ export interface CreateSessionOptions extends LoginEnv {
   effortId?: string;
   /** fast mode (Claude Code's `fast` option), applied after the model when that model offers it */
   fast?: boolean;
+  /**
+   * Switches of the agent's own settings the session starts with (Claude Code's `alwaysThinkingEnabled`): they go
+   * beside what AppuBot itself starts the agent with (`providerSessionMeta`), which wins where both name a setting.
+   * Only Claude Code takes them; other agents start as they are.
+   */
+  sessionSettings?: Record<string, boolean>;
 }
 
 export interface SessionInfo {
@@ -103,6 +110,19 @@ export interface SessionInfo {
   /** the current model offers fast mode (Claude Code's `fast` option) */
   fastAvailable: boolean;
   fastEnabled: boolean;
+  /**
+   * The session's options other than its model, as the agent states them now (`sessionConfig.ts`): its reasoning
+   * levels, switches such as fast mode, its own mode, and whatever else it offers, each with its choices and the
+   * current one. `AgentRuntime.setOption` sets any of them. The runtime always sets this (it is optional in the type
+   * for the hosts' own in-memory runtimes).
+   */
+  optionDescriptors?: ProviderOptionDescriptor[];
+  /** the ids among `optionDescriptors` that describe the current model only (its reasoning levels, its `model_config` options) */
+  modelOptionIds?: string[];
+  /** the models were read from the agent's model option, not from the session's own list: one model there is its whole catalog */
+  modelsFromModelSelect?: boolean;
+  /** what the models that say so up front offer (Grok names each model's reasoning levels), by model; none for a model that has no such choice */
+  modelCapabilities?: Record<string, ProviderOptionDescriptor[]>;
   commands: SlashCommand[];
   state: 'starting' | 'ready' | 'prompting' | 'closed' | 'error';
   error?: string;
@@ -232,6 +252,21 @@ export interface AgentRuntime {
   setEffort(sessionId: string, effortId: string): Promise<SessionInfo>;
   /** Turn fast mode on/off; throws when the current model doesn't offer it. */
   setFast(sessionId: string, enabled: boolean): Promise<SessionInfo>;
+  /**
+   * Set one of the session's options (`SessionInfo.optionDescriptors`) by its descriptor's id: a choice's id for a
+   * select, true or false for a switch. An option the session doesn't have right now, or a value it doesn't offer,
+   * is left as the agent has it (the options a picker shows can be another model's). The model, the reasoning effort
+   * and fast mode take the same path as `setModel`, `setEffort` and `setFast`. The runtime always has this (it is
+   * optional in the type for the hosts' own in-memory runtimes).
+   */
+  setOption?(sessionId: string, optionId: string, value: string | boolean): Promise<SessionInfo>;
+  /**
+   * Read what each model offers by opening it once in this session: agents state a model's own options (its
+   * reasoning levels) only while it is the current one. `discovery.onProbed` names the models to open, a batch at a
+   * time; `discovery.onDiscovered` gets each one's options; the session ends on the model it started on. For a
+   * session opened for this alone, never one a turn runs in.
+   */
+  discoverModelOptions?(sessionId: string, discovery: AcpRegistryModelDiscovery): Promise<void>;
   closeSession(sessionId: string): Promise<void>;
   /**
    * Start the agent for the ACP handshake only, so its logins and capabilities are known before any session (they

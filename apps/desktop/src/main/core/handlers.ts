@@ -233,6 +233,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (s.bots.require(thread.botId).fast !== p.fast) s.bots.update(thread.botId, { fast: p.fast });
       return thread;
     }),
+    'threads.setOption': (p) => s.chat.inOrder(p.id, async () => {
+      const { thread, kind } = await s.chat.setOption(p.id, p.optionId, p.value);
+      const bot = s.bots.require(thread.botId);
+      if (kind === 'effort') { if (bot.effort !== p.value) s.bots.update(thread.botId, { effort: String(p.value) }); }
+      else if (kind === 'fast') { if (bot.fast !== p.value) s.bots.update(thread.botId, { fast: p.value === true }); }
+      else if (JSON.stringify(bot.modelOptions ?? []) !== JSON.stringify(thread.modelOptions ?? [])) s.bots.update(thread.botId, { modelOptions: thread.modelOptions ?? [] });
+      return thread;
+    }),
     'threads.goal': (p) => s.goals.act(p.id, p.action),
     'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
 

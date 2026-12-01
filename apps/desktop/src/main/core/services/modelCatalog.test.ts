@@ -190,4 +190,26 @@ describe('model catalog', () => {
     t.catalog.get(['agent'], 'force');
     expect(t.calls.starts).toBe(2);
   });
+
+  it("keeps what a chat's session states for its model beside the levels, as that model's options", async () => {
+    const t = setup();
+    dirs.push(t.dir);
+    await t.catalog.read('agent');
+    const style = { id: 'style', label: 'Style', type: 'select' as const, options: [{ id: 'brief', label: 'Brief' }, { id: 'full', label: 'Full' }], currentValue: 'brief' };
+    const mode = { id: '_appubot/session-mode', label: 'Mode', type: 'select' as const, role: 'mode' as const, options: [{ id: 'ask', label: 'Ask' }], currentValue: 'ask' };
+    const thought = { id: 'thought_level', label: 'Thinking', type: 'select' as const, role: 'reasoning' as const, options: [{ id: 'low', label: 'Low' }, { id: 'high', label: 'High' }], currentValue: 'low' };
+    const options = (c: ModelCatalog, id: string) => c.get(['agent'])[0]!.models.find((m) => m.id === id)?.capabilities?.optionDescriptors?.map((d) => d.id);
+    t.catalog.learn({ providerId: 'agent', currentModelId: 'mid', effortsModelId: 'mid', efforts: lv('low', 'high'), optionDescriptors: [mode, thought, style], modelOptionIds: ['thought_level', 'style'] });
+    // its levels stay the one reasoning option, and the agent's own mode is the permission picker's
+    expect(options(t.catalog, 'mid')).toEqual(['effort', 'style']);
+    expect(options(t.catalog, 'big')).toEqual(['effort']);
+    expect(t.events.filter(([name]) => name === 'providers.catalog').length).toBeGreaterThan(1);
+    // kept through the next read, and for the next launch
+    await t.catalog.read('agent');
+    expect(options(t.catalog, 'mid')).toEqual(['effort', 'style']);
+    expect(options(new ModelCatalog(t.ctx), 'mid')).toEqual(['effort', 'style']);
+    // options read from another version of the agent are not this one's
+    t.provider.version = '2.0.0';
+    expect(options(new ModelCatalog(t.ctx), 'mid') ?? []).not.toContain('style');
+  });
 });

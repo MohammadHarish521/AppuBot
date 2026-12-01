@@ -219,7 +219,7 @@ function thread(p: Pick<Thread, 'id' | 'botId' | 'title'> & Partial<Thread>): Th
   const bot = bots.find((b) => b.id === p.botId) ?? bots[0]!;
   return {
     providerId: bot.providerId, cwd: bot.workspace, status: 'idle', modeId: 'auto', modelId: bot.modelId ?? 'sonnet', effortId: bot.effort,
-    modes: MODES, models: MODELS, efforts: EFFORTS, fastAvailable: bot.providerId === 'claude-code', fast: bot.fast, commands: COMMANDS, source: 'desktop', lastMessagePreview: '', createdAt: T0, updatedAt: T0,
+    modes: MODES, models: MODELS, efforts: EFFORTS, fastAvailable: false, fast: bot.fast, commands: COMMANDS, source: 'desktop', lastMessagePreview: '', createdAt: T0, updatedAt: T0,
     acpSessionId: `sess_${p.id}`,
     // how full the context is (the composer's ring)
     context: { used: 84_300, size: 200_000 },
@@ -231,7 +231,7 @@ export function newThreadFor(bot: Bot, id: string, title: string, extra: Partial
   const now = Date.now();
   return {
     id, botId: bot.id, title, providerId: bot.providerId, cwd: bot.workspace, status: 'idle', modeId: bot.modeId ?? 'auto',
-    modelId: bot.modelId ?? 'sonnet', effortId: bot.effort, modes: MODES, models: MODELS, efforts: EFFORTS, fastAvailable: bot.providerId === 'claude-code', fast: bot.fast,
+    modelId: bot.modelId ?? 'sonnet', effortId: bot.effort, modes: MODES, models: MODELS, efforts: EFFORTS, fastAvailable: false, fast: bot.fast,
     commands: COMMANDS, source: 'desktop',
     lastMessagePreview: '', createdAt: now, updatedAt: now, ...extra,
   };

@@ -123,6 +123,7 @@ export class ThreadsService {
       effortId: bot.effort,
       efforts: this.knownEfforts(bot.providerId, modelId),
       fast: bot.fast,
+      ...(bot.modelOptions?.length ? { modelOptions: bot.modelOptions } : {}),
       fastAvailable: known?.fastAvailable ?? false,
       commands: known?.commands ?? [],
       source: o.source ?? 'desktop',

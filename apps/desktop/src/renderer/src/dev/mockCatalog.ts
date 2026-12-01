@@ -1,8 +1,9 @@
 /**
- * Each agent's model catalog in the mock (main `modelCatalog.ts` reads the real ones): its models, each with the levels
- * its agent offers for it. A profile lists what its agent does.
+ * Each agent's model catalog in the mock (main `modelCatalog.ts` reads the real ones): the models a session of the
+ * agent lists, each with the levels it reported, made into the catalog the way main does (protocol `agentModels`). A
+ * profile lists what its agent does.
  */
-import { knownModels, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
+import { agentModels, knownModels, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
 import { MODES } from './mockIds';
 
 const lv = (...ids: string[]): SessionModel[] => ids.map((id) => ({ id, name: id === 'xhigh' ? 'Extra high' : id[0]!.toUpperCase() + id.slice(1) }));
@@ -55,7 +56,8 @@ export function mockCatalogs(providers: readonly Provider[], ids?: readonly stri
   return providers.filter((p) => !ids || ids.includes(p.id)).map((p) => {
     const m = MODELS[p.profile?.of ?? p.id] ?? { models: [] };
     // a signed-in Grok whose list isn't read: like main's, the models it's known to offer stand in
-    if (p.id === 'grok' && p.authStatus === 'authenticated') return { providerId: p.id, models: knownModels(p.id), modes: MODES, checkedAt: 0, refreshing: false };
-    return { providerId: p.id, models: m.models, ...(m.defaultModelId ? { defaultModelId: m.defaultModelId } : {}), modes: p.id === 'codex' ? [] : MODES, checkedAt: Date.now(), refreshing: false, ...(m.error ? { error: m.error } : {}) };
+    if (p.id === 'grok' && p.authStatus === 'authenticated') return { providerId: p.id, models: agentModels({ providerId: p.id, rows: knownModels(p.id) }).models, modes: MODES, checkedAt: 0, refreshing: false };
+    const { models, defaultModelId } = agentModels({ providerId: p.id, rows: m.models, ...(m.defaultModelId ? { startModelId: m.defaultModelId } : {}) });
+    return { providerId: p.id, models, ...(defaultModelId ? { defaultModelId } : {}), modes: p.id === 'codex' ? [] : MODES, checkedAt: Date.now(), refreshing: false, ...(m.error ? { error: m.error } : {}) };
   });
 }

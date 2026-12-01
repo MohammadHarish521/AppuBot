@@ -374,6 +374,8 @@ export const Methods = {
   'threads.setEffort': { params: z.object({ id: Id, effortId: z.string() }), result: ThreadSchema },
   /** Fast mode on/off (only where the thread's model offers it); also becomes the bot's own `fast`. */
   'threads.setFast': { params: z.object({ id: Id, fast: z.boolean() }), result: ThreadSchema },
+  /** One of the model's other options (a switch such as Thinking, a choice); also becomes the bot's own (`Bot.modelOptions`). */
+  'threads.setOption': { params: z.object({ id: Id, optionId: z.string().min(1), value: z.union([z.string().min(1), z.boolean()]) }), result: ThreadSchema },
   /** a thread's goal: pause or resume it, stop it, or clear a finished one away */
   'threads.goal': { params: z.object({ id: Id, action: z.enum(['pause', 'resume', 'stop', 'clear']) }), result: ThreadSchema },
   /**

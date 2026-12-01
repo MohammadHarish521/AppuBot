@@ -127,6 +127,17 @@ describe('providerSessionMeta: Claude Code model catalog', () => {
   it('gives other agents nothing extra', () => {
     expect(providerSessionMeta(codex)).toBeUndefined();
   });
+
+  it("adds the switches a session is started with to Claude Code's settings, under the catalog AppuBot sets itself", () => {
+    const catalog = { modelPicker: { options: CLAUDE_MODEL_CATALOG.map((r) => ({ ...r })) } };
+    expect(providerSessionMeta(claude, { alwaysThinkingEnabled: true, ultracode: false })).toEqual({
+      claudeCode: { options: { settings: { alwaysThinkingEnabled: true, ultracode: false, ...catalog } } },
+    });
+    // a switch can't take the place of what AppuBot sets
+    expect(providerSessionMeta(claude, { modelPicker: true })).toEqual({ claudeCode: { options: { settings: catalog } } });
+    expect(providerSessionMeta(claude, {})).toEqual(providerSessionMeta(claude));
+    expect(providerSessionMeta(codex, { alwaysThinkingEnabled: true })).toBeUndefined();
+  });
 });
 
 describe('logins every built-in agent offers', () => {

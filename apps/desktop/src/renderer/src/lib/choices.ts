@@ -4,7 +4,7 @@
 // what the computer reports meanwhile (an older state's event, an agent's late config update) can't flip the picker
 // back. Only a refused request puts the picker back, with a small error.
 import { useSyncExternalStore } from 'react';
-import type { Bot, Settings, Thread } from '@appubot/protocol';
+import { withModelOption, type Bot, type Settings, type Thread } from '@appubot/protocol';
 import { ChoiceSync, type ChoiceChange } from '@appubot/chat-core';
 import { toastCallError } from './actions';
 import { rpc } from './gateway';
@@ -59,6 +59,16 @@ export function setThreadFast(thread: Thread, fast: boolean): Promise<Thread | u
     lane: key, slot: 'fast', show: { [key]: { fast }, [botKey(thread.botId)]: { fast } },
     send: () => rpc('threads.setFast', { id: thread.id, fast }), answered: threadAnswer,
   }, t('app.error.fastMode'));
+}
+
+/** One of the model's other options (Thinking, …); it also becomes the bot's own (core's `threads.setOption`). */
+export function setThreadOption(thread: Thread, optionId: string, value: string | boolean): Promise<Thread | undefined> {
+  const key = threadKey(thread.id);
+  const modelOptions = withModelOption(thread.modelOptions, optionId, value);
+  return pick({
+    lane: key, slot: `option:${optionId}`, show: { [key]: { modelOptions }, [botKey(thread.botId)]: { modelOptions } },
+    send: () => rpc('threads.setOption', { id: thread.id, optionId, value }), answered: threadAnswer,
+  }, t('app.error.saveSettings'));
 }
 
 export function setThreadMode(thread: Thread, modeId: string): Promise<Thread | undefined> {
