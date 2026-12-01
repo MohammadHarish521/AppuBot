@@ -233,7 +233,6 @@ export default {
   'main.chat.nothingHeard': '녹음에서 아무것도 들리지 않았습니다',
   'main.chat.oldTelegram': '이 채팅은 이전 Telegram 대화에서 온 것이라 이어갈 수 없습니다',
   'main.chat.groupThread': '그룹을 위한 봇의 스레드라 따로 이어갈 수 없습니다',
-  'main.chat.memorySuggestions_other': '{name}에게 메모리 정리 제안이 {count}개 있습니다: 메모리 탭에 있습니다',
   'main.chat.cloudBusy': '클라우드 컴퓨터에서 이미 봇 {count}개가 동시에 실행 중입니다. 하나가 끝날 때까지 기다리거나 중지한 뒤 다시 시도하세요.',
   'main.chat.computerPaused': '이 AppuBot 컴퓨터는 일시 중지되었습니다',
   'main.chat.resumedAfterUpdate': 'AppuBot이 {version}(으)로 업데이트되어 멈춘 곳부터 이어서 진행했습니다.',

@@ -233,7 +233,6 @@ export default {
   'main.chat.nothingHeard': '録音から何も聞き取れませんでした',
   'main.chat.oldTelegram': 'このチャットは以前の Telegram の会話のもので、続けることはできません',
   'main.chat.groupThread': 'これはグループ用のボットのスレッドで、単独では続けられません',
-  'main.chat.memorySuggestions_other': '{name} にはメモリ整理の提案が {count} 件あります: メモリタブにあります',
   'main.chat.cloudBusy': 'クラウドコンピューターではすでに {count} 体のボットが同時に動いています。どれかが終わるのを待つか停止してから、もう一度お試しください。',
   'main.chat.computerPaused': 'この AppuBot コンピューターは一時停止中です',
   'main.chat.resumedAfterUpdate': 'AppuBot は {version} に更新され、中断したところから再開しました。',

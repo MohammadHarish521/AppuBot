@@ -155,9 +155,7 @@ export const en = {
   'shared.trail.sentFiles_other': 'Sent you {count} files',
   'shared.trail.sentFilesLive_one': 'Sending you a file',
   'shared.trail.sentFilesLive_other': 'Sending you {count} files',
-  'shared.trail.savedMemory': 'Saved to memory',
   'shared.trail.savedMemoryLive': 'Saving to memory',
-  'shared.trail.usedMemory': 'Used its memory',
   'shared.trail.usedMemoryLive': 'Using its memory',
   'shared.trail.usedTools_one': 'Used a tool',
   'shared.trail.usedTools_other': 'Used {count} tools',
@@ -326,7 +324,6 @@ export const en = {
   'shared.step.workingOnPart': 'Working on part of it',
   'shared.step.askingYou': 'Asking you',
   'shared.step.sendingMessage': 'Sending you a message',
-  'shared.step.checkingMemory': 'Checking its memory',
   'shared.step.thinking': 'Thinking',
   // the bot is writing its reply
   'shared.step.typing': 'Typing…',
@@ -510,16 +507,7 @@ export const en = {
   'shared.goal.stopped': 'Stopped',
 
   // Memory (memory.ts): a chat's line after a bot saved to its memory, and the memory's size line
-  'shared.memory.savedFacts_one': 'Saved {count} fact to memory',
-  'shared.memory.savedFacts_other': 'Saved {count} facts to memory',
   // {what}: "2 saved, 1 changed, 1 removed"
-  'shared.memory.updated': 'Updated memory: {what}',
-  'shared.memory.saved_one': '{count} saved',
-  'shared.memory.saved_other': '{count} saved',
-  'shared.memory.changed_one': '{count} changed',
-  'shared.memory.changed_other': '{count} changed',
-  'shared.memory.removed_one': '{count} removed',
-  'shared.memory.removed_other': '{count} removed',
   'shared.memory.entries_one': '{count} entry',
   'shared.memory.entries_other': '{count} entries',
   // {size} like "12 KB"

@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyDelta, computerUseSupported, currentChat, effortSteps, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, memoryOpsText, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -24,7 +24,7 @@ import { systemDirOf } from '../context';
 import type { FileRecord } from '../store';
 import { writeFileAtomic } from '../store';
 import { errMsg, RpcError, notFound, type Logger } from '../util';
-import { t, tn } from '../i18n';
+import { t } from '../i18n';
 import { agentKind } from './analytics';
 import { readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderCleanupPrompt, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
 import { buildBridgeServer } from './bridgeEnv';
@@ -595,7 +595,7 @@ export class ChatService {
   /**
    * Asks the thread's idle agent, in a turn nobody sees, what from it is worth remembering and which saved facts it
    * shows are out of date (`renderMemorySavePrompt`: the saved facts closest to the conversation, numbered; a
-   * plain-text reply, so no tool call and no approval), makes those changes, and says so in the thread with Undo.
+   * plain-text reply, so no tool call and no approval) and makes those changes quietly: nothing of it shows in the chat.
    * Only when the agent is up (never started for this) and answered the user since it last did, twice for a thread
    * that went quiet; a message sent to the thread meanwhile cancels it.
    */
@@ -617,8 +617,6 @@ export class ChatService {
       if (result.stopReason === 'cancelled') return;
       const saved = this.ctx.s.bots.applyCapture(bot.id, thread.id, parseMemoryChanges(splitFollowUps(run.hidden.text).text), facts);
       if (!saved) return;
-      const line = this.appendPart(thread.id, { type: 'system', text: memoryOpsText(saved.ops), level: 'info', memory: { changeId: saved.changeId } });
-      this.ctx.s.bots.noteCaptureLine(bot.id, saved.changeId, line);
       this.ctx.log.info(`thread ${thread.id}: ${bot.name} changed ${saved.ops.length} memory line(s) (${why})`);
     } catch (e) {
       this.ctx.log.info(`thread ${thread.id}: asking ${bot.name} what to remember failed`, errMsg(e));
@@ -629,8 +627,8 @@ export class ChatService {
 
   /**
    * At most once a week (`BotsService.cleanupDue`), after a quiet thread's capture: saved facts that look alike (memory
-   * search's groups, no model needed to find them) go to the thread's idle agent, which says which still hold, and
-   * what it proposes waits in the bot's Memory tab for the user to apply or dismiss. Nothing is changed on its own.
+   * search's groups, pinned facts never among them; no model needed to find them) go to the thread's idle agent, which
+   * says which still hold, and AppuBot makes its merges and drops quietly (`BotsService.applyCleanup`).
    */
   private async tidyMemoryFrom(run: ThreadRun): Promise<void> {
     const thread = this.ctx.s.threads.get(run.threadId);
@@ -639,7 +637,7 @@ export class ChatService {
     const groups = await this.ctx.s.bots.memoryGroups(bot.id);
     // memory search can't run yet: another time
     if (!groups) return;
-    if (!groups.length) { this.ctx.s.bots.saveSuggestions(bot.id, []); return; }
+    if (!groups.length) { this.ctx.s.bots.applyCleanup(bot.id, []); return; }
     const sid = this.liveSession(run.threadId);
     if (!sid || run.inflight || run.queue.length || this.ctx.s.appUpdate?.stopped || this.closing) return;
     run.inflight = true;
@@ -648,8 +646,8 @@ export class ChatService {
     try {
       const result = await this.ctx.runtime.prompt(sid, [{ type: 'text', text: renderCleanupPrompt(bot, groups) }]);
       if (result.stopReason === 'cancelled') return;
-      const found = this.ctx.s.bots.saveSuggestions(bot.id, parseCleanup(splitFollowUps(run.hidden.text).text, groups));
-      if (found) this.appendPart(thread.id, { type: 'system', text: tn('main.chat.memorySuggestions', found, { name: bot.name }), level: 'info' });
+      const made = this.ctx.s.bots.applyCleanup(bot.id, parseCleanup(splitFollowUps(run.hidden.text).text, groups));
+      if (made) this.ctx.log.info(`thread ${thread.id}: ${bot.name} tidied ${made} memory line(s)`);
     } catch (e) {
       this.ctx.log.info(`thread ${thread.id}: asking ${bot.name} to tidy its memory failed`, errMsg(e));
     } finally {

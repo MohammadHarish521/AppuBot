@@ -235,8 +235,6 @@ export default {
   'main.chat.nothingHeard': 'Nella registrazione non si sente niente',
   'main.chat.oldTelegram': 'Quella chat viene da una vecchia conversazione Telegram e non può continuare',
   'main.chat.groupThread': 'È il filo del bot per un gruppo e non può continuare da solo',
-  'main.chat.memorySuggestions_one': '{name} ha {count} suggerimento per riordinare la memoria: è nella scheda Memoria',
-  'main.chat.memorySuggestions_other': '{name} ha {count} suggerimenti per riordinare la memoria: sono nella scheda Memoria',
   'main.chat.cloudBusy': 'Il tuo computer cloud sta già eseguendo {count} bot insieme. Aspetta che uno finisca, o fermalo, e riprova.',
   'main.chat.computerPaused': 'Questo computer AppuBot è in pausa',
   'main.chat.resumedAfterUpdate': 'AppuBot si è aggiornato a {version} e ha ripreso da dove si era fermato.',

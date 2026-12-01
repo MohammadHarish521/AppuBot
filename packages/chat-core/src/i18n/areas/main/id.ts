@@ -233,7 +233,6 @@ export default {
   'main.chat.nothingHeard': 'Tidak ada yang terdengar dalam rekaman',
   'main.chat.oldTelegram': 'Chat ini berasal dari percakapan Telegram lama dan tidak bisa dilanjutkan',
   'main.chat.groupThread': 'Ini utas bot untuk sebuah grup dan tidak bisa dilanjutkan sendiri',
-  'main.chat.memorySuggestions_other': '{name} punya {count} saran untuk merapikan memorinya: ada di tab Memori',
   'main.chat.cloudBusy': 'Komputer cloud Anda sudah menjalankan {count} bot sekaligus. Tunggu salah satunya selesai atau hentikan, lalu coba lagi.',
   'main.chat.computerPaused': 'Komputer AppuBot ini sedang dijeda',
   'main.chat.resumedAfterUpdate': 'AppuBot diperbarui ke {version} dan melanjutkan dari titik terakhirnya.',

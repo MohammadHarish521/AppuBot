@@ -6,7 +6,7 @@
 import type { Message, Part } from '@appubot/protocol';
 import { formatDuration } from './format';
 import { t, t as tr, tn } from './i18n';
-import { commandReadTargets, diffStat, isSendFileTitle, rawCommand, thoughtLine, toolPaths, type ToolCallPart } from './toolText';
+import { commandReadTargets, diffStat, isMemoryTool, isSendFileTitle, rawCommand, thoughtLine, toolPaths, type ToolCallPart } from './toolText';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 export interface Indexed<T extends Part = Part> { part: T; index: number }
@@ -25,8 +25,8 @@ export interface TurnLayout {
   hasWork: boolean;
 }
 
-/** Claude Code's internal tool lookups say nothing to the person reading the chat; empty thoughts neither. */
-const hidden = (p: Part) => (p.type === 'tool_call' && p.title === 'ToolSearch') || (p.type === 'thought' && thoughtLine(p.text) === null);
+/** Claude Code's internal tool lookups say nothing to the person reading the chat; empty thoughts neither, and the bot's memory works quietly. */
+const hidden = (p: Part) => (p.type === 'tool_call' && (p.title === 'ToolSearch' || isMemoryTool(p))) || (p.type === 'thought' && thoughtLine(p.text) === null);
 /** The bot's working: tool calls, thoughts and its narration, but not a message it sent you on purpose (`said`). */
 const isWork = (p: Part): p is ToolCallPart | P<'thought'> | P<'text'> => p.type === 'tool_call' || p.type === 'thought' || (p.type === 'text' && !p.said);
 const hasText = (x: Indexed) => x.part.type === 'text' && x.part.text.trim().length > 0;

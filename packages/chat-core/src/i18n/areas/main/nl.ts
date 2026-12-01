@@ -235,8 +235,6 @@ export default {
   'main.chat.nothingHeard': 'Er was niets te horen in de opname',
   'main.chat.oldTelegram': 'Die chat komt uit een ouder Telegram-gesprek en kan niet verder',
   'main.chat.groupThread': 'Dat is de draad van de bot voor een groep en kan niet los verder',
-  'main.chat.memorySuggestions_one': '{name} heeft {count} suggestie om zijn geheugen op te ruimen: die staat op het tabblad Geheugen',
-  'main.chat.memorySuggestions_other': '{name} heeft {count} suggesties om zijn geheugen op te ruimen: die staan op het tabblad Geheugen',
   'main.chat.cloudBusy': 'Je cloudcomputer draait al {count} bots tegelijk. Wacht tot er een klaar is, of stop er een, en probeer het opnieuw.',
   'main.chat.computerPaused': 'Deze AppuBot-computer is gepauzeerd',
   'main.chat.resumedAfterUpdate': 'AppuBot is bijgewerkt naar {version} en ging verder waar het was gebleven.',

@@ -233,7 +233,6 @@ export default {
   'main.chat.nothingHeard': '录音里什么也没听到',
   'main.chat.oldTelegram': '此聊天来自较早的 Telegram 对话，无法继续',
   'main.chat.groupThread': '这是机器人为群组保留的线程，无法单独继续',
-  'main.chat.memorySuggestions_other': '{name} 有 {count} 条整理记忆的建议：在“记忆”标签页中',
   'main.chat.cloudBusy': '你的云电脑已同时运行 {count} 个机器人。请等其中一个结束或将其停止，然后重试。',
   'main.chat.computerPaused': '这台 AppuBot 电脑已暂停',
   'main.chat.resumedAfterUpdate': 'AppuBot 已更新到 {version}，并从中断处继续。',

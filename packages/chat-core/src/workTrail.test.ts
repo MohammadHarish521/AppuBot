@@ -1,9 +1,11 @@
 // The work trail's rules, after MonoCode's transcriptActivity.test.ts (MIT, Copyright (c) 2026 Nick), on AppuBot's parts.
 import { describe, expect, it } from 'vitest';
 import type { Part } from '@appubot/protocol';
-import type { ToolCallPart } from './toolText';
+import { bridgeTool, type ToolCallPart } from './toolText';
+import { layoutTurn } from './turn';
+import { liveStepLabel } from './liveStep';
 import {
-  bridgeTool, failedCount, foldableWork, initialThinkingIndex, isHiddenTool, isWeakToolTitle, proseSummary, toolState, trailItems,
+  failedCount, foldableWork, initialThinkingIndex, isHiddenTool, isWeakToolTitle, proseSummary, toolState, trailItems,
   trailSentence, trailSteps, workCategory, workKind, workSummaryLine, type TrailItem, type TrailStep,
 } from './workTrail';
 
@@ -21,6 +23,20 @@ const steps = (parts: Part[]): TrailStep[] => parts.map((part, index) => ({ part
 const live = { settled: false };
 const settled = { settled: true };
 const kinds = (items: TrailItem[]) => items.map((i) => i.type);
+
+describe('the bot\'s memory', () => {
+  it('works quietly: its calls are never in the chat, the trail, the summary or the live step', () => {
+    const save = tool('other', { title: 'mcp__appubot__remember', rawInput: { text: 'Lives in Pune' } });
+    const look = tool('other', { title: 'Read memory' });
+    const find = tool('other', { title: 'mcp__appubot__recall', rawInput: { query: 'Pune' } });
+    expect([save, look, find].every((t) => isHiddenTool(t, live))).toBe(true);
+    expect(trailItems([save, text('Noted.')], settled)).toEqual([]);
+    expect(layoutTurn([save, text('Noted.')])).toMatchObject({ work: [], hasWork: false });
+    const parts = [read('/w/a.ts'), save];
+    expect(liveStepLabel(parts)).toBe(liveStepLabel([read('/w/a.ts')]));
+    expect(liveStepLabel([find])).toBeUndefined();
+  });
+});
 
 describe('tool state', () => {
   it('reads pending, accepted and rejected', () => {
@@ -149,8 +165,6 @@ describe('summary line', () => {
     expect(workSummaryLine(steps([tool('other', { title: 'Ask you' })]))).toBe('Asked you a question');
     expect(workSummaryLine(steps([tool('other', { title: 'Send file to you', rawInput: { path: '/w/a.pdf' } })]))).toBe('Sent you a file');
     expect(workSummaryLine(steps([tool('other', { title: 'mcp__appubot__send_message' })]))).toBe('Sent you a message');
-    expect(workSummaryLine(steps([tool('other', { title: 'Remember' })]))).toBe('Saved to memory');
-    expect(workSummaryLine(steps([tool('other', { title: 'Read memory' })]))).toBe('Used its memory');
     expect(workSummaryLine(steps([tool('think', { title: 'Explore the auth module', rawInput: { description: 'Explore', prompt: 'Look', subagent_type: 'Explore' } })]))).toBe('Ran a subagent');
     expect(workSummaryLine(steps([tool('other', { title: 'Look up the weather' }), tool('other', { title: 'Convert units' })]))).toBe('Used 2 tools');
   });

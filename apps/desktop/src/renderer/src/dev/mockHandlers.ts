@@ -172,9 +172,7 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('bot.deleted', { id: p.id });
       return OK;
     },
-    'bots.memory.get': (p) => ({ memory: g.memory[p.id] ?? '', path: `${bot(p.id).workspace}/MEMORY.md`, ...(p.id === IDS.appu && g.suggestions?.length ? { suggestions: g.suggestions } : {}) }),
-    'bots.memory.undo': () => OK,
-    'bots.memory.suggestion': (p) => { g.suggestions = (g.suggestions ?? []).filter((s) => s.id !== p.suggestionId); return { ok: true as const, applied: p.apply }; },
+    'bots.memory.get': (p) => ({ memory: g.memory[p.id] ?? '', path: `${bot(p.id).workspace}/MEMORY.md` }),
     'user.about.get': () => ({ about: g.about ?? `${aboutTemplate()}- [2026-11-02] Name is Sarthak; lives in Bengaluru with his wife Ananya\n- [2026-11-12] Prefers short replies, in English\n`, path: '/Users/sarthak/AppuBot/ABOUT-YOU.md' }),
     'user.about.set': (p) => { g.about = p.about; return OK; },
     'bots.memory.set': (p) => { const b = bot(p.id); g.memory[p.id] = p.memory.trim() ? p.memory : memoryTemplate(b.name); return OK; },

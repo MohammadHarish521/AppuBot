@@ -233,7 +233,6 @@ export default {
   'main.chat.nothingHeard': 'Không nghe thấy gì trong bản ghi âm',
   'main.chat.oldTelegram': 'Cuộc trò chuyện này đến từ một cuộc hội thoại Telegram cũ và không thể tiếp tục',
   'main.chat.groupThread': 'Đây là luồng của bot cho một nhóm và không thể tiếp tục riêng',
-  'main.chat.memorySuggestions_other': '{name} có {count} gợi ý để sắp xếp bộ nhớ: ở thẻ Bộ nhớ',
   'main.chat.cloudBusy': 'Máy tính đám mây của bạn đang chạy {count} bot cùng lúc. Hãy chờ một bot xong hoặc dừng nó, rồi thử lại.',
   'main.chat.computerPaused': 'Máy tính AppuBot này đang tạm dừng',
   'main.chat.resumedAfterUpdate': 'AppuBot đã cập nhật lên {version} và tiếp tục từ chỗ đã dừng.',

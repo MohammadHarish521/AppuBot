@@ -7,7 +7,7 @@
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
-import { conversationSeparators, foldRoutineRuns, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
+import { conversationSeparators, foldRoutineRuns, isMemoryNotice, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
 import { ArrowDown } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
@@ -172,7 +172,11 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   if (!known.current && loaded) known.current = new Set(ids);
 
   const start = Math.max(0, ids.length - limit);
-  const visible = useMemo(() => ids.slice(start), [ids, start]);
+  // a memory line an older computer still adds (memory works quietly now) never shows
+  const visible = useMemo(() => {
+    const byId = getState().convo[threadId]?.byId ?? {};
+    return ids.slice(start).filter((id) => { const m = byId[id]; return !m || !isMemoryNotice(m); });
+  }, [threadId, ids, start]);
   const mayHaveOlder = start > 0 || hasMore;
   // a message's time never changes, so the labels only follow the rows on screen
   const separators = useMemo(() => {
