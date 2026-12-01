@@ -1,0 +1,257 @@
+/**
+ * Each agent's model catalog (protocol `modelCatalog.ts`): the models the agent lists, each with its own reasoning-effort
+ * levels and default.
+ *
+ * Agents list their models in a session, and most report effort levels only for the session's current model. So a read
+ * opens a short session of the agent's own in an empty folder, takes its model list, then switches once to each model
+ * whose levels aren't known yet to read them (in batches; an agent too slow for a batch keeps the rest for its next
+ * read), and closes the session. Levels an agent advertises up front (Grok) are taken as they are. Running chats teach
+ * it as well: whenever a session reports a model's levels, they replace what was kept for that model.
+ *
+ * What was read is kept on disk (`model-catalog.json`), the levels only for the agent version that reported them: a new
+ * version reads them again. Pickers get the kept catalog at once; an open picker reads an agent again when its catalog
+ * is over five minutes old (`CATALOG_STALE_MS`), and a failed read keeps what was there with the reason. An agent never
+ * read has no models of its own yet (a chat's list stands in), and its levels fall back to the known ones.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { APPUBOT_AI_PROVIDER_ID, CATALOG_STALE_MS, agentChoices, creditModelAllowed, providerBase, withoutRetired, type AgentCatalog, type Provider, type SessionModel } from '@appubot/protocol';
+import { providerModes, type SessionInfo } from '@appubot/agent-runtime';
+import type { CoreCtx } from '../context';
+import { errMsg } from '../util';
+
+const FILE = 'model-catalog.json';
+/** the file's shape: a kept catalog of another shape is read again */
+const FORMAT = 1;
+const READ_TIMEOUT_MS = 45_000;
+/** how long OpenCode's full model list may take after its session starts (it sends the rest as a config update) */
+const OPENCODE_MODELS_WAIT_MS = 6000;
+/** models opened per batch while reading their levels, and how long a batch may take */
+const DISCOVERY_BATCH = 24;
+const DISCOVERY_BATCH_MS = 30_000;
+/** how long a model switch may take to bring that model's levels when its answer didn't carry them */
+const SWITCH_SETTLE_MS = 1500;
+
+interface Levels { efforts: SessionModel[]; defaultEffort?: string }
+interface Kept {
+  /** the agent's version its levels were read from (null: it didn't say) */
+  version: string | null;
+  checkedAt: number;
+  models: SessionModel[];
+  defaultModelId?: string;
+  modes: SessionModel[];
+  /** each model's levels, by model id */
+  levels: Record<string, Levels>;
+  error?: string;
+}
+
+const sameLevels = (a: Levels | undefined, b: Levels): boolean => !!a && a.defaultEffort === b.defaultEffort && JSON.stringify(a.efforts) === JSON.stringify(b.efforts);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class ModelCatalog {
+  private kept: Record<string, Kept> | null = null;
+  private reads = new Map<string, Promise<void>>();
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private warmTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly ctx: CoreCtx) {}
+
+  /** The catalogs of these agents (all installed and switched on), reading again those that are `stale` or `force`d. */
+  get(ids?: string[], refresh?: 'stale' | 'force'): AgentCatalog[] {
+    const providers = this.ctx.s.providers.list();
+    const targets = ids ?? providers.filter((p) => p.installed && p.enabled).map((p) => p.id);
+    if (refresh) for (const id of targets) if (this.wantsRead(providers.find((p) => p.id === id), refresh)) void this.read(id);
+    const threads = this.ctx.s.threads.list({ limit: 10_000 });
+    return targets.map((id) => this.view(id, providers.find((p) => p.id === id), threads));
+  }
+
+  /** What a session reports teaches the catalog: the levels of the model they were reported for. */
+  learn(info: Pick<SessionInfo, 'providerId' | 'efforts' | 'effortsModelId' | 'modelEfforts'>): void {
+    const k = this.store()[info.providerId];
+    if (!k) return;
+    let changed = false;
+    const set = (modelId: string, next: Levels) => {
+      const cur = k.levels[modelId];
+      const merged = { efforts: next.efforts, ...(next.defaultEffort ?? cur?.defaultEffort ? { defaultEffort: next.defaultEffort ?? cur?.defaultEffort } : {}) };
+      if (sameLevels(cur, merged)) return;
+      k.levels[modelId] = merged;
+      changed = true;
+    };
+    for (const [modelId, l] of Object.entries(info.modelEfforts ?? {})) set(modelId, l);
+    if (info.effortsModelId) set(info.effortsModelId, { efforts: info.efforts });
+    if (changed) this.saveSoon();
+  }
+
+  /** Drop an agent's catalog (its models changed: custom endpoints); the next picker reads it again. */
+  forget(id: string): void {
+    const all = this.store();
+    if (!all[id]) return;
+    delete all[id];
+    this.save();
+  }
+
+  /**
+   * A little after launch, read every installed agent that has no catalog yet (or one from another version), one at a
+   * time, so the pickers open filled.
+   */
+  warm(delayMs = 20_000): void {
+    if (this.warmTimer) return;
+    this.warmTimer = setTimeout(() => {
+      this.warmTimer = null;
+      void (async () => {
+        for (const p of this.ctx.s.providers.list()) if (this.wantsRead(p, 'stale')) await this.read(p.id).catch(() => undefined);
+      })();
+    }, delayMs);
+    this.warmTimer.unref?.();
+  }
+
+  stopWarm(): void {
+    if (this.warmTimer) clearTimeout(this.warmTimer);
+    this.warmTimer = null;
+  }
+
+  /** Read an agent's catalog now (one read at a time per agent), keep it and tell the apps. */
+  read(id: string): Promise<void> {
+    const running = this.reads.get(id);
+    if (running) return running;
+    const p = this.readOnce(id).finally(() => {
+      this.reads.delete(id);
+      this.ctx.bus.emit('providers.catalog', this.get([id]));
+    });
+    this.reads.set(id, p);
+    this.ctx.bus.emit('providers.catalog', this.get([id]));
+    return p;
+  }
+
+  private wantsRead(p: Provider | undefined, refresh: 'stale' | 'force'): boolean {
+    if (!p?.installed || !p.enabled || p.authStatus === 'not_installed') return false;
+    if (refresh === 'force') return true;
+    const k = this.store()[p.id];
+    return !k || k.version !== (p.version ?? null) || Date.now() - k.checkedAt >= CATALOG_STALE_MS;
+  }
+
+  private view(id: string, p: Provider | undefined, threads: ReturnType<CoreCtx['s']['threads']['list']>): AgentCatalog {
+    const k = this.store()[id];
+    const chats = agentChoices(threads, id);
+    const models = this.offered(id, k?.models.length ? k.models : chats.models);
+    // levels read from another version of the agent may be out of date: the known ones stand in until it is read again
+    const levels = k && k.version === (p?.version ?? null) ? k.levels : {};
+    return {
+      providerId: id,
+      models: models.map((m) => {
+        const l = levels[m.id];
+        return l ? { ...m, efforts: l.efforts, ...(l.defaultEffort ? { defaultEffort: l.defaultEffort } : {}) } : m;
+      }),
+      ...(k?.defaultModelId ? { defaultModelId: k.defaultModelId } : {}),
+      modes: providerModes(id, k?.modes.length ? k.modes : chats.modes),
+      checkedAt: k?.checkedAt ?? 0,
+      refreshing: this.reads.has(id),
+      ...(k?.error ? { error: k.error } : {}),
+    };
+  }
+
+  /** AppuBot AI lists the models its credit pays for; a free model OpenCode's server has retired is gone. */
+  private offered(id: string, models: SessionModel[]): SessionModel[] {
+    return id === APPUBOT_AI_PROVIDER_ID ? models.filter((m) => creditModelAllowed(m.id)) : withoutRetired(models);
+  }
+
+  private async readOnce(id: string): Promise<void> {
+    const p = this.ctx.s.providers.list().find((x) => x.id === id);
+    const version = p?.version ?? null;
+    const all = this.store();
+    const before = all[id];
+    const levels: Record<string, Levels> = before && before.version === version ? { ...before.levels } : {};
+    const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
+    mkdirSync(cwd, { recursive: true });
+    let info: SessionInfo;
+    try {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      info = await Promise.race([
+        this.ctx.runtime.createSession({ providerId: id, cwd }),
+        new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('the agent took too long to start')), READ_TIMEOUT_MS); }),
+      ]).finally(() => clearTimeout(timer));
+    } catch (e) {
+      this.ctx.log.warn(`models: could not read ${id}'s models`, errMsg(e));
+      all[id] = before ? { ...before, error: errMsg(e) } : { version, checkedAt: 0, models: [], modes: [], levels: {}, error: errMsg(e) };
+      this.save();
+      return;
+    }
+    try {
+      if (providerBase(id) === 'opencode') info = await this.fullModelList(info);
+      // what the agent advertises up front, and the level the session started on: its first model's own default (a
+      // later switch carries the previous level over on some agents, so only the first one shows a default)
+      for (const [modelId, l] of Object.entries(info.modelEfforts ?? {})) levels[modelId] = l;
+      if (info.effortsModelId) {
+        const start = info.currentEffortId && !info.efforts.some((e) => e.id === 'default') ? info.currentEffortId : undefined;
+        levels[info.effortsModelId] = { efforts: info.efforts, ...(levels[info.effortsModelId]?.defaultEffort ?? start ? { defaultEffort: levels[info.effortsModelId]?.defaultEffort ?? start } : {}) };
+      }
+      all[id] = { version, checkedAt: Date.now(), models: info.models, ...(info.currentModelId ? { defaultModelId: info.currentModelId } : {}), modes: info.modes, levels };
+      this.save();
+      await this.discover(info, levels);
+      all[id] = { ...all[id]!, levels };
+      this.save();
+    } finally {
+      void this.ctx.runtime.closeSession(info.id).catch(() => undefined);
+    }
+  }
+
+  /** Open each model whose levels aren't known in the read's session, a batch at a time, and keep what it reports. */
+  private async discover(info: SessionInfo, levels: Record<string, Levels>): Promise<void> {
+    const todo = info.models.map((m) => m.id).filter((m) => !levels[m] && m !== info.currentModelId);
+    for (let i = 0; i < todo.length; i += DISCOVERY_BATCH) {
+      const until = Date.now() + DISCOVERY_BATCH_MS;
+      for (const modelId of todo.slice(i, i + DISCOVERY_BATCH)) {
+        if (Date.now() > until) return;
+        const now = await this.ctx.runtime.setModel(info.id, modelId).catch(() => undefined);
+        if (!now) continue;
+        const read = now.effortsModelId === modelId ? now : await this.settled(info.id, modelId);
+        if (read) levels[modelId] = { efforts: read.efforts };
+      }
+    }
+  }
+
+  /** The session once its levels are for this model (they can come a moment after the switch), else undefined. */
+  private async settled(sessionId: string, modelId: string): Promise<SessionInfo | undefined> {
+    const until = Date.now() + SWITCH_SETTLE_MS;
+    while (Date.now() < until) {
+      await sleep(100);
+      const s = this.ctx.runtime.getSession(sessionId);
+      if (!s) return undefined;
+      if (s.effortsModelId === modelId) return s;
+    }
+    return undefined;
+  }
+
+  /** OpenCode answers a new session with the models it knows at once and sends the rest moments later. */
+  private async fullModelList(info: SessionInfo): Promise<SessionInfo> {
+    const until = Date.now() + OPENCODE_MODELS_WAIT_MS;
+    const first = JSON.stringify(info.models.map((m) => m.id));
+    while (Date.now() < until) {
+      await sleep(200);
+      const now = this.ctx.runtime.getSession(info.id);
+      if (!now) break;
+      if (JSON.stringify(now.models.map((m) => m.id)) !== first) return now;
+    }
+    return this.ctx.runtime.getSession(info.id) ?? info;
+  }
+
+  private store(): Record<string, Kept> {
+    if (!this.kept) {
+      try {
+        const raw = JSON.parse(readFileSync(join(this.ctx.paths.dataDir, FILE), 'utf8')) as { v?: number; agents?: Record<string, Kept> };
+        this.kept = raw.v === FORMAT && raw.agents ? raw.agents : {};
+      } catch { this.kept = {}; }
+    }
+    return this.kept;
+  }
+
+  private saveSoon(): void {
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => { this.saveTimer = null; this.save(); }, 2000);
+    this.saveTimer.unref?.();
+  }
+
+  private save(): void {
+    try { writeFileSync(join(this.ctx.paths.dataDir, FILE), JSON.stringify({ v: FORMAT, agents: this.store() })); } catch (e) { this.ctx.log.warn('models: could not save the model catalog', errMsg(e)); }
+  }
+}

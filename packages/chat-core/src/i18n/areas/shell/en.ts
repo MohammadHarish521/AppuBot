@@ -882,6 +882,8 @@ export const en = {
   'agents.model.noFavs': 'Star a model to keep it here.',
   'agents.model.none': 'This agent lists no models.',
   'agents.model.readFailed': 'Could not read the agent\'s models',
+  'agents.model.default': 'Default',
+  'agents.model.tryAgain': 'Try again',
   'agents.custom.readFailed': 'Could not read your custom models',
   'agents.limits.readFailed': 'Could not read the plan limits',
   // agent updates

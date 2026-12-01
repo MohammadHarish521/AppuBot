@@ -820,6 +820,8 @@ export default {
   'agents.model.noFavs': 'Gắn sao một mô hình để giữ nó ở đây.',
   'agents.model.none': 'Tác nhân này không liệt kê mô hình nào.',
   'agents.model.readFailed': 'Không đọc được mô hình của tác nhân',
+  'agents.model.default': 'Mặc định',
+  'agents.model.tryAgain': 'Thử lại',
   'agents.custom.readFailed': 'Không đọc được các mô hình tùy chỉnh của bạn',
   'agents.limits.readFailed': 'Không đọc được giới hạn của gói',
   'agents.update.action': 'Cập nhật',

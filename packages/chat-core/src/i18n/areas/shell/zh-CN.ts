@@ -820,6 +820,8 @@ export default {
   'agents.model.noFavs': '给模型加星标，就会保留在这里。',
   'agents.model.none': '此智能体没有列出模型。',
   'agents.model.readFailed': '无法读取智能体的模型',
+  'agents.model.default': '默认',
+  'agents.model.tryAgain': '重试',
   'agents.custom.readFailed': '无法读取你的自定义模型',
   'agents.limits.readFailed': '无法读取套餐限额',
   'agents.update.action': '更新',

@@ -46,7 +46,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
   'threads.start', 'threads.warm', 'threads.goal',
-  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.choices', 'providers.limits',
+  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
@@ -248,6 +248,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'permissions.respond': (p, cx) => s.chat.respondPermission(p.id, p.optionId, cx.deviceId),
 
     'providers.list': (_p, cx) => s.providers.list(scopeOf(cx)),
+    'providers.catalog': (p) => ({ catalogs: s.providers.catalog.get(p.ids, p.refresh) }),
     'providers.choices': (p) => s.providers.choices(p.id),
     'providers.limits': (p, cx) => s.limits.request(scopeOf(cx), p.ids, p.refresh, cx.role === 'limited'),
     'providers.refresh': async (p, cx) => {

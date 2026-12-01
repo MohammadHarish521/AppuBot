@@ -839,6 +839,8 @@ export default {
   'agents.model.noFavs': 'Marca un modelo con la estrella para tenerlo aquí.',
   'agents.model.none': 'Este agente no muestra ningún modelo.',
   'agents.model.readFailed': 'No se pudieron leer los modelos del agente',
+  'agents.model.default': 'Predeterminado',
+  'agents.model.tryAgain': 'Reintentar',
   'agents.custom.readFailed': 'No se pudieron leer tus modelos personalizados',
   'agents.limits.readFailed': 'No se pudieron leer los límites del plan',
   'agents.update.action': 'Actualizar',

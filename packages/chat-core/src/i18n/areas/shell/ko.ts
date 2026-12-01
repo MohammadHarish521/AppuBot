@@ -820,6 +820,8 @@ export default {
   'agents.model.noFavs': '모델에 별표를 하면 여기에 모입니다.',
   'agents.model.none': '이 에이전트에는 모델 목록이 없습니다.',
   'agents.model.readFailed': '에이전트의 모델을 읽을 수 없습니다',
+  'agents.model.default': '기본값',
+  'agents.model.tryAgain': '다시 시도',
   'agents.custom.readFailed': '사용자 지정 모델을 읽을 수 없습니다',
   'agents.limits.readFailed': '요금제 한도를 읽을 수 없습니다',
   'agents.update.action': '업데이트',

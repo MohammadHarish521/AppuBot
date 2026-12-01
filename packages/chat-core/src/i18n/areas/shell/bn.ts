@@ -839,6 +839,8 @@ export default {
   'agents.model.noFavs': 'কোনো মডেল এখানে রাখতে তাতে তারা দিন।',
   'agents.model.none': 'এই এজেন্ট কোনো মডেলের তালিকা দেয় না।',
   'agents.model.readFailed': 'এজেন্টের মডেল পড়া যায়নি',
+  'agents.model.default': 'ডিফল্ট',
+  'agents.model.tryAgain': 'আবার চেষ্টা করুন',
   'agents.custom.readFailed': 'আপনার কাস্টম মডেল পড়া যায়নি',
   'agents.limits.readFailed': 'প্ল্যানের সীমা পড়া যায়নি',
   'agents.update.action': 'আপডেট',

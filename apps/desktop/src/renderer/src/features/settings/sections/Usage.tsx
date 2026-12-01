@@ -14,7 +14,7 @@ import { useStore } from '../../../lib/store';
 import { AgentGlyph } from '../../providers/ModelPicker';
 import { ProviderLogo } from '../../providers/providerLogos';
 import { LimitMeter, LimitWindowRow, TONE_TEXT } from '../../providers/LimitMeter';
-import { fetchedChoices } from '../../providers/useChoices';
+import { catalogModels } from '../../providers/useChoices';
 import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
 import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
@@ -160,10 +160,11 @@ function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: bo
   const bots = useStore((s) => s.bots);
   const p = providers.find((x) => x.id === l.providerId);
   const agent = p ?? { id: l.providerId, name: l.providerId };
+  const catalog = useStore((s) => s.catalogs[l.providerId]);
   const models = useMemo(() => {
     const known = agentChoices(threads, l.providerId).models;
-    return known.length ? known : fetchedChoices.get(l.providerId)?.models ?? [];
-  }, [threads, l.providerId]);
+    return known.length ? known : catalogModels(l.providerId, catalog);
+  }, [threads, l.providerId, catalog]);
   const using = bots.filter((b) => b.providerId === l.providerId).length;
   const whole = agentLimits(l, now);
   const sub = [p?.auth?.account, using ? tn('prefs.usage.bots', using) : ''].filter(Boolean).join(' · ');

@@ -21,6 +21,7 @@ export { APPROVAL_MODES, BUILTIN_PROVIDERS, NODE_COMMAND, RETIRED_PROVIDER_IDS, 
 export { maskEmail } from './login';
 export { resolveExecutable, getPathEntries, getPathString, getLoginShellPath } from './path';
 export { TurnAssembler, extractConfig, mapToolKind, friendlyToolTitle } from './normalize';
+export type { ModelEfforts } from './normalize';
 export { TerminalManager } from './terminals';
 export {
   applyLoginHome, cmdLaunch, cmdLine, cmdShimTarget, directExecutable, escapeCmdArg, executableNames, killGroup, killTree, launchSpec, mergeEnv,

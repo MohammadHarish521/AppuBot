@@ -8,6 +8,7 @@ import {
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
 import { ProviderLimitsSchema } from './limits';
+import { AgentCatalogSchema } from './modelCatalog';
 import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
@@ -452,6 +453,12 @@ export const Methods = {
    * The models and reasoning efforts an agent offers: from its latest chat, else read from a short session of its own
    * (agents only list them in a session; cached for a while). For the model and effort pickers.
    */
+  /**
+   * Each agent's models with the effort levels and default of every one (protocol `modelCatalog.ts`): what was last read,
+   * read again from the agent where `stale` (over 5 min old) or `force`d. `ids` narrows it. A read in the background
+   * ends with a `providers.catalog` event.
+   */
+  'providers.catalog': { params: z.object({ ids: z.array(Id).optional(), refresh: z.enum(['stale', 'force']).optional() }).default({}), result: z.object({ catalogs: z.array(AgentCatalogSchema) }) },
   'providers.choices': { params: z.object({ id: Id }), result: z.object({ models: z.array(SessionModelSchema), efforts: z.array(SessionModelSchema), modes: z.array(SessionModelSchema).default([]) }) },
   /**
    * The agents' plan limits (protocol `limits.ts`): what was last read, read again where `stale` (over 5 min old) or
@@ -1167,6 +1174,8 @@ export const Events = {
   }),
   'provider.updated': ProviderSchema,
   'providers.updated': z.array(ProviderSchema),
+  /** agents' model catalogs were read again (`providers.catalog`): those agents' */
+  'providers.catalog': z.array(AgentCatalogSchema),
   /** the agents' plan limits moved (read again, or heard from a session): every agent's, as `providers.limits` answers */
   'providers.limits': z.array(ProviderLimitsSchema),
   /** a device login moved (`providers.deviceLogin.*`): its link and code came, it finished or failed */
