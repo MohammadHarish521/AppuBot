@@ -597,6 +597,30 @@ export function characterBox(body: string): Box | null {
   return box;
 }
 
+const reachCache = new Map<string, number>();
+
+/**
+ * How far the outline `body` reaches either way from x = `cx` across rows `y0` to `y1`: the nearer of its left and
+ * right edges on the narrowest of those rows (0 when one of them is outside it). The face's sphere is this round, so a
+ * turned visor stays inside the body (botRig.ts).
+ */
+export function bodyReach(body: string, cx: number, y0: number, y1: number): number {
+  const key = body + '|' + cx + '|' + y0 + '|' + y1;
+  const hit = reachCache.get(key);
+  if (hit !== undefined) return hit;
+  const r = parsePathData(body, CHARACTER_STORED_LIMITS);
+  const polys = r.ok ? flatten(r.segs) : [];
+  let reach = Infinity;
+  for (let i = 0; i <= 6; i++) {
+    const span = rowSpans(polys, y0 + ((y1 - y0) * i) / 6).find(([a, b]) => a <= cx && cx <= b);
+    reach = Math.min(reach, span ? Math.min(cx - span[0], span[1] - cx) : 0);
+  }
+  if (!Number.isFinite(reach)) reach = 0;
+  if (reachCache.size > 200) reachCache.delete(reachCache.keys().next().value!);
+  reachCache.set(key, reach);
+  return reach;
+}
+
 /** What a bot wears: its character when it has one in `characters`, else its shape. */
 export function botFigure(bot: { shape: BotShape; characterId?: string } | null | undefined, characters: readonly Character[] | null | undefined): BotShape | CharacterFigure {
   if (!bot) return 'circle';

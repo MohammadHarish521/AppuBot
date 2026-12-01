@@ -31,6 +31,7 @@ export * from './followUps';
 export * from './botAvatar';
 export * from './chiefBadge';
 export * from './botMotion';
+export * from './botRig';
 export * from './characters';
 export * from './reactions';
 export * from './telegram';

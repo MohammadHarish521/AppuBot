@@ -13,9 +13,9 @@
  *     #pop            appear / hide                                                          transform, opacity
  *      #lean          tilt into travel and settle; scroll nudges; keystroke bounces          rotate, translate
  *       #squash       click squash (ab-bot-boing); grab lean-back; nod                       animation, rotate, scale, translate
- *        .ab-bot[data-mood] > .ab-bot-stage > .ab-bot-fill > … > each eye's plane            botAvatar.css + BOT_MOTION_CSS (mood loops)
- *         .cb-gaze    where the eyes look; squint, blink, widen (one per eye)                translate, scale
- *          .ab-bot-look > .ab-bot-gaze > .ab-bot-eye                                         BOT_MOTION_CSS (the pose's gaze and eyes)
+ *        .ab-bot[data-mood] > .ab-bot-stage > .ab-bot-fill > … > the svg's face              botAvatar.css + BOT_MOTION_CSS (body loops)
+ *         .cb-gaze    where the eyes look; squint, blink, widen (both eyes)                  translate, scale
+ *          .ab-bot-look > each .ab-bot-eye and .ab-bot-smile                                  botSolid.ts (drawn facing you)
  *   #cur              the pointer's position (tip at 0,0), gliding on a curve; ripples       transform
  *    #tip             appear / hide around the tip; press and hold                            transform, opacity; scale
  * Reduce motion: no loops, wobble, squash or tilt; the glide (it carries information), the ripples and fades stay.
@@ -35,14 +35,14 @@ const LAG = 70;
  *  (px/ms) the step may change once under way. */
 const DODGE = { x: 7, y: 11, r: SIZE / 2 + 7, slew: 0.15 };
 
-/** The avatar's markup: the app's solid (botSolid.ts) on a stage zoomed to SIZE, each eye wrapped in a .cb-gaze for the
- *  cursor's own looks and blinks. Scaled rather than zoomed: zoom misplaces the face's 3D planes at some sizes. A picture character is its photo, round. No chief's badge: only the sidebar wears it. */
+/** The avatar's markup: the app's (botSolid.ts) on a stage scaled to SIZE, its eyes wrapped in a .cb-gaze for the
+ *  cursor's own looks and blinks. A picture character is its photo, round. No chief's badge: only the sidebar wears it. */
 function avatarHtml(figure: BotFigure, color: string, photo?: string): string {
   const drawn: BotFigure = photo ? 'circle' : figure;
   const middle = photo || typeof drawn !== 'string' ? 50 : BOT_MIDDLE[drawn] ?? 50;
-  const solid = botSolidHtml({ look: botAvatarLook(drawn, color), figure: drawn, middle, photo })
-    .replaceAll('<span class="ab-bot-look">', '<span class="cb-gaze"><span class="ab-bot-look">')
-    .replaceAll('</svg></span></span></span>', '</svg></span></span></span></span>');
+  const solid = botSolidHtml({ look: botAvatarLook(drawn, color), middle, id: 'cb-face', photo })
+    .replace('<g class="ab-bot-look">', '<g class="cb-gaze"><g class="ab-bot-look">')
+    .replace('</g></g></svg>', '</g></g></g></svg>');
   return `<span class="ab-bot-stage" style="transform:scale(${SIZE / 100});transform-origin:0 0">${solid}</span>`;
 }
 
@@ -79,7 +79,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 #bot{display:block;position:relative;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 #w:not(.on) :is(#tip,#pop){opacity:0}
 #squash.boing{animation:ab-bot-boing var(--ab-boing) cubic-bezier(.3,.7,.4,1)}
-.cb-gaze{display:block;width:100%;height:100%;transform-origin:center}
+.cb-gaze{transform-box:fill-box;transform-origin:center}
 .r{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--col);pointer-events:none}
 </style></head><body><div id="w">
 <div id="pal"><div id="side"><div id="pop"><div id="lean"><div id="squash"><div id="bot" class="ab-bot" data-mood="rest"></div></div></div></div></div></div>
@@ -168,7 +168,7 @@ window.__cursor={
     glide.push(arrow,pal.animate([{transform:tr(b.x,b.y)},...path.map((transform,i)=>({transform,offset:(LAG+i/20*ms)/all}))],{duration:all}));
     const aside=dodge(pts,ms,ux,uy,s0,s1,d0);if(aside)glide.push(aside);
     if(calm.matches||!gaze)return;
-    const tilt=ux*8*Math.min(1,d/320),T=all+420,o=(t)=>t/T;
+    const tilt=ux*3*Math.min(1,d/320),T=all+420,o=(t)=>t/T;
     glide.push(lean.animate(eased([{rotate:r0,translate:t0},{rotate:deg(tilt),translate:Z,offset:o(all*.3)},{rotate:deg(tilt*.7),translate:Z,offset:o(all*.85)},
       {rotate:deg(-tilt*.45),translate:px(ux*2.5,uy*2.5),offset:o(all+110)},{rotate:deg(tilt*.15),translate:px(-ux*.6,-uy*.6),offset:o(all+260)},{rotate:'0deg',translate:Z}],soft),{duration:T}),
       gaze.animate(eased([{translate:g0},{translate:px(ux*4,uy*4),offset:o(all*.25)},{translate:px(ux*4,uy*4),offset:o(all*.85)},{translate:Z,offset:o(all+300)},{translate:Z}],soft),{duration:T}))})},
@@ -177,10 +177,10 @@ window.__cursor={
       press(n);boing();eyes([{scale:'1 1'},{scale:'1 .45',offset:.35},{scale:'1 1'}],280);if(k==='right')glance(4,0,560);return}
     if(k==='grab'){if(still)return;stop(held);const s=flipX?-1:1;
       held.push(tip.animate([{scale:'1'},{scale:'.85'}],{duration:140,easing:'ease-out',fill:'forwards'}),
-        squash.animate([{rotate:'0deg',scale:'1 1'},{rotate:deg(8*s),scale:'.97 1.04'}],{duration:260,easing:'cubic-bezier(.3,.7,.4,1)',fill:'forwards'}));return}
+        squash.animate([{rotate:'0deg',scale:'1 1'},{rotate:deg(3*s),scale:'.98 1.03'}],{duration:260,easing:'cubic-bezier(.3,.7,.4,1)',fill:'forwards'}));return}
     if(k==='release'){ripple(1,false);const t0=now(tip,'scale','1'),r0=now(squash,'rotate','0deg'),s0=now(squash,'scale','1');stop(held);if(still)return;
       tip.animate(eased([{scale:t0},{scale:'1.08',offset:.45},{scale:'1'}],'ease-out'),{duration:280});
-      squash.animate(eased([{rotate:r0,scale:s0},{rotate:deg(flipX?3:-3),scale:'1.03 .97',offset:.45},{rotate:'0deg',scale:'1 1'}],'ease-out'),{duration:380});return}
+      squash.animate(eased([{rotate:r0,scale:s0},{rotate:deg(flipX?1:-1),scale:'1.02 .98',offset:.45},{rotate:'0deg',scale:'1 1'}],'ease-out'),{duration:380});return}
     if(k.startsWith('scroll-')){if(still)return;const v={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[k.slice(7)]||[0,1],n=px(v[0]*2.5,v[1]*2.5);
       glance(v[0]*4,v[1]*4,800);lean.animate([Z,n,Z,n,Z,n,Z].map((translate)=>({translate,easing:'ease-in-out'})),{duration:600});return}
     if(k==='key'){if(!still){nod();blink()}return}

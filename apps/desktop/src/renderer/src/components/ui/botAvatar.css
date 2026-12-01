@@ -1,28 +1,22 @@
-/* Bot avatars are alive (components/ui/BotAvatar.tsx). The motion itself is chat-core's (botMotion.ts: one state machine
-   for the desktop and the phone, measured from a reference recording), turned into poses, keyframes and `.ab-bot` rules by
-   botAvatarMotion.ts (BOT_MOTION_CSS). Layers, outside in: the span (press squish), the svg, .ab-bot-joy (the happy
-   cheer), .ab-bot-body (a mood's loop), .ab-bot-tilt (the pose's lean), .ab-bot-morph (collapsing into the dots),
-   .ab-bot-head (the outline narrowing as the head turns), .ab-bot-shape (the bot, fading to a plain dot), .ab-bot-face
-   (where the face is on the turned head: visor and eyes, clipped to the body), .ab-bot-look (where
-   the eyes look), each .ab-bot-deep (an eye on the turned head, chat-core botHead), each .ab-bot-eye (its shape: .ab-bot-pill and the happy .ab-bot-arc; .ab-bot-eyeL/R in the tool routine),
-   and .ab-bot-dots (the three
+/* Bot avatars are alive (components/ui/BotAvatar.tsx). The face moves with chat-core's springs (botRig.ts: BotAvatar.tsx
+   rewrites its paths each frame while it moves); the body's motion is CSS from botAvatarMotion.ts (BOT_MOTION_CSS: the
+   collapse into the dots, the hops, the cheer). Layers, outside in: the span (press squish), the stage, .ab-bot-joy (the
+   happy cheer), .ab-bot-body (a mood's loop: the attention hop), .ab-bot-tilt, .ab-bot-morph (collapsing into the dots),
+   .ab-bot-shape (the bot's svg: its body and, cut to it, the face; fading to a plain dot) and .ab-bot-dots (the three
    dots: .ab-bot-side growing in, .ab-bot-mid taking over from the shrunk body, each .ab-bot-dot lighting up in turn).
    The body is drawn with its middle (--ab-cy, chat-core BOT_MIDDLE: its area's centroid) on the box's centre, and joy,
-   body and tilt turn and scale round it, so whatever it does it stays centred where it sits and never moves the layout. --ab-seed (0..1) offsets every loop so a row of bots never moves in step.
-   Transform/opacity only. Plain CSS (no Tailwind): index.css imports it, and the agent cursor's overlay page
-   (main/electron/agentCursorPage.ts) gets it as a string, with BOT_MOTION_CSS, so the bot on the screen moves exactly
-   like the one in the app. */
+   body and tilt turn and scale round it, so whatever it does it stays centred where it sits and never moves the layout.
+   --ab-seed (0..1) offsets every loop so a row of bots never moves in step. Transform/opacity only. Plain CSS (no
+   Tailwind): index.css imports it, and the agent cursor's overlay page (main/electron/agentCursorPage.ts) gets it as a
+   string, with BOT_MOTION_CSS, so the bot on the screen moves exactly like the one in the app. */
 @keyframes ab-bot-sweep { 0% { transform: translateX(-46px) skewX(-22deg); } 55%, 100% { transform: translateX(46px) skewX(-22deg); } }
-/* the agent cursor's click: a jelly squash and stretch that rings out */
+/* the agent cursor's click: one soft squash and back */
 @keyframes ab-bot-boing {
   0%, 100% { transform: scale(1, 1); }
-  16% { transform: scale(1.16, 0.86); }
-  36% { transform: scale(0.9, 1.11); }
-  54% { transform: scale(1.06, 0.94); }
-  72% { transform: scale(0.98, 1.02); }
-  86% { transform: scale(1.01, 0.99); }
+  30% { transform: scale(1.08, 0.93); }
+  65% { transform: scale(0.98, 1.02); }
 }
-.ab-bot :is(.ab-bot-look, .ab-bot-eye, .ab-bot-arc, .ab-bot-dot) { transform-box: fill-box; transform-origin: center; }
+.ab-bot :is(.ab-bot-look, .ab-bot-dot) { transform-box: fill-box; transform-origin: center; }
 .ab-bot :is(.ab-bot-joy, .ab-bot-body, .ab-bot-tilt) { transform-origin: 50px calc(var(--ab-cy, 50) * 1px); }
 /* pressed (itself, or the row/button it leads): squished down, springing back on release */
 .ab-bot { transform-origin: 50% 100%; transition: scale 0.5s cubic-bezier(0.34, 2.1, 0.55, 1); }
@@ -42,46 +36,12 @@
   .ab-bot.ab-bot .ab-bot-dot-1 { opacity: 1; }
 }
 
-/* The solid (botSolid.ts): the drawing on a 100×100 stage (one viewBox unit a px) scaled to the avatar's size.
-   --ab-yaw and --ab-pitch are the head's turn and nod in degrees, set by a pose (and eased between poses) or by looking
-   at the pointer; .ab-bot-turn works out their sines and cosines once, and the outline (.ab-bot-hull > i, the face's cut)
-   and the face (.ab-bot-ball) read them. The moods' loops don't animate those numbers: they key the same layers'
-   transforms directly (botAvatarMotion.ts), which the compositor runs without the main thread. */
-@property --ab-yaw { syntax: '<number>'; inherits: true; initial-value: 0; }
-@property --ab-pitch { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* The drawing on a 100×100 stage (one viewBox unit a px) scaled to the avatar's size (botSolid.ts). */
 .ab-bot-stage { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
-.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-hull, .ab-bot-hull > i, .ab-bot-cut, .ab-bot-uncut, .ab-bot-lens, .ab-bot-solid, .ab-bot-ball, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
-.ab-bot-turn { --ab-y: calc(var(--ab-yaw) * 1deg); --ab-x: calc(var(--ab-pitch) * 1deg); --ab-c: cos(var(--ab-y)); --ab-s: sin(var(--ab-y)); --ab-cp: cos(var(--ab-x)); --ab-sp: sin(var(--ab-x)); }
-.ab-bot-shape {
-  /* the outline seen from the turn (botSolid.ts botOutline): a slab's front foreshortened plus its side (--ab-dw its
-     depth for its width), a pebble's ellipse, blended by how round it is (--ab-r) */
-  --ab-sx: calc((1 - var(--ab-r, 1)) * (max(var(--ab-c), -1 * var(--ab-c)) + var(--ab-dw, 1) * max(var(--ab-s), -1 * var(--ab-s))) + var(--ab-r, 1) * hypot(var(--ab-c), var(--ab-dw, 1) * var(--ab-s)));
-  --ab-sy: calc((1 - var(--ab-r, 1)) * (max(var(--ab-cp), -1 * var(--ab-cp)) + var(--ab-dw, 1) * max(var(--ab-sp), -1 * var(--ab-sp))) + var(--ab-r, 1) * hypot(var(--ab-cp), var(--ab-dw, 1) * var(--ab-sp)));
-}
-.ab-bot-hull > i, .ab-bot-cut, .ab-bot-uncut, .ab-bot-lens { transform-origin: var(--ab-mx) var(--ab-my); }
-.ab-bot-hull > i { background: var(--ab-fill); clip-path: var(--ab-path); scale: var(--ab-sx) var(--ab-sy); }
-/* the face is cut to the turned outline: the outline's own clip and scale, undone inside */
-.ab-bot-cut { clip-path: var(--ab-path); scale: var(--ab-sx) var(--ab-sy); }
-.ab-bot-uncut { scale: calc(1 / var(--ab-sx)) calc(1 / var(--ab-sy)); }
-/* the face facing you is exactly its flat drawing (the lens makes the ball's front bigger) */
-.ab-bot-lens { scale: var(--ab-k0); }
+.ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
+.ab-bot-svg { display: block; }
 /* a body too light for a light surface: a hairline round its outline */
 .ab-bot-hull.ab-bot-light { filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.4)); }
-.ab-bot-ball { transform-style: preserve-3d; transform: rotateX(var(--ab-x)) rotateY(var(--ab-y)); }
-.ab-bot-plane { position: absolute; display: block; overflow: hidden; backface-visibility: hidden; }
-.ab-bot-plane:has(svg) { overflow: visible; }
-.ab-bot-visor { position: absolute; top: 0; display: block; }
-.ab-bot-plane :is(.ab-bot-look, .ab-bot-gaze, .ab-bot-eye) { display: block; width: 100%; height: 100%; }
-.ab-bot-eye > svg { display: block; }
-/* Facing you and holding still (at rest, or a still avatar in a pose that faces you), the flat face (botSolid.ts) stands
-   in for the 3D one, so the avatar has no 3D layers for the compositor to redraw whenever anything else moves. It takes
-   over once the head has eased back to face you (the turn's 500 ms), and gives way at once when the head turns again.
-   A resting glance moves the flat face (botAvatarMotion.ts flatGlance). */
-.ab-bot-flat { position: absolute; inset: 0; width: 100px; height: 100px; display: block; visibility: hidden; }
-.ab-bot-fe { position: absolute; display: block; }
-.ab-bot-fe :is(.ab-bot-look, .ab-bot-gaze, .ab-bot-eye) { display: block; width: 100%; height: 100%; }
-.ab-bot:is([data-mood='rest'], [data-still]:is([data-mood='listening'], [data-mood='tool'], [data-mood='needs-you'])):not([data-look]) .ab-bot-flat { visibility: visible; transition: visibility 0s 520ms; }
-.ab-bot:is([data-mood='rest'], [data-still]:is([data-mood='listening'], [data-mood='tool'], [data-mood='needs-you'])):not([data-look]) .ab-bot-cut { display: none; transition: display 0s 520ms allow-discrete; }
 .ab-bot-stage :is(.ab-bot-core, .ab-bot-side, .ab-bot-mid, .ab-bot-dot) { position: absolute; display: block; border-radius: 50%; }
 /* a picture: round, filling the round bot's place */
 .ab-bot-photo img { position: absolute; left: 6px; top: 6px; width: 88px; height: 88px; border-radius: 50%; object-fit: cover; display: block; }

@@ -76,12 +76,13 @@ export const telegramAbout = (bot: Pick<Bot, 'name' | 'job'>): string => bot.job
  * character it wears (its id and a hash of its drawing) and the colour. v2: the flat avatar (chat-core `BOT_FLAT`,
  * 2026-11-11). v3: a chief wore a crown (2026-11-28). v4: a chief wears its star badge instead (chat-core chiefBadge.ts,
  * 2026-11-28); other bots' pictures didn't change, so their keys stay. v5p: a picture character (2026-11-29): its own
- * photo, by its id (a picture never changes; a new one is a new character).
+ * photo, by its id (a picture never changes; a new one is a new character). v6: taller eyes in the visor (chat-core
+ * BOT_FACE, 2026-12-01).
  */
 export const photoKey = (bot: Pick<Bot, 'shape' | 'color' | 'characterId'> & { chief?: boolean }, figure?: CharacterFigure | null): string => {
   const key = figure && bot.characterId
-    ? (figure as { photo?: boolean }).photo ? `v5p:${bot.characterId}` : `v2c:${bot.characterId}:${characterKey(figure)}:${bot.color.toLowerCase()}`
-    : `v2:${bot.shape}:${bot.color.toLowerCase()}`;
+    ? (figure as { photo?: boolean }).photo ? `v5p:${bot.characterId}` : `v6c:${bot.characterId}:${characterKey(figure)}:${bot.color.toLowerCase()}`
+    : `v6:${bot.shape}:${bot.color.toLowerCase()}`;
   return bot.chief ? `v4:chief:${key}` : key;
 };
 export const PHOTO_PX = 640;

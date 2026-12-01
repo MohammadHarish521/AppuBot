@@ -217,11 +217,11 @@ function figureGeometry(figure: BotFigure): { body: string; face: { x: number; y
 
 /**
  * The face, in units of the round bot's (`s` 1): a visor VISOR.w × VISOR.h, two eyes EYE.w × EYE.h, EYE.dx either side
- * of its middle, in EYE.mix of the way from the bot's colour to white. Sized so the eyes fill most of the visor's height
- * and sit close: big, soft and friendly at every size (at 16 px each eye is still about 2 px wide), never a slit in a
- * band. 2026-11-29: was 56 × 26 with 7.5 × 12 eyes 11 apart, which read as a mask.
+ * of its middle, in EYE.mix of the way from the bot's colour to white. The eyes are tall pills, about a quarter of the
+ * body's height, close together and filling most of the visor's height, so they read at every size (at 16 px each eye
+ * is still over 1.5 px wide and 3 px tall). 2026-11-29: 54 × 30 with 11.5 × 16 eyes; 2026-12-01: taller, narrower eyes.
  */
-export const BOT_FACE = { visor: { w: 54, h: 30 }, eye: { w: 11.5, h: 16, dx: 10.5, mix: 0.9 } } as const;
+export const BOT_FACE = { visor: { w: 56, h: 32 }, eye: { w: 10, h: 21, dx: 10.5, mix: 0.9 } } as const;
 
 export function botAvatarLook(figure: BotFigure, color: string): BotAvatarLook {
   const { body, face, box, base } = figureGeometry(figure);

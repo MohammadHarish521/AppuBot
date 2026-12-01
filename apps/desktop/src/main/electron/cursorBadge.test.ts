@@ -1,4 +1,4 @@
-// The agent cursor's avatar is the app's solid: each eye in its own gaze, a picture character's photo round, and never
+// The agent cursor's avatar is the app's: both eyes in one gaze, a picture character's photo round, and never
 // the chief's badge (only the sidebar's bot list wears it).
 import { describe, expect, it } from 'vitest';
 import { CHIEF_BADGE } from '@appubot/chat-core';
@@ -11,11 +11,11 @@ describe("the agent cursor's avatar", () => {
     expect(look.key).not.toMatch(/chief/);
   });
 
-  it('wraps each eye in its own gaze, and draws a photo with no face', () => {
+  it('wraps the eyes in a gaze of their own, and draws a photo with no face', () => {
     const look = cursorLook({ figure: 'drop', color: '#FF7A1F', seed: 0.3 });
     expect(look.html).toContain('class="ab-bot-stage"');
-    // the 3D face's eyes and the flat face's
-    expect(look.html.match(/class="cb-gaze"/g)).toHaveLength(4);
+    expect(look.html.match(/class="cb-gaze"/g)).toHaveLength(1);
+    expect(look.html).toMatch(/<g class="cb-gaze"><g class="ab-bot-look">(<path class="ab-bot-(eye|smile)"[^>]*\/>){4}<\/g><\/g><\/g><\/svg>/);
     expect(look.vars['--ab-tempo']).toBeGreaterThan(0);
     const photo = cursorLook({ figure: 'circle', color: '#FF7A1F', seed: 0.3, photo: 'data:image/jpeg;base64,AAAA' });
     expect(photo.html).toContain('<img src="data:image/jpeg;base64,AAAA"');
