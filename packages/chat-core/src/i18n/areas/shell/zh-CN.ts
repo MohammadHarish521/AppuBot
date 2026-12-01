@@ -822,6 +822,7 @@ export default {
   'agents.model.readFailed': '无法读取智能体的模型',
   'agents.model.default': '默认',
   'agents.model.tryAgain': '重试',
+  'agents.model.refresh': '刷新模型',
   'agents.custom.readFailed': '无法读取你的自定义模型',
   'agents.limits.readFailed': '无法读取套餐限额',
   'agents.update.action': '更新',

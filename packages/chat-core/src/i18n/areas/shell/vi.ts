@@ -822,6 +822,7 @@ export default {
   'agents.model.readFailed': 'Không đọc được mô hình của tác nhân',
   'agents.model.default': 'Mặc định',
   'agents.model.tryAgain': 'Thử lại',
+  'agents.model.refresh': 'Làm mới mô hình',
   'agents.custom.readFailed': 'Không đọc được các mô hình tùy chỉnh của bạn',
   'agents.limits.readFailed': 'Không đọc được giới hạn của gói',
   'agents.update.action': 'Cập nhật',

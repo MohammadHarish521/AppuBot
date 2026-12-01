@@ -822,6 +822,7 @@ export default {
   'agents.model.readFailed': 'อ่านโมเดลของเอเจนต์ไม่ได้',
   'agents.model.default': 'ค่าเริ่มต้น',
   'agents.model.tryAgain': 'ลองอีกครั้ง',
+  'agents.model.refresh': 'รีเฟรชโมเดล',
   'agents.custom.readFailed': 'อ่านโมเดลที่กำหนดเองของคุณไม่ได้',
   'agents.limits.readFailed': 'อ่านขีดจำกัดของแพ็กเกจไม่ได้',
   'agents.update.action': 'อัปเดต',

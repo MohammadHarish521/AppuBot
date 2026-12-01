@@ -841,6 +841,7 @@ export default {
   'agents.model.readFailed': 'De modellen van de agent konden niet worden gelezen',
   'agents.model.default': 'Standaard',
   'agents.model.tryAgain': 'Opnieuw proberen',
+  'agents.model.refresh': 'Modellen vernieuwen',
   'agents.custom.readFailed': 'Je eigen modellen konden niet worden gelezen',
   'agents.limits.readFailed': 'De limieten van het abonnement konden niet worden gelezen',
   'agents.update.action': 'Bijwerken',

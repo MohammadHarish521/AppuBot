@@ -879,6 +879,7 @@ export default {
   'agents.model.readFailed': 'Nie udało się odczytać modeli agenta',
   'agents.model.default': 'Domyślny',
   'agents.model.tryAgain': 'Spróbuj ponownie',
+  'agents.model.refresh': 'Odśwież modele',
   'agents.custom.readFailed': 'Nie udało się odczytać twoich własnych modeli',
   'agents.limits.readFailed': 'Nie udało się odczytać limitów planu',
   'agents.update.action': 'Aktualizuj',

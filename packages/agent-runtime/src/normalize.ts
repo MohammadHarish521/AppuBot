@@ -167,31 +167,44 @@ export function advertisedEfforts(meta: unknown): ModelEfforts | undefined {
   return { efforts, ...(defaultEffort ? { defaultEffort } : {}) };
 }
 
+/** A list of models as an agent states it outside its config options, the one in use, and the levels its rows advertise. */
+export interface ListedModels { models: SessionModel[]; currentModelId?: string; modelEfforts: Record<string, ModelEfforts> }
+
+/**
+ * The models in an ACP model state (`availableModels` with `modelId`, `name`, `description` and `_meta`, and
+ * `currentModelId`): what a session answers in `models` when its agent has no model config option, and what Grok
+ * names in `initialize`. A model listed twice counts once; a current model that isn't listed is left out.
+ */
+export function listedModels(state: unknown): ListedModels {
+  const s = state as { availableModels?: unknown; currentModelId?: unknown } | null | undefined;
+  const out: ListedModels = { models: [], modelEfforts: {} };
+  if (!s || typeof s !== 'object' || !Array.isArray(s.availableModels)) return out;
+  const seen = new Set<string>();
+  const models: SessionModel[] = [];
+  for (const model of s.availableModels) {
+    const m = model as { modelId?: unknown; name?: unknown; description?: unknown; _meta?: unknown } | null;
+    if (typeof m?.modelId !== 'string' || !m.modelId || seen.has(m.modelId)) continue;
+    seen.add(m.modelId);
+    models.push({ id: m.modelId, name: typeof m.name === 'string' && m.name.trim() ? m.name.trim() : m.modelId, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
+    const levels = advertisedEfforts(m._meta);
+    if (levels) out.modelEfforts[m.modelId] = levels;
+  }
+  out.models = tidyModels(models);
+  if (typeof s.currentModelId === 'string' && seen.has(s.currentModelId)) out.currentModelId = s.currentModelId;
+  return out;
+}
+
+const initModelState = (init: { _meta?: unknown } | undefined): unknown => (init?._meta as { modelState?: unknown } | undefined)?.modelState;
+
 /** Every model's advertised levels in an `initialize` response (Grok sends them in `_meta.modelState.availableModels`). */
 export function initModelEfforts(init: { _meta?: unknown } | undefined): Record<string, ModelEfforts> {
-  const out: Record<string, ModelEfforts> = {};
-  const state = (init?._meta as { modelState?: { availableModels?: unknown } } | undefined)?.modelState;
-  if (!Array.isArray(state?.availableModels)) return out;
-  for (const model of state.availableModels) {
-    const m = model as { modelId?: unknown; _meta?: unknown } | null;
-    const levels = typeof m?.modelId === 'string' ? advertisedEfforts(m._meta) : undefined;
-    if (levels && typeof m?.modelId === 'string') out[m.modelId] = levels;
-  }
-  return out;
+  return listedModels(initModelState(init)).modelEfforts;
 }
 
 /** The models an `initialize` response names (Grok's `_meta.modelState`), and the one a new session starts on. */
 export function initModels(init: { _meta?: unknown } | undefined): { models: SessionModel[]; currentModelId?: string } {
-  const state = (init?._meta as { modelState?: { availableModels?: unknown; currentModelId?: unknown } } | undefined)?.modelState;
-  if (!Array.isArray(state?.availableModels)) return { models: [] };
-  const models: SessionModel[] = [];
-  for (const model of state.availableModels) {
-    const m = model as { modelId?: unknown; name?: unknown; description?: unknown } | null;
-    if (typeof m?.modelId !== 'string' || !m.modelId) continue;
-    models.push({ id: m.modelId, name: typeof m.name === 'string' && m.name ? m.name : m.modelId, ...(typeof m.description === 'string' && m.description ? { description: m.description } : {}) });
-  }
-  const current = typeof state.currentModelId === 'string' && models.some((m) => m.id === state.currentModelId) ? state.currentModelId : undefined;
-  return { models: tidyModels(models), ...(current ? { currentModelId: current } : {}) };
+  const { models, currentModelId } = listedModels(initModelState(init));
+  return { models, ...(currentModelId ? { currentModelId } : {}) };
 }
 
 /** Flatten (possibly grouped) select options. */
@@ -245,10 +258,32 @@ function fastOption(o: Record<string, unknown>): { kind: 'boolean' | 'select'; e
   return { kind: 'select', enabled: o.currentValue === 'on' };
 }
 
-/** Pulls model / mode / reasoning effort (`thought_level`) select options and the fast mode toggle out of ACP session config options. */
+/**
+ * The ids agents give their reasoning-effort select when they don't mark it with a category, most telling first
+ * (`variant` is OpenCode's name for a model's reasoning variants).
+ */
+export const EFFORT_OPTION_IDS: readonly string[] = ['reasoningEffort', 'effort', 'reasoning', 'variant', 'reasoning_effort', 'thinking_level', 'thought_level'];
+
+/**
+ * Which of a session's options is its reasoning effort: the first select in the `thought_level` category, else one in
+ * `thinking` (Mistral Vibe's category for it), else an uncategorised select (or a `model_config` one) under one of the
+ * ids agents use for it. Undefined when the session has none.
+ */
+export function effortOptionId(configOptions: readonly unknown[]): string | undefined {
+  const selects = configOptions.filter((o): o is Record<string, unknown> => !!o && typeof o === 'object' && (o as { type?: unknown }).type === 'select' && typeof (o as { id?: unknown }).id === 'string');
+  const byCategory = (c: string) => selects.find((o) => o.category === c);
+  const marked = byCategory('thought_level') ?? byCategory('thinking');
+  if (marked) return marked.id as string;
+  const open = selects.filter((o) => (o.category === undefined || o.category === null || o.category === 'model_config') && !fastOption(o));
+  for (const id of EFFORT_OPTION_IDS) if (open.some((o) => o.id === id)) return id;
+  return undefined;
+}
+
+/** Pulls model / mode / reasoning effort select options and the fast mode toggle out of ACP session config options. */
 export function extractConfig(configOptions: SessionConfigOption[] | null | undefined): ExtractedConfig {
   const result: ExtractedConfig = {};
   if (!Array.isArray(configOptions)) return result;
+  const effortId = effortOptionId(configOptions);
   for (const opt of configOptions) {
     const o = opt as unknown as Record<string, unknown>;
     const fast = result.fastConfigId ? undefined : fastOption(o);
@@ -261,9 +296,10 @@ export function extractConfig(configOptions: SessionConfigOption[] | null | unde
     if (o.type !== 'select') continue;
     const category = typeof o.category === 'string' ? o.category : undefined;
     const id = String(o.id);
-    const isModel = category === 'model' || (!category && id === 'model');
+    // options in one category resolve in the order sent: the first model select with an id is the session's
+    const isModel = (category === 'model' && !!id.trim()) || (!category && id === 'model');
     const isMode = category === 'mode' || (!category && id === 'mode');
-    const isEffort = category === 'thought_level';
+    const isEffort = !isModel && !isMode && id === effortId;
     if (!isModel && !isMode && !isEffort) continue;
     const flat = flattenSelectOptions(o.options);
     const items = flat.map((x) => ({

@@ -32,6 +32,8 @@ const EFFORTS = [
 function configOptions(currentModel, effort = 'high') {
   const model = { id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: currentModel, options: MODELS };
   if (process.env.FAKE_CLAUDE) return [model, FAST];
+  // the models in the session's `models` (switched with session/set_model), the effort an uncategorised select
+  if (process.env.FAKE_LISTED_MODELS) return currentModel === 'smart' ? [{ id: 'reasoning_effort', name: 'Reasoning', type: 'select', currentValue: effort, options: EFFORTS }] : [{ id: 'theme', name: 'Theme', type: 'select', currentValue: 'dark', options: [{ value: 'dark', name: 'Dark' }, { value: 'light', name: 'Light' }] }];
   // the models only in `initialize` (Grok, when its session's own list isn't ready)
   if (process.env.FAKE_INIT_MODELS) return [];
   if (currentModel !== 'smart') return [model];
@@ -74,6 +76,15 @@ class FakeAgent {
       process.stderr.write('connect ETIMEDOUT 203.0.113.7:443\n');
       return new Promise(() => {});
     }
+    if (method === 'session/set_model' && process.env.FAKE_LISTED_MODELS) {
+      const s = this.sessions.get(_params.sessionId);
+      if (!MODELS.some((m) => m.value === _params.modelId)) throw RequestError.invalidParams({ modelId: _params.modelId });
+      s.model = _params.modelId;
+      process.stderr.write(`fake: set_model ${_params.modelId}\n`);
+      // the new model's options come a moment later, as a config update
+      setTimeout(() => void this.update(_params.sessionId, { sessionUpdate: 'config_option_update', configOptions: configOptions(s.model, s.effort) }), 20);
+      return {};
+    }
     throw RequestError.methodNotFound(method);
   }
 
@@ -94,6 +105,8 @@ class FakeAgent {
         availableCommands: [{ name: 'compact', description: 'Compact context' }],
       });
     }, 10);
+    // an agent that answers with no options and sends them a moment after
+    if (process.env.FAKE_LATE_OPTIONS) setTimeout(() => void this.update(sessionId, { sessionUpdate: 'config_option_update', configOptions: configOptions('smart') }), Number(process.env.FAKE_LATE_OPTIONS));
     return {
       sessionId,
       modes: {
@@ -104,7 +117,8 @@ class FakeAgent {
           { id: 'yolo', name: 'YOLO', description: 'Approve everything' },
         ],
       },
-      configOptions: configOptions('fast'),
+      configOptions: process.env.FAKE_LATE_OPTIONS ? [] : configOptions('fast'),
+      ...(process.env.FAKE_LISTED_MODELS ? { models: { currentModelId: 'fast', availableModels: MODELS.map((m) => ({ modelId: m.value, name: m.name, ...(m.description ? { description: m.description } : {}) })) } } : {}),
     };
   }
 

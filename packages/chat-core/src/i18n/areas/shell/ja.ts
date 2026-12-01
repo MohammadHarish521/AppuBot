@@ -822,6 +822,7 @@ export default {
   'agents.model.readFailed': 'エージェントのモデルを読み込めませんでした',
   'agents.model.default': 'デフォルト',
   'agents.model.tryAgain': '再試行',
+  'agents.model.refresh': 'モデルを更新',
   'agents.custom.readFailed': 'カスタムモデルを読み込めませんでした',
   'agents.limits.readFailed': 'プランの上限を読み込めませんでした',
   'agents.update.action': 'アップデート',

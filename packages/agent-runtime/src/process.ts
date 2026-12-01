@@ -47,9 +47,9 @@ import {
   rpcErrorCode,
   type AuthMethodInfo,
 } from './errors';
-import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig, initModelEfforts, initModels } from './normalize';
+import { TurnAssembler, bridgeToolFromInput, bridgeToolName, extractConfig, initModelEfforts, initModels, listedModels } from './normalize';
 import type { ExtractedConfig, ModelEfforts } from './normalize';
-import { APPROVAL_MODES, agentModeFor, providerModes, providerSessionMeta } from './providers';
+import { APPROVAL_MODES, agentModeFor, providerModes, providerSessionMeta, resendsModel } from './providers';
 import { APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, hasPermissionModes, type SessionMode, type SessionModel } from '@appubot/protocol';
 import { TerminalManager } from './terminals';
 import { killGroup, killTree, processGroup, spawnCommand } from './spawn';
@@ -205,10 +205,14 @@ export class AgentSession {
   /** races a call against the agent failing to spawn or exiting (set by `connect`) */
   private guard!: <T>(p: Promise<T>, ms: number, what: string) => Promise<T>;
   private modelConfigId?: string;
+  /** the models came in the session's `models` rather than a config option: `session/set_model` switches them */
+  private modelsListed = false;
   private effortConfigId?: string;
   private fastConfigId?: string;
   private fastKind?: 'boolean' | 'select';
   private modeConfigId?: string;
+  /** the agent has sent a set of options that says something (`noteReport`) */
+  private reported = false;
   /** modes came from `modes` (session/set_mode) rather than config options */
   private nativeModes = false;
   /**
@@ -404,6 +408,9 @@ export class AgentSession {
       const meta = sessionMeta ? { _meta: sessionMeta } : {};
       let modes: SessionModeState | null | undefined;
       let configOptions: SessionConfigOption[] | null | undefined;
+      // a session's own model list (`models`), which agents without a model config option answer with
+      let listed: unknown;
+      const modelsOf = (res: unknown): unknown => (res as { models?: unknown } | null | undefined)?.models;
       try {
         if (this.opts.resumeSessionId && init.agentCapabilities?.loadSession) {
           this.info.id = this.opts.resumeSessionId;
@@ -416,6 +423,7 @@ export class AgentSession {
             );
             modes = res?.modes;
             configOptions = res?.configOptions;
+            listed = modelsOf(res);
           } finally {
             this.replaying = false;
             this.assembler.reset();
@@ -430,11 +438,13 @@ export class AgentSession {
           );
           modes = res?.modes;
           configOptions = res?.configOptions;
+          listed = modelsOf(res);
         } else {
           const res = await this.guard(this.conn!.newSession({ cwd: this.opts.cwd, mcpServers, ...meta }), SESSION_TIMEOUT_MS, 'session/new');
           this.info.id = res.sessionId;
           modes = res.modes;
           configOptions = res.configOptions;
+          listed = modelsOf(res);
         }
       } catch (err) {
         if (rpcErrorCode(err) === AUTH_REQUIRED_CODE) {
@@ -448,6 +458,7 @@ export class AgentSession {
 
       this.applyModes(modes);
       this.applyConfigOptions(configOptions);
+      this.applyListedModels(listed);
       // a session that came without its model list (Grok's, when its own list isn't ready): the models the agent named
       // in `initialize` stand in until a config update brings the list
       const named = this.info.models.length ? undefined : initModels(this.init);
@@ -463,8 +474,9 @@ export class AgentSession {
         // a mode AppuBot no longer offers (e.g. an older bot's "plan") is left to the agent's default
         await this.setMode(this.opts.modeId).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setMode(${this.opts.modeId}) failed: ${errorMessage(e)}`));
       }
-      if (this.opts.modelId && this.opts.modelId !== this.info.currentModelId) {
-        await this.setModel(this.opts.modelId).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setModel(${this.opts.modelId}) failed: ${errorMessage(e)}`));
+      // an agent whose new session names a model it isn't running (`resendsModel`) is told its model even when they match
+      if (this.opts.modelId && (this.opts.modelId !== this.info.currentModelId || (resendsModel(this.spec) && this.info.models.some((m) => m.id === this.opts.modelId)))) {
+        await this.setModel(this.opts.modelId, true).catch((e) => this.hooks.log('warn', `[${this.spec.id}] setModel(${this.opts.modelId}) failed: ${errorMessage(e)}`));
       }
       // after the model: its efforts are the ones on offer; an effort the model lacks is left to the agent
       if (this.opts.effortId && this.opts.effortId !== this.info.currentEffortId && this.info.efforts.some((x) => x.id === this.opts.effortId)) {
@@ -534,17 +546,41 @@ export class AgentSession {
     }
   }
 
+  /**
+   * The models a session lists in `models`, for an agent with no model config option (its option wins when it has
+   * both): they are switched with `session/set_model`.
+   */
+  private applyListedModels(state: unknown): void {
+    if (this.modelConfigId) return;
+    const listed = listedModels(state);
+    if (!listed.models.length) return;
+    this.modelsListed = true;
+    this.info.modelsListed = true;
+    this.info.models = this.offeredModels(listed.models);
+    if (listed.currentModelId && !this.spec.oneModel) this.info.currentModelId = listed.currentModelId;
+    this.noteModelEfforts(listed.modelEfforts);
+    // the options the session came with describe the model it starts on
+    if (this.reported && this.info.currentModelId) this.info.effortsModelId = this.info.currentModelId;
+  }
+
+  /** The agent has a model option after all: that is how its models are switched. */
+  private dropListed(): void {
+    this.modelsListed = false;
+    delete this.info.modelsListed;
+  }
+
   private applyConfigOptions(configOptions: SessionConfigOption[] | null | undefined): void {
     if (!configOptions) return;
     const cfg = extractConfig(configOptions);
     if (cfg.models) {
       this.info.models = this.offeredModels(cfg.models);
       this.modelConfigId = cfg.modelConfigId;
+      this.dropListed();
       if (cfg.currentModelId && !this.spec.oneModel) this.info.currentModelId = cfg.currentModelId;
     }
     // config options come as a full set: without an effort option the current model has no effort choice
     this.info.efforts = cfg.efforts ?? [];
-    this.info.effortsModelId = cfg.currentModelId ?? this.info.currentModelId;
+    this.noteReport(configOptions, cfg);
     this.noteModelEfforts(cfg.modelEfforts);
     this.effortConfigId = cfg.effortConfigId;
     this.info.currentEffortId = cfg.currentEffortId;
@@ -561,6 +597,17 @@ export class AgentSession {
         this.info.currentModeId = cfg.currentModeId;
       }
     }
+  }
+
+  /**
+   * Which model the session's options were reported for. An empty set with no model option is an agent that hasn't
+   * sent its options yet (some send them a moment after the session starts), not a model without levels: it says
+   * nothing, and what was known stays.
+   */
+  private noteReport(configOptions: readonly unknown[], cfg: ExtractedConfig): void {
+    if (!configOptions.length && !cfg.models) return;
+    this.reported = true;
+    this.info.effortsModelId = cfg.currentModelId ?? this.info.currentModelId;
   }
 
   /** Levels the agent advertises for its models (in `initialize` and on its model rows), kept beside the session's lists. */
@@ -672,7 +719,8 @@ export class AgentSession {
     }
     if (update.sessionUpdate === 'config_option_update') {
       const cfg = extractConfig(update.configOptions);
-      if (Array.isArray(update.configOptions)) this.info.effortsModelId = cfg.currentModelId ?? this.info.currentModelId;
+      if (cfg.modelConfigId) this.dropListed();
+      if (Array.isArray(update.configOptions)) this.noteReport(update.configOptions, cfg);
       this.noteModelEfforts(cfg.modelEfforts);
       if (cfg.modelConfigId) this.modelConfigId = cfg.modelConfigId;
       if (cfg.modeConfigId) this.modeConfigId = cfg.modeConfigId;
@@ -911,7 +959,8 @@ export class AgentSession {
     this.agentModeId = target;
   }
 
-  async setModel(modelId: string): Promise<SessionInfo> {
+  /** Put the session on a model. One it is already on is left alone, unless `resend`. */
+  async setModel(modelId: string, resend = false): Promise<SessionInfo> {
     this.ensureUsable();
     if (this.spec.oneModel) {
       // its environment picks the model: nothing to set on the agent
@@ -920,9 +969,15 @@ export class AgentSession {
       return this.snapshot();
     }
     if (this.creditOnly && !creditModelAllowed(modelId)) throw new Error(`AppuBot AI runs ${CREDIT_MODELS_TEXT} only`);
-    if (!this.modelConfigId) throw new Error(`${this.spec.name} does not expose model selection`);
-    const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.modelConfigId, value: modelId });
-    this.applyConfigOptions(res?.configOptions);
+    if (!this.modelConfigId && !this.modelsListed) throw new Error(`${this.spec.name} does not expose model selection`);
+    if (modelId === this.info.currentModelId && !resend) return this.snapshot();
+    if (this.modelConfigId) {
+      const res = await this.conn!.setSessionConfigOption({ sessionId: this.info.id, configId: this.modelConfigId, value: modelId });
+      this.applyConfigOptions(res?.configOptions);
+    } else {
+      // its options stay as they were reported, for the model they were reported for, until the agent sends others
+      await this.conn!.extMethod('session/set_model', { sessionId: this.info.id, modelId });
+    }
     this.info.currentModelId = modelId;
     this.emitState();
     return this.snapshot();

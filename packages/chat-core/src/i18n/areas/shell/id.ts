@@ -822,6 +822,7 @@ export default {
   'agents.model.readFailed': 'Model agen tidak bisa dibaca',
   'agents.model.default': 'Bawaan',
   'agents.model.tryAgain': 'Coba lagi',
+  'agents.model.refresh': 'Segarkan model',
   'agents.custom.readFailed': 'Model kustom Anda tidak bisa dibaca',
   'agents.limits.readFailed': 'Batas paket tidak bisa dibaca',
   'agents.update.action': 'Perbarui',

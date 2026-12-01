@@ -121,6 +121,14 @@ export function withStartEffort(spec: Pick<ProviderSpec, 'id'>, args: readonly s
 }
 
 /**
+ * Whether an agent is told its model at the start of every session, even one that already names it: GitHub Copilot's
+ * new session reports a built-in default rather than the model it runs.
+ */
+export function resendsModel(spec: Pick<ProviderSpec, 'id' | 'command'>): boolean {
+  return providerBase(spec.id) === 'copilot' || /^copilot(\.exe|\.cmd)?$/i.test(spec.command.split(/[\\/]/).pop() ?? '');
+}
+
+/**
  * The permission modes AppuBot offers per agent, in picker order, with its own wording: Auto as "Approve for
  * me" (the agent approves safe actions itself and asks about the rest) and Bypass as "Full access" (runs everything
  * without asking), nothing else. The app's pickers show these names and descriptions as they are. Claude Code's ask,

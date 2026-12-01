@@ -10,7 +10,8 @@
  *
  * What was read is kept on disk (`model-catalog.json`), the levels only for the agent version that reported them: a new
  * version reads them again. Pickers get the kept catalog at once; an open picker reads an agent again when its catalog
- * is over five minutes old (`CATALOG_STALE_MS`), and a failed read keeps what was there with the reason. A read that
+ * is over five minutes old (`CATALOG_STALE_MS`), and a failed read keeps what was there with the reason. A refresh the
+ * user asks for (`force`) reads every model's levels again, so a level kept wrong doesn't outlive it. A read that
  * lists no models is no answer: it isn't kept, and the agent is read again next time. An agent with no list of its own yet
  * shows a chat's list, else the models it's known to offer (`knownModels`), and its levels fall back to the known ones.
  */
@@ -30,6 +31,8 @@ const OPENCODE_MODELS_WAIT_MS = 6000;
 /** models opened per batch while reading their levels, and how long a batch may take */
 const DISCOVERY_BATCH = 24;
 const DISCOVERY_BATCH_MS = 30_000;
+/** how long putting the read's session back on its first model may take */
+const RESTORE_MS = 5000;
 /** how long a model switch may take to bring that model's levels when its answer didn't carry them */
 const SWITCH_SETTLE_MS = 1500;
 
@@ -61,7 +64,8 @@ export class ModelCatalog {
   get(ids?: string[], refresh?: 'stale' | 'force'): AgentCatalog[] {
     const providers = this.ctx.s.providers.list();
     const targets = ids ?? providers.filter((p) => p.installed && p.enabled).map((p) => p.id);
-    if (refresh) for (const id of targets) if (this.wantsRead(providers.find((p) => p.id === id), refresh)) void this.read(id);
+    // a forced read starts over: the levels kept for each model are read again too
+    if (refresh) for (const id of targets) if (this.wantsRead(providers.find((p) => p.id === id), refresh)) void this.read(id, refresh === 'force');
     const threads = this.ctx.s.threads.list({ limit: 10_000 });
     return targets.map((id) => this.view(id, providers.find((p) => p.id === id), threads));
   }
@@ -111,11 +115,14 @@ export class ModelCatalog {
     this.warmTimer = null;
   }
 
-  /** Read an agent's catalog now (one read at a time per agent), keep it and tell the apps. */
-  read(id: string): Promise<void> {
+  /**
+   * Read an agent's catalog now (one read at a time per agent), keep it and tell the apps. `fresh` reads every model's
+   * levels again instead of only those not known yet (a refresh the user asked for: whatever was kept may be wrong).
+   */
+  read(id: string, fresh = false): Promise<void> {
     const running = this.reads.get(id);
     if (running) return running;
-    const p = this.readOnce(id).finally(() => {
+    const p = this.readOnce(id, fresh).finally(() => {
       this.reads.delete(id);
       this.ctx.bus.emit('providers.catalog', this.get([id]));
     });
@@ -167,12 +174,12 @@ export class ModelCatalog {
     return id === APPUBOT_AI_PROVIDER_ID ? models.filter((m) => creditModelAllowed(m.id)) : withoutRetired(models);
   }
 
-  private async readOnce(id: string): Promise<void> {
+  private async readOnce(id: string, fresh: boolean): Promise<void> {
     const p = this.ctx.s.providers.list().find((x) => x.id === id);
     const version = p?.version ?? null;
     const all = this.store();
     const before = all[id];
-    const levels: Record<string, Levels> = before && before.version === version ? { ...before.levels } : {};
+    const levels: Record<string, Levels> = !fresh && before && before.version === version ? { ...before.levels } : {};
     const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
     mkdirSync(cwd, { recursive: true });
     let info: SessionInfo;
@@ -214,17 +221,31 @@ export class ModelCatalog {
     }
   }
 
-  /** Open each model whose levels aren't known in the read's session, a batch at a time, and keep what it reports. */
+  /**
+   * Open each model whose levels aren't known in the read's session, a batch at a time, and keep what it reports. Only
+   * for an agent that offers its models as an option: one that lists them in the session says nothing of a model's
+   * options on a switch, so its levels come from the chats that run it. The session goes back to the model it started
+   * on afterwards: some agents keep the last model picked as the user's default.
+   */
   private async discover(info: SessionInfo, levels: Record<string, Levels>): Promise<void> {
+    if (info.modelsListed) return;
     const todo = info.models.map((m) => m.id).filter((m) => !levels[m] && m !== info.currentModelId);
-    for (let i = 0; i < todo.length; i += DISCOVERY_BATCH) {
-      const until = Date.now() + DISCOVERY_BATCH_MS;
-      for (const modelId of todo.slice(i, i + DISCOVERY_BATCH)) {
-        if (Date.now() > until) return;
-        const now = await this.ctx.runtime.setModel(info.id, modelId).catch(() => undefined);
-        if (!now) continue;
-        const read = now.effortsModelId === modelId ? now : await this.settled(info.id, modelId);
-        if (read) levels[modelId] = { efforts: read.efforts };
+    let switched = false;
+    try {
+      for (let i = 0; i < todo.length; i += DISCOVERY_BATCH) {
+        const until = Date.now() + DISCOVERY_BATCH_MS;
+        for (const modelId of todo.slice(i, i + DISCOVERY_BATCH)) {
+          if (Date.now() > until) return;
+          switched = true;
+          const now = await this.ctx.runtime.setModel(info.id, modelId).catch(() => undefined);
+          if (!now) continue;
+          const read = now.effortsModelId === modelId ? now : await this.settled(info.id, modelId);
+          if (read) levels[modelId] = { efforts: read.efforts };
+        }
+      }
+    } finally {
+      if (switched && info.currentModelId) {
+        await Promise.race([this.ctx.runtime.setModel(info.id, info.currentModelId).catch(() => undefined), sleep(RESTORE_MS)]);
       }
     }
   }

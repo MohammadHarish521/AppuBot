@@ -884,6 +884,7 @@ export const en = {
   'agents.model.readFailed': 'Could not read the agent\'s models',
   'agents.model.default': 'Default',
   'agents.model.tryAgain': 'Try again',
+  'agents.model.refresh': 'Refresh models',
   'agents.custom.readFailed': 'Could not read your custom models',
   'agents.limits.readFailed': 'Could not read the plan limits',
   // agent updates

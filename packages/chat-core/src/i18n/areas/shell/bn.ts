@@ -841,6 +841,7 @@ export default {
   'agents.model.readFailed': 'এজেন্টের মডেল পড়া যায়নি',
   'agents.model.default': 'ডিফল্ট',
   'agents.model.tryAgain': 'আবার চেষ্টা করুন',
+  'agents.model.refresh': 'মডেল রিফ্রেশ করুন',
   'agents.custom.readFailed': 'আপনার কাস্টম মডেল পড়া যায়নি',
   'agents.limits.readFailed': 'প্ল্যানের সীমা পড়া যায়নি',
   'agents.update.action': 'আপডেট',

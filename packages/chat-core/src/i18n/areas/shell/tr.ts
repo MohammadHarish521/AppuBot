@@ -841,6 +841,7 @@ export default {
   'agents.model.readFailed': 'Ajanın modelleri okunamadı',
   'agents.model.default': 'Varsayılan',
   'agents.model.tryAgain': 'Tekrar dene',
+  'agents.model.refresh': 'Modelleri yenile',
   'agents.custom.readFailed': 'Özel modellerin okunamadı',
   'agents.limits.readFailed': 'Plan sınırları okunamadı',
   'agents.update.action': 'Güncelle',

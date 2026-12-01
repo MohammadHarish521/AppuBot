@@ -3,16 +3,17 @@
  * editor (that bot's), groups and Settings › General (new bots'). Three columns: a rail of the agents, the favourites at
  * its top (a profile is an agent of its own, marked with its initial; an agent that can't run yet is greyed and says
  * why), the models with a search across every agent (⌘1…⌘9 pick the first nine, ☆ keeps one in the favourites,
- * ⌘⇧↑/↓ move between agents) and the chosen model's effort levels, its default marked. Models and levels are each
- * agent's own, from its catalog (useChoices.ts); a running chat's lists win for its agent. Picking a model keeps the
- * panel open on its levels when it has a choice of them.
+ * ⌘⇧↑/↓ move between agents, ⟳ reads the agent's models again) and the chosen model's effort levels, its default
+ * marked. The levels are always the chosen model's: pointing at another model or opening another agent changes
+ * nothing until a model is picked. Models and levels are each agent's own, from its catalog (useChoices.ts); a running
+ * chat's lists win for its agent. Picking a model keeps the panel open on its levels when it has a choice of them.
  */
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { EffortSteps, Provider } from '@appubot/protocol';
 import { catalogModel, modelDisplayName, shownEffort } from '@appubot/protocol';
 import { giftModelName, shownCatalogSteps, shownEffortSteps, modelRowLimits, planLine, limitsForModel, modelLimitText, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core';
-import { Check, ChevronDown, Search, Star, Zap } from '../../components/ui/icons';
+import { Check, ChevronDown, RefreshCw, Search, Star, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Spinner, cn } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store';
@@ -147,7 +148,7 @@ function moveBetweenRows(e: KeyboardEvent<HTMLElement>) {
  * choice of effort says so in one line. Fast mode's switch sits under the levels where it applies.
  */
 export function EffortColumn({ efforts: given, value, defaultEffort, onPick, fast, modelName, onLeave }: {
-  /** null: no model to show (none highlighted, and the chosen one is another agent's): the column stays empty */
+  /** null: no model is chosen (a group's "no pick"): the column stays empty */
   efforts: Option[] | null; value: string;
   /** the model's own default level */
   defaultEffort: string;
@@ -351,6 +352,9 @@ function matchRank(q: string, name: string, id: string, agent: string): number {
   return -1;
 }
 
+/** a small text action inside the list (try again, refresh models) */
+const NOTE_BUTTON = 'ab-pill rounded-md px-2 py-0.5 text-note text-accent outline-none hover:bg-surface-2 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+
 /** The chrome trigger (the composer's footer, beside send): 28px with 12px labels that brighten on hover. */
 export const CHROME_TRIGGER = cn(
   'ab-pill squircle inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 overflow-hidden rounded-control-sm px-2.5 text-note whitespace-nowrap text-muted',
@@ -426,6 +430,8 @@ export function ModelPicker({
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const scrollToActive = useRef(false);
+  /** a model was just picked: its levels take the focus once the column shows them */
+  const focusLevels = useRef(false);
   const listId = useId();
   const favorites = useFavorites();
   const searching = !!query.trim();
@@ -501,6 +507,7 @@ export function ModelPicker({
 
   // it opens on the favourites when one can be picked, else on the current agent's models, the current model active
   const toggle = () => {
+    focusLevels.current = false;
     if (open) return setOpen(false);
     setTab(favRows().length && !unset?.on ? FAVS : providerId);
     setQuery('');
@@ -532,19 +539,24 @@ export function ModelPicker({
     setActive((a) => (a + by + rows.length) % rows.length);
   };
 
-  /** Pick a row's model, and with `effort` (a level picked in its column) that level too. */
-  const choose = (r: Row, effort?: string) => {
+  /** Pick a row's model. The panel stays open on its levels when it has a choice of them. */
+  const choose = (r: Row) => {
     if (r.key === UNSET_KEY) { setOpen(false); if (!unset?.on) unset?.onReset(); return; }
     const otherAgent = r.providerId !== providerId;
-    // a chat moving to another agent asks first, so the level waits for that
-    const level = effort !== undefined && !(otherAgent && context === 'thread') ? { effort } : {};
     // from "no pick" to a pick: the agent and model both, even on the agent shown
-    if (unset?.on || otherAgent) onChange({ providerId: r.providerId, modelId: r.modelId, ...level });
-    else if (r.modelId !== modelId) onChange({ modelId: r.modelId, ...level });
-    // a model with no choice of effort is done
+    if (unset?.on || otherAgent) onChange({ providerId: r.providerId, modelId: r.modelId });
+    else if (r.modelId !== modelId) onChange({ modelId: r.modelId });
+    // a chat moving to another agent asks first; a model with no choice of effort is done
     if ((otherAgent && context === 'thread') || stepsOf(r.providerId, r.modelId).levels.length < 2) { setOpen(false); return; }
-    if (effort === undefined) window.requestAnimationFrame(() => { if (!focusEffort()) focusSearch(); });
+    // the column shows the picked model's levels once it is the chosen one: the focus goes to them then
+    if (isCurrent(r)) window.requestAnimationFrame(() => { if (!focusEffort()) focusSearch(); });
+    else focusLevels.current = true;
   };
+  useEffect(() => {
+    if (!open || !focusLevels.current) return;
+    focusLevels.current = false;
+    window.requestAnimationFrame(() => { if (!focusEffort()) focusSearch(); });
+  }, [open, providerId, modelId, unset?.on]);
 
   const railIds = [FAVS, ...agents.filter((a) => usable.includes(a)).map((a) => a.id)];
   const stepTab = (by: 1 | -1) => {
@@ -580,16 +592,16 @@ export function ModelPicker({
     else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
     else if (e.key === 'Enter') { e.preventDefault(); const r = rows[active]; if (r) choose(r); }
     else if (plain && e.key === 'ArrowLeft' && !query) { e.preventDefault(); focusRail(); }
-    else if (plain && e.key === 'ArrowRight' && e.currentTarget.selectionStart === query.length) { if (focusEffort()) e.preventDefault(); }
+    else if (plain && e.key === 'ArrowRight' && e.currentTarget.selectionStart === query.length) {
+      // → at the end of the search goes to the levels. They are the chosen model's, so a highlighted model is picked first.
+      const r = rows[active];
+      if (r && r.key !== UNSET_KEY && !isCurrent(r)) { e.preventDefault(); choose(r); }
+      else if (focusEffort()) e.preventDefault();
+    }
   };
 
-  // the column shows the levels of the model the pointer or the arrow keys are on, so each model's own show before it
-  // is picked (another model's: `shownRow`; a level picked there picks that model with it)
-  const activeRow = open ? rows[active] : undefined;
-  const shownRow = activeRow && activeRow.key !== UNSET_KEY && !isCurrent(activeRow) ? activeRow : undefined;
-  const shownSteps = shownRow ? stepsOf(shownRow.providerId, shownRow.modelId) : steps;
-  // with none highlighted, the chosen model's levels show only on its own agent's tab: never another agent's model
-  const noModel = open && !activeRow && tab !== providerId;
+  /** Read the agent's models and every model's levels again, now. */
+  const refreshModels = (id: string) => { void refreshCatalog('force', [id]); };
 
   /* trigger */
   const curModel = curModels.find((m) => m.id === modelId);
@@ -633,6 +645,9 @@ export function ModelPicker({
   // the rail names the agent; rows show its mark only where they mix agents (Favourites, a search)
   const mixed = searching || tab === FAVS;
   const readError = !searching && tabCatalog?.error && !tabCatalog.models.length ? tabCatalog.error : '';
+  // an agent's models can be read again from its own tab, while it can run
+  const canRefresh = !searching && tab !== FAVS && !!tabAgent && !unavailableWhy(tabAgent);
+  const refreshing = !!tabCatalog?.refreshing;
 
   return (
     <>
@@ -672,6 +687,20 @@ export function ModelPicker({
                   aria-activedescendant={rows[active] ? `${listId}-${active}` : undefined}
                   className="h-7 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
                 />
+                {canRefresh ? (
+                  <button
+                    type="button"
+                    data-model-picker-refresh
+                    aria-label={tr('agents.model.refresh')}
+                    title={tr('agents.model.refresh')}
+                    aria-busy={refreshing || undefined}
+                    // never disabled: a disabled button would drop the keyboard's focus out of the panel
+                    onClick={() => { if (!refreshing) refreshModels(tab); }}
+                    className="ab-pill squircle -me-1 flex size-6 shrink-0 items-center justify-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] focus-visible:text-fg"
+                  >
+                    {refreshing ? <Spinner size={12} /> : <Icon icon={RefreshCw} size={13} />}
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -732,12 +761,17 @@ export function ModelPicker({
                     : readError ? (
                       <>
                         <span className="line-clamp-3">{readError}</span>
-                        <button type="button" onClick={() => void refreshCatalog('force', [tab])} className="ab-pill rounded-md px-2 py-0.5 text-note text-accent outline-none hover:bg-surface-2 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">{tr('agents.model.tryAgain')}</button>
+                        <button type="button" onClick={() => refreshModels(tab)} className={NOTE_BUTTON}>{tr('agents.model.tryAgain')}</button>
                       </>
                     ) : why && tabAgent ? agentTitle(tabAgent, providers)
                       : searching ? tr('agents.model.noMatch')
                         : tab === FAVS ? tr('agents.model.noFavs')
-                          : tr('agents.model.none')}
+                          : (
+                            <>
+                              <span>{tr('agents.model.none')}</span>
+                              <button type="button" onClick={() => refreshModels(tab)} className={NOTE_BUTTON}>{tr('agents.model.refresh')}</button>
+                            </>
+                          )}
                 </div>
               ) : null}
             </div>
@@ -746,17 +780,13 @@ export function ModelPicker({
           </div>
 
           <EffortColumn
-            efforts={noModel ? null : shownSteps.levels}
+            efforts={unset?.on ? null : steps.levels}
             value={effort}
-            defaultEffort={shownSteps.defaultId}
-            modelName={shownRow ? shownRow.name : unset?.on || noModel ? '' : modelName}
+            defaultEffort={steps.defaultId}
+            modelName={unset?.on ? '' : modelName}
             // the default level: a running chat goes back to the agent's own default, a bot and new bots to none of their own
-            onPick={(e) => {
-              const level = e === shownSteps.defaultId ? (context === 'thread' ? shownSteps.resetId : '') : e;
-              if (shownRow) choose(shownRow, level);
-              else onChange({ effort: level });
-            }}
-            fast={fastAvailable && !unset?.on && !shownRow && !noModel ? { on: fast, onToggle: (next) => onChange({ fast: next }) } : undefined}
+            onPick={(e) => onChange({ effort: e === steps.defaultId ? (context === 'thread' ? steps.resetId : '') : e })}
+            fast={fastAvailable && !unset?.on ? { on: fast, onToggle: (next) => onChange({ fast: next }) } : undefined}
             onLeave={focusSearch}
           />
         </div>

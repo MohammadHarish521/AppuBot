@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionUpdate } from '@agentclientprotocol/sdk';
-import { TurnAssembler, advertisedEfforts, bridgeToolName, extractConfig, friendlyToolTitle, initModelEfforts, initModels, mapToolKind } from './normalize';
+import { TurnAssembler, advertisedEfforts, bridgeToolName, effortOptionId, extractConfig, friendlyToolTitle, initModelEfforts, initModels, listedModels, mapToolKind } from './normalize';
 import type { TurnOp } from './types';
 
 const text = (t: string): SessionUpdate => ({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: t } });
@@ -390,3 +390,57 @@ describe('levels a model advertises up front', () => {
   });
 });
 
+describe("which of a session's options is its reasoning effort", () => {
+  const select = (id: string, category?: string, values = ['low', 'high']) => ({ id, name: id, type: 'select', ...(category ? { category } : {}), currentValue: values[0], options: values.map((v) => ({ value: v, name: v })) });
+
+  it('takes the thought_level option first, then a thinking one, then one under an id agents use for it', () => {
+    expect(effortOptionId([select('effort'), select('thinking', 'thinking'), select('depth', 'thought_level')])).toBe('depth');
+    expect(effortOptionId([select('effort'), select('level', 'thinking')])).toBe('level');
+    expect(effortOptionId([select('theme'), select('variant'), select('reasoning_effort')])).toBe('variant');
+    expect(effortOptionId([select('theme'), select('thinking_level', 'model_config')])).toBe('thinking_level');
+  });
+
+  it("never takes a model or mode option, a toggle, or an option of another category for it", () => {
+    expect(effortOptionId([select('effort', 'model'), select('reasoning', 'mode'), select('variant', 'permissions')])).toBeUndefined();
+    expect(effortOptionId([{ id: 'effort', name: 'Effort', type: 'boolean', currentValue: true }])).toBeUndefined();
+    expect(effortOptionId([select('theme')])).toBeUndefined();
+  });
+
+  it('reads the levels of each kind into the session', () => {
+    for (const option of [select('reasoning_effort', undefined, ['minimal', 'low', 'high']), select('thinking', 'thinking', ['minimal', 'low', 'high'])]) {
+      const cfg = extractConfig([select('model', 'model', ['a', 'b']), option] as never);
+      expect(cfg.efforts?.map((e) => e.id)).toEqual(['minimal', 'low', 'high']);
+      expect(cfg).toMatchObject({ effortConfigId: option.id, currentEffortId: 'minimal', currentModelId: 'a' });
+    }
+  });
+
+  it("takes the first model select that has an id as the session's", () => {
+    const cfg = extractConfig([select(' ', 'model', ['x']), select('main', 'model', ['a', 'b']), select('other', 'model', ['c'])] as never);
+    expect(cfg.modelConfigId).toBe('main');
+    expect(cfg.models?.map((m) => m.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe("a session's own list of models", () => {
+  it('reads the models, the one in use and the levels their rows advertise', () => {
+    const listed = listedModels({
+      currentModelId: 'b',
+      availableModels: [
+        { modelId: 'a', name: 'Model A', description: 'quick' },
+        { modelId: 'b', name: ' ', _meta: { supportsReasoningEffort: true, reasoningEfforts: [{ value: 'low', label: 'Low' }, { value: 'high', label: 'High', default: true }] } },
+        { modelId: 'c', name: 'Model C', _meta: { supportsReasoningEffort: false } },
+        { modelId: 'a', name: 'Again' },
+        { name: 'no id' },
+      ],
+    });
+    expect(listed.models).toEqual([{ id: 'a', name: 'Model A', description: 'quick' }, { id: 'b', name: 'b' }, { id: 'c', name: 'Model C' }]);
+    expect(listed.currentModelId).toBe('b');
+    expect(listed.modelEfforts).toEqual({ b: { efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'high' }, c: { efforts: [] } });
+  });
+
+  it('is empty for anything else, and leaves out a current model it does not list', () => {
+    expect(listedModels(undefined)).toEqual({ models: [], modelEfforts: {} });
+    expect(listedModels({ availableModels: 'x' })).toEqual({ models: [], modelEfforts: {} });
+    expect(listedModels({ currentModelId: 'gone', availableModels: [{ modelId: 'a', name: 'A' }] }).currentModelId).toBeUndefined();
+  });
+});

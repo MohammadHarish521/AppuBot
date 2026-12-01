@@ -10,6 +10,7 @@ import { useThisComputer } from '../cloud/thisComputer';
 import { pushToast, setState } from '../../lib/store';
 
 import { KeysDialog } from './KeysDialog';
+import { refreshCatalog } from './useChoices';
 import { CloudLoginButton, CloudSignInDialog, SignInDialog } from '../cloud/CloudAgentLogin';
 import { useCloudLink } from '../cloud/cloudClient';
 
@@ -138,7 +139,8 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
         <Button
           size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={tr('agents.check', { name: p.name })} title={tr('agents.checkAgain')}
           loading={busy === 'refresh'}
-          onClick={async () => { setBusy('refresh'); await refreshProviders([p.id], !p.auth && !p.builtin); setBusy(null); }}
+          // its models and their levels are read again with it
+          onClick={async () => { setBusy('refresh'); await refreshProviders([p.id], !p.auth && !p.builtin); void refreshCatalog('force', [p.id]); setBusy(null); }}
         />
       ) : null}
       {keysFor ? <KeysDialog provider={p} method={keysFor} onClose={() => setKeysFor(null)} /> : null}

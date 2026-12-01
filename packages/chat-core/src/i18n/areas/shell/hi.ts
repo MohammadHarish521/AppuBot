@@ -841,6 +841,7 @@ export default {
   'agents.model.readFailed': 'एजेंट के मॉडल पढ़े नहीं जा सके',
   'agents.model.default': 'डिफ़ॉल्ट',
   'agents.model.tryAgain': 'फिर से कोशिश करें',
+  'agents.model.refresh': 'मॉडल रीफ़्रेश करें',
   'agents.custom.readFailed': 'आपके कस्टम मॉडल पढ़े नहीं जा सके',
   'agents.limits.readFailed': 'प्लान की सीमाएँ पढ़ी नहीं जा सकीं',
   'agents.update.action': 'अपडेट करें',

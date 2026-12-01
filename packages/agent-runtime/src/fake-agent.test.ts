@@ -348,6 +348,48 @@ describe('runtime against fake ACP agent', () => {
     expect(named.modelEfforts?.['grok-4.6']).toMatchObject({ defaultEffort: 'high' });
   }, 30000);
 
+  it("lists the models a session names in its own list, switches them with session/set_model and reads each one's levels", async () => {
+    runtime = makeRuntime({ FAKE_LISTED_MODELS: '1' });
+    const info = await runtime.createSession({ providerId: 'fake', cwd: dir });
+    expect(info.models.map((m) => m.id)).toEqual(['fast', 'smart']);
+    expect(info.currentModelId).toBe('fast');
+    // an option that isn't the effort (a theme) leaves the model without levels
+    expect(info).toMatchObject({ efforts: [], effortsModelId: 'fast', modelsListed: true });
+
+    // until the agent sends the new model's options, the ones it has are still the old model's
+    expect(await runtime.setModel(info.id, 'smart')).toMatchObject({ currentModelId: 'smart', effortsModelId: 'fast' });
+    await waitFor(() => runtime.getSession(info.id)!.efforts.length > 0);
+    const smart = runtime.getSession(info.id)!;
+    expect(smart).toMatchObject({ currentModelId: 'smart', effortsModelId: 'smart', currentEffortId: 'high' });
+    expect(smart.efforts.map((e) => e.id)).toEqual(['low', 'medium', 'high']);
+    // its effort is an uncategorised select named reasoning_effort
+    expect((await runtime.setEffort(info.id, 'low')).currentEffortId).toBe('low');
+
+    // the model it is on already is not sent again
+    const before = logs.filter((l) => l.includes('set_model smart')).length;
+    await runtime.setModel(info.id, 'smart');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(logs.filter((l) => l.includes('set_model smart')).length).toBe(before);
+    await expect(runtime.setModel(info.id, 'nope')).rejects.toThrow();
+  }, 30000);
+
+  it('starts a session on the picked model through session/set_model, with its effort', async () => {
+    runtime = makeRuntime({ FAKE_LISTED_MODELS: '1' });
+    const info = await runtime.createSession({ providerId: 'fake', cwd: dir, modelId: 'smart' });
+    expect(info.currentModelId).toBe('smart');
+    await waitFor(() => runtime.getSession(info.id)!.efforts.length > 0);
+    expect(runtime.getSession(info.id)).toMatchObject({ effortsModelId: 'smart', currentEffortId: 'high' });
+  }, 30000);
+
+  it('takes a session that starts with no options as not having said yet, and its later options as the model\'s', async () => {
+    runtime = makeRuntime({ FAKE_LATE_OPTIONS: '150' });
+    const info = await runtime.createSession({ providerId: 'fake', cwd: dir });
+    // nothing reported: no model is said to lack levels
+    expect(info.effortsModelId).toBeUndefined();
+    await waitFor(() => runtime.getSession(info.id)!.effortsModelId === 'smart');
+    expect(runtime.getSession(info.id)!.efforts.map((e) => e.id)).toEqual(['low', 'medium', 'high']);
+  }, 30000);
+
   it('signs an agent out through ACP when it offers that, and remembers it can after a re-check', async () => {
     runtime = makeRuntime({ FAKE_LOGOUT: '1' });
     expect((await runtime.probe('fake')).canLogOut).toBe(true);

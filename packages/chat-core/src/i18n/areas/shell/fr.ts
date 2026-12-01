@@ -841,6 +841,7 @@ export default {
   'agents.model.readFailed': 'Impossible de lire les modèles de l’agent',
   'agents.model.default': 'Par défaut',
   'agents.model.tryAgain': 'Réessayer',
+  'agents.model.refresh': 'Actualiser les modèles',
   'agents.custom.readFailed': 'Impossible de lire vos modèles personnalisés',
   'agents.limits.readFailed': 'Impossible de lire les limites de l’offre',
   'agents.update.action': 'Mettre à jour',

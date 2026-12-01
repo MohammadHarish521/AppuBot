@@ -841,6 +841,7 @@ export default {
   'agents.model.readFailed': 'Modelle des Agenten konnten nicht gelesen werden',
   'agents.model.default': 'Standard',
   'agents.model.tryAgain': 'Erneut versuchen',
+  'agents.model.refresh': 'Modelle aktualisieren',
   'agents.custom.readFailed': 'Deine eigenen Modelle konnten nicht gelesen werden',
   'agents.limits.readFailed': 'Limits des Plans konnten nicht gelesen werden',
   'agents.update.action': 'Aktualisieren',

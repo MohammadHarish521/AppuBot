@@ -91,6 +91,8 @@ export interface SessionInfo {
   currentModeId?: string;
   models: SessionModel[];
   currentModelId?: string;
+  /** the models came in the session's own list, for an agent with no model option (`session/set_model` switches them) */
+  modelsListed?: boolean;
   /** the current model's reasoning efforts (none when it has no such choice) */
   efforts: SessionModel[];
   currentEffortId?: string;

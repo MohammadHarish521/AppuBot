@@ -879,6 +879,7 @@ export default {
   'agents.model.readFailed': 'Не удалось прочитать модели агента',
   'agents.model.default': 'По умолчанию',
   'agents.model.tryAgain': 'Повторить',
+  'agents.model.refresh': 'Обновить модели',
   'agents.custom.readFailed': 'Не удалось прочитать ваши собственные модели',
   'agents.limits.readFailed': 'Не удалось прочитать лимиты тарифа',
   'agents.update.action': 'Обновить',
