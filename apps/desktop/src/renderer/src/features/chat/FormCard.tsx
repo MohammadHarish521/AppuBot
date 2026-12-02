@@ -268,11 +268,11 @@ function BotCardHead({ part, botName, expired, name, setName, problem, disabled 
               onChange={(e) => setName(e.target.value)}
               aria-invalid={!!problem || undefined}
               placeholder={t('chat.form.name')}
-              className={cn(FIELD_CLASS, FIELD_SHAPE, 'max-w-64 font-semibold')}
+              className={cn(FIELD_CLASS, FIELD_SHAPE, 'max-w-64 font-display font-medium tracking-[-0.04em]')}
             />
             {problem ? <span className="text-note text-danger">{problem}</span> : null}
           </div>
-        ) : <span className="text-copy leading-snug font-semibold text-fg">{formTitle(part)}</span>}
+        ) : <span className="text-copy leading-snug font-display font-medium tracking-[-0.04em] text-fg">{formTitle(part)}</span>}
         {b.action === 'create' && b.job?.trim() ? <span className="text-ui leading-snug text-muted">{b.job.trim()}</span> : null}
       </div>
     </div>
@@ -468,7 +468,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
             <span className="ab-pill mt-0.5 grid size-8 shrink-0 place-items-center rounded-control-lg bg-surface-2 text-fg"><Icon icon={VaultIcon} size={16} /></span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="text-note text-muted">{formEyebrow(form, botName, expired)}</span>
-              <span className="block max-h-40 overflow-y-auto text-copy leading-snug font-semibold whitespace-pre-wrap break-words text-fg">{formTitle(part)}</span>
+              <span className="block max-h-40 overflow-y-auto text-copy leading-snug font-display font-medium tracking-[-0.04em] whitespace-pre-wrap break-words text-fg">{formTitle(part)}</span>
               {reason ? <span className="text-ui leading-snug text-muted">{reason}</span> : null}
               {form.kind === 'routine' && form.routine && !routineUpdate ? <span className="text-note text-muted">{t('chat.form.proposed', { schedule: cronToHuman(form.routine.schedule) })}</span> : null}
             </div>

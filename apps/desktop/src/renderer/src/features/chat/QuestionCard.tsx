@@ -89,7 +89,7 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
       <div className="flex flex-col gap-0.5 px-2 pb-2">
         <span className="text-note text-muted">{expired && !answer ? t('chat.question.asked', { name: botName }) : t('chat.question.asks', { name: botName })}</span>
         {/* questions can be several lines (a bot asking to change another bot shows the whole new text): keep them */}
-        <span className={cn('block max-h-[22rem] overflow-y-auto text-copy leading-snug font-bold whitespace-pre-wrap break-words', answer ? 'text-muted' : 'text-fg')}>{part.question}</span>
+        <span className={cn('block max-h-[22rem] overflow-y-auto text-copy leading-snug font-display font-semibold tracking-[-0.04em] whitespace-pre-wrap break-words', answer ? 'text-muted' : 'text-fg')}>{part.question}</span>
       </div>
       <div className="flex flex-col" data-unavailable={expired && !answer ? true : undefined}>
         {/* an answer from before (a restart, another window) shows folded straight away */}
