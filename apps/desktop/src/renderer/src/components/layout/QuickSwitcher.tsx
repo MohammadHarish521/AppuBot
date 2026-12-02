@@ -204,6 +204,11 @@ function threadRow(t: Thread, botName: string, withBot: boolean): Row {
  * palette (⌘1…⌘9 a bot, ⌘N, ⌘F, ⌘, as everywhere).
  */
 export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () => void }) {
+  // there only while open: closed, it would follow every message streaming in for nothing
+  return open ? <Palette onClose={onClose} /> : null;
+}
+
+function Palette({ onClose }: { onClose: () => void }) {
   const tr = useT();
   const locale = useLocale();
   const bots = useStore((s) => s.bots);
@@ -217,7 +222,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   // the sub-pages gone into, each with the query it left behind (back restores it)
   const [stack, setStack] = useState<{ id: PageId; parentQuery: string }[]>([]);
   const [active, setActive] = useState(0);
-  const [picks, setPicks] = useState<PalettePick[]>([]);
+  const [picks] = useState<PalettePick[]>(loadPicks);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   // a combobox over a listbox: focus stays in the field, the highlighted row is its active descendant
@@ -235,9 +240,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   }, [searching]);
   const pageId = stack[stack.length - 1]?.id ?? null;
 
-  useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setPicks(loadPicks()); } }, [open]);
-
-  const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, open, locale]);
+  const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, locale]);
   const page = pageId ? sub[pageId] : null;
 
   const view = useMemo<Group[]>(() => {
@@ -315,7 +318,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
 
     // In messages (a search of the messages this app holds: the chats opened or fetched ahead, ≤ 40): the
     // chats whose messages say it that aren't listed already, the best match of each, the closest and newest first
-    const matcher = open ? messageMatcher(query) : null;
+    const matcher = messageMatcher(query);
     if (!matcher) return out;
     const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
     const found: { t: Thread; who: string; quality: number; at: number; text: string; ranges: SearchRange[] }[] = [];
@@ -339,7 +342,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
     }));
     return messageRows.length ? [...out, { id: 'messages', label: tr('nav.palette.group.messages'), rows: messageRows }] : out;
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open, locale]);
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
   // the list changes under the highlight as chats move: it stays in range
@@ -414,7 +417,7 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   const empty = page ? tr('nav.palette.emptyPage') : tr('nav.palette.empty');
   return (
     <Dialog
-      open={open}
+      open
       onClose={onClose}
       hideClose
       label={tr('nav.palette.label')}

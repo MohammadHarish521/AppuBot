@@ -8,6 +8,7 @@
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { pureProtocol } from '../scripts/pureProtocol.mjs';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
@@ -29,7 +30,7 @@ await build({
   root: ROOT,
   logLevel: 'warn',
   configFile: false,
-  plugins: [react(), tailwindcss(), {
+  plugins: [react(), tailwindcss(), pureProtocol(), {
     name: 'bench-report',
     generateBundle(_o, bundle) {
       for (const [file, c] of Object.entries(bundle)) {

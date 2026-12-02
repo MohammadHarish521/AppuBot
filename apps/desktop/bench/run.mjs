@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const BENCH = dirname(fileURLToPath(import.meta.url));
@@ -24,7 +24,9 @@ try { out = JSON.parse(readFileSync(file, 'utf8')); } catch { /* new */ }
 out.label = label;
 out.commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: DESKTOP, encoding: 'utf8' }).trim();
 out.dirty = execFileSync('git', ['status', '--porcelain', '--', '.'], { cwd: DESKTOP, encoding: 'utf8' }).trim().length > 0;
-out.machine = execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8' }).trim();
+out.machine = process.platform === 'darwin'
+  ? execFileSync('sysctl', ['-n', 'machdep.cpu.brand_string'], { encoding: 'utf8' }).trim()
+  : `${cpus()[0]?.model ?? 'unknown'} ×${cpus().length} (${process.platform})`;
 
 const tmp = join(tmpdir(), `appubot-bench-${process.pid}.json`);
 const step = (name, script, extra) => {

@@ -28,7 +28,7 @@ const IDLE_S = Number(opt('--idle', '30'));
 const SETTLE_S = Number(opt('--settle', '10'));
 const PORT = Number(opt('--port', '7991'));
 const DEBUG_PORT = PORT + 1000;
-const ELECTRON = execFileSync('node', ['-p', 'require("electron")'], { cwd: DESKTOP, encoding: 'utf8' }).trim();
+const ELECTRON = process.env.ELECTRON_PATH ?? execFileSync('node', ['-p', 'require("electron")'], { cwd: DESKTOP, encoding: 'utf8' }).trim();
 
 if (args.includes('--build')) execFileSync('npx', ['electron-vite', 'build', '--logLevel', 'warn'], { cwd: DESKTOP, stdio: 'inherit' });
 if (!existsSync(join(DESKTOP, 'out/main/index.js'))) throw new Error('no build in out/: run with --build');
