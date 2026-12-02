@@ -5,16 +5,11 @@
  * is hidden ("Ada finished", "Ada needs you"). Pure functions over plain numbers and the protocol's `CloudState`.
  * Prices and plan names come from the backend's catalog (the backend's config is the one place they live).
  */
-import { APPUBOT_AI_PROVIDER_ID, CLOUD_TEAM_MEMBERS, cloudPaidSeats, type CloudCredit, type CloudCreditStatus, type CloudInterval, type CloudPlanId, type CloudPrice, type CloudShape, type CloudState, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudWorkCatalogPlan, type CloudWorkPlanId, type PushKind } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, CLOUD_TEAM_MEMBERS, cloudPaidSeats, type CloudCredit, type CloudCreditStatus, type CloudInterval, type CloudPrice, type CloudShape, type CloudState, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudWorkCatalogPlan, type PushKind } from '@appubot/protocol';
 import { intlLocale, t, tn } from './i18n';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Plans
-
-/** The plans in the order the pickers show them (the catalog's order; a backend from before lists fewer). */
-export const CLOUD_PLAN_ORDER: readonly CloudPlanId[] = ['starter', 'pro', 'max', 'ultra'];
-/** The Work plans (one computer a team shares) in the order the pickers show them. */
-export const CLOUD_WORK_PLAN_ORDER: readonly CloudWorkPlanId[] = ['team', 'business', 'scale'];
 
 /**
  * A profile picture (`CloudAccount.photoUrl`) as the apps may load it, asked for at `px` pixels square: only https (or a
@@ -86,8 +81,8 @@ export const YEARLY_SAVING = '2 months free';
 export const WATCHING_KEEPS_AWAKE = 'Watching keeps it awake';
 
 /**
- * The English constants of this file (the backend and the cloud computer's own replies use them) in the interface's
- * language, for the apps.
+ * Strings both apps show, in the interface's language (the backend says some of them in English: `YEARLY_SAVING`,
+ * `WATCHING_KEEPS_AWAKE`, `DROP_SEAT_QUESTION`).
  */
 export type CloudTextKey = 'yearlySaving' | 'watchingKeepsAwake' | 'onHold' | 'exportOnly' | 'membersLabel' | 'fitsYourTeam'
   | 'teamLoginsTermsNote' | 'teamLoginsMemberNote' | 'addComputer' | 'dropSeatQuestion' | 'creditName' | 'creditNote' | 'creditSharedNote' | 'creditEnded';
@@ -127,10 +122,6 @@ export const CLOUD_KEEP_DAYS = 1;
 export const CLOUD_ENDED_KEEP_DAYS = 1;
 /** "one day", "7 days" */
 export const keepDaysText = (days: number): string => tn('shared.cloud.keepDays', days);
-const englishDays = (days: number): string => (days === 1 ? 'one day' : `${days} days`);
-export const ON_HOLD_TEXT = `Your AppuBot computer is paused: the payment didn’t go through. Your bots and files are kept for ${englishDays(CLOUD_KEEP_DAYS)}, then deleted; update your card in Settings › Billing in AppuBot on your computer to carry on.`;
-/** said on every device (a stopped computer's reply, pushes, Telegram), so it names no price or purchase */
-export const EXPORT_ONLY_TEXT = `Your plan has ended, so your AppuBot computer is stopped. Its bots and files are kept for ${englishDays(CLOUD_ENDED_KEEP_DAYS)}, then deleted.`;
 
 /** One line for the computer's state, or '' while it works (`ok`). */
 export function cloudStateText(state: CloudState): string {
@@ -174,28 +165,11 @@ export function cloudNoticeTitle(kind: PushKind, botName: string): string {
   }
 }
 
-/** The reasons a cloud computer woke, as the apps list them ("what woke it recently"). */
-export type WakeReason = 'routine' | 'telegram' | 'client' | 'backend' | 'boot' | 'unknown';
-export function wakeReasonText(reason: WakeReason): string {
-  switch (reason) {
-    case 'backend': return 'AppuBot';
-    default: return t(`shared.cloud.wake.${reason}`);
-  }
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Work plans and teams: the price is the plan's base (the first member included) plus a price per extra member, both from
 // the backend's catalog (Dodo's products), so the apps compute a team's price only by adding what the catalog says.
 
-/** The paywall's two kinds, as its switch says them. */
-export const PLAN_KIND_LABELS = { personal: 'Personal', work: 'Work' } as const;
-/** The Work paywall's stepper. */
-export const MEMBERS_LABEL = 'People at work';
-/** The smallest Work plan that takes the team, highlighted. */
-export const FITS_YOUR_TEAM = 'Fits your team';
-/** `PLAN_KIND_LABELS` in the interface's language */
-export const planKindLabel = (kind: keyof typeof PLAN_KIND_LABELS): string => t(`shared.paywall.kind.${kind}`);
-/** The rules every team runs by (the website says them too); `teamRules()` is them in the interface's language. */
+/** The rules every team runs by (the website and the account pages say them too). */
 export const TEAM_RULES = [
   'The person who buys the plan is the first admin.',
   'Admins invite and remove people, choose the plan and manage billing.',
@@ -203,8 +177,6 @@ export const TEAM_RULES = [
   'Everyone signs in with their own email.',
   'Someone removed loses access at once; what they made stays with the team.',
 ] as const;
-
-export const teamRules = (): string[] => TEAM_RULES.map((_, i) => t(`shared.cloud.teamRule${i + 1}`));
 
 /** A member count within what any team may have (2–30), whole. */
 export function clampMembers(n: number): number {
@@ -215,11 +187,6 @@ export function clampMembers(n: number): number {
 /** Whether a Work plan takes this many people. */
 export function fitsMembers(plan: Pick<CloudWorkCatalogPlan, 'maxMembers' | 'minMembers'>, members: number): boolean {
   return members <= plan.maxMembers && members >= plan.minMembers;
-}
-
-/** The smallest Work plan that takes the team (the catalog's order), else the biggest. */
-export function smallestFit<P extends Pick<CloudWorkCatalogPlan, 'maxMembers' | 'minMembers'>>(plans: readonly P[], members: number): P | undefined {
-  return plans.find((p) => fitsMembers(p, members)) ?? plans[plans.length - 1];
 }
 
 const ZERO_DECIMAL = new Set(['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'HUF', 'TWD', 'UGX', 'XAF', 'XOF']);
@@ -248,11 +215,6 @@ export function workPrice(plan: Pick<CloudWorkCatalogPlan, 'base' | 'perMember'>
   if (!base || !per || base.currency !== per.currency) return undefined;
   const amount = base.amount + per.amount * cloudPaidSeats(members);
   return { amount, currency: base.currency, display: moneyText(amount, base.currency), interval: base.interval, taxInclusive: base.taxInclusive };
-}
-
-/** "+ $20 per extra member" under a Work plan's price (the base includes the first). */
-export function perMemberText(per: CloudPrice | undefined): string {
-  return per ? t('shared.cloud.perMember', { price: per.display }) : '';
 }
 
 /** "Up to 5 members" (a Work plan's limit; the paywall greys a plan too small for the team and says it on its button). */
@@ -296,14 +258,10 @@ export const TEAM_LOGINS_OPTIONS: readonly { id: CloudTeamLogins; title: string;
 /** `TEAM_LOGINS_OPTIONS` in the interface's language */
 export const teamLoginsOptions = (): { id: CloudTeamLogins; title: string; description: string }[] =>
   TEAM_LOGINS_OPTIONS.map((o) => ({ id: o.id, title: t(`shared.cloud.logins.${o.id}.title`), description: t(`shared.cloud.logins.${o.id}.description`) }));
-/** the admins' note beside the setting */
-export const TEAM_LOGINS_TERMS_NOTE = 'Shared logins should follow each provider’s terms: some plans (Claude, ChatGPT and others) are for one person, so check before sharing one.';
 /** "Each person uses their own" / "Shared for the whole team" */
 export function teamLoginsText(logins: CloudTeamLogins): string {
   return t(`shared.cloud.logins.${logins === 'shared' ? 'shared' : 'own'}.title`);
 }
-/** what a member (who can't change it) sees under the setting */
-export const TEAM_LOGINS_MEMBER_NOTE = 'An admin chooses this for the team.';
 /**
  * Whose logins a bot uses, one line for the bot's editor and row on a team's computer: "Uses ada@acme.com’s logins",
  * "Uses the team’s logins", "Uses no one’s logins yet" (a bot nobody owns on "each person uses their own").
@@ -473,9 +431,6 @@ export const isAppubotAi = (providerId: string | undefined): boolean => provider
 
 type CreditLike = Pick<CloudCredit | CloudCreditStatus, 'budgetCents' | 'usedCents' | 'currency' | 'resetsAt' | 'exhausted' | 'ended'>;
 
-/** what the credit is called everywhere */
-export const CREDIT_NAME = 'Claude included';
-
 /** whole dollars: the budget to the nearest one (it is whole already), what is used rounded down (so "$12 of $12" means it is really spent) */
 function creditMoney(c: Pick<CreditLike, 'budgetCents' | 'usedCents' | 'currency'>): { used: string; budget: string } {
   const budget = Math.round(c.budgetCents / 100) * 100;
@@ -501,13 +456,6 @@ export function creditFraction(c: Pick<CreditLike, 'budgetCents' | 'usedCents' |
   if (c.ended) return 1;
   return c.budgetCents > 0 ? Math.min(1, Math.max(0, c.usedCents / c.budgetCents)) : 1;
 }
-
-/** under the credit line: what it is and covers */
-export const CREDIT_NOTE = 'Your plan includes Claude each month, which bots spend on AppuBot AI with Claude Sonnet or Haiku (Sonnet uses it faster). It resets every month and nothing carries over. How much AI each plan includes can change; we tell you before it does.';
-/** a team's pool */
-export const CREDIT_SHARED_NOTE = 'One pool for the whole team, shared by everyone’s bots.';
-/** once the bonus has ended (the backend's refusal says the same) */
-export const CREDIT_ENDED_TEXT = 'Included Claude has ended. Sign in with your own Claude, ChatGPT or other account to keep going.';
 
 /** the chat's notice while the chat's agent is AppuBot AI and the credit can't be spent: the month's is used up, or the bonus has ended */
 export function creditNotice(c: CreditLike, now = Date.now(), locale?: string): { title: string; detail: string } {

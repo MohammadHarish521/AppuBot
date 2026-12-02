@@ -8,8 +8,6 @@
 import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, shortDate } from '@appubot/chat-core';
 import { t } from '../../lib/i18n';
 
-/** "AppuBot computer" */
-export const computerName = (): string => t('machine.cloud');
 /** "your AppuBot computer" mid-sentence */
 export const yourComputer = (): string => t('machine.yourCloud');
 /** "Your AppuBot computer" at the start of a sentence */

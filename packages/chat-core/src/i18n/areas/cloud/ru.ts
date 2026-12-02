@@ -399,7 +399,6 @@ export default {
   'cloud.account.err.billing': 'Не удалось открыть оплату',
   'cloud.account.err.start': 'Не удалось запустить ваш компьютер AppuBot',
   'cloud.account.err.desktop': 'Не удалось открыть его рабочий стол',
-  'cloud.account.err.accessLog': 'Не удалось прочитать журнал доступа',
   'cloud.account.err.connectTeam': 'Не удалось подключиться к компьютеру AppuBot вашей команды',
   'cloud.account.err.connect': 'Не удалось подключиться к вашему компьютеру AppuBot',
   'cloud.account.err.backups': 'Не удалось прочитать сохранённые копии',

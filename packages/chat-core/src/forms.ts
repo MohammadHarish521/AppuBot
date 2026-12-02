@@ -14,12 +14,6 @@ import { cronToSpec, SHORT_DAYS, shortDayName, specToCron, timeValue, type Sched
 export type VaultFormKind = NonNullable<QuestionForm['vault']>['kind'];
 export type FormValues = Record<string, FormValue>;
 
-/** What a Vault card asks for, in the words of its title ("Add a login to your Vault"), in English; `vaultFormWhat` is it in the interface's language. */
-export const VAULT_FORM_WHAT: Record<VaultFormKind, string> = { login: 'a login', card: 'a card', apiKey: 'an API key', contact: 'contact info' };
-
-/** What a Vault card asks for, in the interface's language ("a login"). */
-export const vaultFormWhat = (kind: VaultFormKind): string => t(`shared.form.vaultWhat.${kind}`);
-
 /** What a bot's Vault card starts filled in with (its own guesses; never a secret). */
 export interface VaultFormPrefill { name?: string; site?: string; username?: string; envName?: string }
 
@@ -185,19 +179,10 @@ export function formAnswerText(fields: readonly FormField[], values: FormValues)
   return rows.map((r) => `${r.label}: ${r.value}`).join('\n');
 }
 
-/** A form's values as the bot reads them: one `label (id): value` line each, so it knows which is which. */
-export function formValuesForBot(fields: readonly FormField[], values: FormValues): string {
-  const lines = fields.map((f) => `- ${f.label} (${f.id}): ${values[f.id] === undefined ? '(left empty)' : JSON.stringify(values[f.id])}`);
-  return lines.join('\n');
-}
-
 /** The words a Vault card's answer reads back: saved, picked or declined. */
 export function vaultAnswerText(how: 'saved' | 'picked', name: string): string {
   return how === 'saved' ? t('shared.form.vaultSaved', { name }) : t('shared.form.vaultChose', { name });
 }
-
-/** Whether a question part is a form card (answered on the card, not by typing in the composer). */
-export const isFormQuestion = (p: { form?: unknown }): boolean => !!p.form;
 
 /** Whether a card is allowed or not (a routine, a bot) rather than sent or declined: its buttons and read-back say so. */
 export const isAllowCard = (form: Pick<QuestionForm, 'kind'>): boolean => form.kind === 'routine' || form.kind === 'bot' || form.kind === 'goal';
@@ -301,12 +286,6 @@ export const TELEGRAM_FORM_FIELDS: FormField[] = [
 
 /** How to get a token, for the card's steps. */
 export const telegramCardSteps = (): string[] => [t('shared.form.telegram.step1'), t('shared.form.telegram.step2'), t('shared.form.telegram.step3')];
-/** `telegramCardSteps()` in English (kept for older callers). */
-export const TELEGRAM_CARD_STEPS = [
-  'Open Telegram and message @BotFather.',
-  'Send /newbot and pick a name and a @handle.',
-  'Paste the token it gives you here.',
-] as const;
 
 /* -------------------------------------------------------------- routine cards */
 

@@ -19,5 +19,3 @@ export const EN_AREAS = { core, shared, prefs, cloud, chat, shell, main } as con
 export const en = { ...core, ...shared, ...prefs, ...cloud, ...chat, ...shell, ...main } as const;
 
 export type MessageKey = keyof typeof en;
-/** a translation: every English key, plus the plural forms a language has that English lacks (`_few`, `_many`…) */
-export type Messages = Partial<Record<MessageKey, string>> & { [plural: `${string}_zero` | `${string}_two` | `${string}_few` | `${string}_many`]: string };

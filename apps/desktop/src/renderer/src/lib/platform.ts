@@ -18,11 +18,7 @@ export const TEACH = COMPUTER_USE;
 export const COMPUTER_PERMISSIONS = COMPUTER_USE && IS_MAC;
 /** "Show in Finder", "Show in File Explorer", "Show in folder" */
 export const SHOW_IN_FOLDER = PLATFORM === 'linux' ? 'Show in folder' : `Show in ${fileManagerName(PLATFORM)}`;
-/** SHOW_IN_FOLDER in the interface's language */
-export const showInFolderLabel = (): string => (PLATFORM === 'linux' ? t('app.showInFolder') : t('app.showIn', { app: fileManagerName(PLATFORM) }));
 /** a shortcut's label: `shortcut('N')` is ⌘N on macOS, Ctrl+N elsewhere */
 export const shortcut = (key: string): string => (IS_MAC ? `⌘${key}` : `Ctrl+${key}`);
-/** where agent logins and installs run: macOS's Terminal app, a terminal window elsewhere */
-export const TERMINAL = IS_MAC ? 'Terminal' : 'the terminal';
-/** TERMINAL in the interface's language */
+/** where agent logins and installs run: macOS's Terminal app, a terminal window elsewhere, in the interface's language */
 export const terminalLabel = (): string => (IS_MAC ? 'Terminal' : t('app.theTerminal'));

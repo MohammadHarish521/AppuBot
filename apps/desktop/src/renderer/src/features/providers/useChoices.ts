@@ -42,11 +42,6 @@ export function catalogModels(providerId: string, c: AgentCatalog | undefined): 
   return offeredModels(providerId, c?.models ?? []);
 }
 
-/** A model's name in an agent's catalog, if it lists it. */
-export function catalogModelName(providerId: string, modelId: string): string | undefined {
-  return getState().catalogs[providerId]?.models.find((m) => m.id === modelId)?.name;
-}
-
 /**
  * An agent's models, the levels of its default model and its permission modes, for pickers without a chat of their own
  * (PermissionPicker). `enabled: false`: nothing is asked.

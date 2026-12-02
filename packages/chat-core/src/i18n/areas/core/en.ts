@@ -38,14 +38,10 @@ export const en = {
   'settings.search.clear': 'Clear settings search',
   'settings.search.none': 'No settings found',
   'settings.search.results': 'Settings search results',
-  'settings.closeHint': 'Close (Esc)',
   'settings.needsAttention': 'needs attention',
-  'settings.group.you': 'You',
-  'settings.group.bots': 'Bots',
   'settings.group.ai': 'AI',
   'settings.group.connections': 'Connections',
   'settings.group.app': 'App',
-  'settings.group.machine': 'This {machine}',
   // the phone's Settings: the groups and search as the phone shows them
   'settings.group.yourMachine': 'Your {machine}',
   'settings.results': 'Results',
@@ -142,7 +138,6 @@ export const en = {
   'general.desktopNotifications': 'Desktop notifications',
   'general.desktopNotifications.desc': 'When a bot replies, asks you something or needs approval while you’re in another app.',
   'general.desktopNotifications.there': 'Shown on {thisMachine} while you’re there.',
-  'general.onMachine': 'On {thisMachine}',
   'general.notifications.blocked.mac': 'macOS is blocking them. Allow AppuBot in System Settings › Notifications.',
   'general.notifications.blocked.win': 'Windows is blocking them. Turn AppuBot on in Settings › System › Notifications.',
   'general.notifications.blocked.linux': 'Your desktop is blocking them. Allow AppuBot in its notification settings.',
@@ -201,12 +196,8 @@ export const en = {
 
   // the sidebar
   'sidebar.newBot': 'New bot',
-  'sidebar.searchBots': 'Search bots',
   'sidebar.clearSearch': 'Clear search',
   'sidebar.bots': 'Bots',
-  /** the sidebar's headings over your bots and over the groups */
-  'sidebar.yourBots': 'Your Bots',
-  'sidebar.groups': 'Your Groups',
   'sidebar.pinned': 'Pinned bots',
   'sidebar.noMatch': 'No bots match',
   'sidebar.noBots': 'No bots yet',

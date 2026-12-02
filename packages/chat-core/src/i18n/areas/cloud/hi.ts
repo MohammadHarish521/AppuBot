@@ -377,7 +377,6 @@ export default {
   'cloud.account.err.billing': 'बिलिंग नहीं खुल सकी',
   'cloud.account.err.start': 'आपका AppuBot कंप्यूटर शुरू नहीं हो सका',
   'cloud.account.err.desktop': 'इसका डेस्कटॉप नहीं खुल सका',
-  'cloud.account.err.accessLog': 'एक्सेस लॉग पढ़ा नहीं जा सका',
   'cloud.account.err.connectTeam': 'आपकी टीम के AppuBot कंप्यूटर से कनेक्ट नहीं हो सका',
   'cloud.account.err.connect': 'आपके AppuBot कंप्यूटर से कनेक्ट नहीं हो सका',
   'cloud.account.err.backups': 'सेव की गई कॉपियाँ पढ़ी नहीं जा सकीं',

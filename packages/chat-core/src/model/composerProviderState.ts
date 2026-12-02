@@ -10,17 +10,12 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
-  isClaudeUltrathinkPrompt,
   resolveSelectableModel,
   withImplicitFastModeDefault,
 } from "@appubot/protocol";
 
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "./providerModels";
-import {
-  getReasoningTraitStep,
-  type PromptUltrathink,
-  type TraitsSelectionInput,
-} from "./TraitsPicker";
+import { getReasoningTraitStep } from "./TraitsPicker";
 
 type ComposerProviderStateInput = {
   provider: ProviderDriverKind;
@@ -40,21 +35,6 @@ type ComposerProviderState = {
   /** The prompt asks for Ultrathink on a model that takes it: the composer dresses for it. */
   ultrathinkActive?: true;
 };
-
-type ComposerTraitsTarget = {
-  provider: ProviderDriverKind;
-  instanceId: ProviderInstanceId;
-  model: string;
-  models: ReadonlyArray<ServerProviderModel>;
-  modelOptions: ReadonlyArray<ProviderOptionSelection> | undefined;
-  reportedModelSelection?: ModelSelection | null | undefined;
-  promptUltrathink: PromptUltrathink;
-  includePlanAgent?: boolean | undefined;
-};
-
-export function getComposerPromptInjectionState(prompt: string): ComposerPromptInjectionState {
-  return isClaudeUltrathinkPrompt(prompt) ? "ultrathink" : "none";
-}
 
 function resolveComposerOptionSelections(
   models: ReadonlyArray<ServerProviderModel>,
@@ -163,19 +143,4 @@ export function getComposerReasoningStep(input: {
     cursor: Math.max(0, cursor + step.prompt.length - prompt.length),
     modelOptions: step.modelOptions,
   };
-}
-
-/**
- * The composer's traits input with the model's implicit defaults applied, so a pick writes what
- * the composer would send.
- */
-export function resolveComposerTraitsInput(input: ComposerTraitsTarget): TraitsSelectionInput {
-  const { selections } = resolveComposerOptionSelections(
-    input.models,
-    input.model,
-    input.provider,
-    input.modelOptions,
-    input.includePlanAgent,
-  );
-  return { ...input, modelOptions: selections };
 }

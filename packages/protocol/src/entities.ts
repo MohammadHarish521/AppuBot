@@ -656,7 +656,6 @@ export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
  * Connect is not a host in this list: it is one relay (connect.appubot.com) plus a room id, tracked on its own.
  */
 export const HostKind = z.enum(['tailscale', 'lan', 'loopback', 'magicdns']);
-export const CONNECT_DOMAIN = 'appubot.com';
 export type HostKind = z.infer<typeof HostKind>;
 export const HostCandidateSchema = z.object({ host: z.string(), port: z.number(), kind: HostKind });
 export type HostCandidate = z.infer<typeof HostCandidateSchema>;

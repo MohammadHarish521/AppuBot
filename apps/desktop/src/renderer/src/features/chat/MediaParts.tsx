@@ -16,7 +16,6 @@ import { Download, ExternalLink, File, FileText, FolderOpen, Music, Video } from
 import { Button, Icon, RevealImg, Spinner, cn } from '../../components/ui';
 import { mediaShapes } from '../../lib/imageCache';
 import { basename, bytes } from '@appubot/chat-core';
-import { fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { openInApp } from '../files/FileViewer';
 import { ClipPlayer } from '../files/ClipPlayer';
@@ -30,8 +29,6 @@ import { machineParams, t, useT } from '../../lib/i18n';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
 
 type ImagePart = Extract<Part, { type: 'image' }>;
-
-export const imageSrc = (p: ImagePart): string => (p.data ? `data:${p.mimeType};base64,${p.data}` : p.url ? fileUrl(p.url) : '');
 
 /** A picture in a message: an image part, or a file that is a picture (`sending`: still on its way from here). */
 export type Picture = { part: ImagePart } | { file: FileAttachment; sending?: string };

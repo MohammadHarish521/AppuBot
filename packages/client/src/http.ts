@@ -106,11 +106,6 @@ export function probeHosts(hosts: readonly string[], port: number, o: ProbeOptio
   });
 }
 
-/** Try several candidate hosts (Tailscale IP, MagicDNS, LAN) and return the base URL of the first that answers. */
-export async function pickReachableHost(hosts: string[], port: number, fetchImpl: typeof fetch = fetch, prefer?: string): Promise<string | null> {
-  return (await probeHosts(hosts, port, { fetchImpl, prefer }))?.baseUrl ?? null;
-}
-
 export function uploadFile(baseUrl: string, token: string, file: Blob | { uri: string; name: string; type: string }, name: string, threadId?: string, fetchImpl: typeof fetch = fetch): Promise<FileAttachment> {
   const fd = new FormData();
   // RN FormData accepts {uri,name,type}; browsers accept Blob

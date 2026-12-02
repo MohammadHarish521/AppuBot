@@ -366,7 +366,6 @@ export default {
   'cloud.account.err.billing': 'Không mở được thanh toán',
   'cloud.account.err.start': 'Không khởi động được máy tính AppuBot của bạn',
   'cloud.account.err.desktop': 'Không mở được màn hình của nó',
-  'cloud.account.err.accessLog': 'Không đọc được nhật ký truy cập',
   'cloud.account.err.connectTeam': 'Không kết nối được với máy tính AppuBot của nhóm',
   'cloud.account.err.connect': 'Không kết nối được với máy tính AppuBot của bạn',
   'cloud.account.err.backups': 'Không đọc được các bản sao đã lưu',

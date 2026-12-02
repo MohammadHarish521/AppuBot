@@ -460,7 +460,6 @@ export const en = {
   'cloud.account.err.billing': 'Couldn’t open billing',
   'cloud.account.err.start': 'Couldn’t start your AppuBot computer',
   'cloud.account.err.desktop': 'Couldn’t open its desktop',
-  'cloud.account.err.accessLog': 'Couldn’t read the access log',
   'cloud.account.err.connectTeam': 'Couldn’t connect to your team’s AppuBot computer',
   'cloud.account.err.connect': 'Couldn’t connect to your AppuBot computer',
   'cloud.account.err.backups': 'Couldn’t read the saved copies',

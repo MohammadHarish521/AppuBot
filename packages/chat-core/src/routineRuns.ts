@@ -11,8 +11,6 @@ import { clockTime } from './format';
 import { t, tn } from './i18n';
 import { answerOnly, layoutTurn } from './turn';
 
-/** what a prompt from before routines were named on their messages (or from an older computer) is called */
-export const ROUTINE_NAME_FALLBACK = 'Routine';
 /** a reply longer than this always has something to say */
 export const NOTHING_NEW_MAX_CHARS = 48;
 /** nor does one with more words than this ("No new tasks in the marketing project" is still nothing) */

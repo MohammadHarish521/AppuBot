@@ -377,7 +377,6 @@ export default {
   'cloud.account.err.billing': 'Impossible d’ouvrir la facturation',
   'cloud.account.err.start': 'Impossible de démarrer votre ordinateur AppuBot',
   'cloud.account.err.desktop': 'Impossible d’ouvrir son bureau',
-  'cloud.account.err.accessLog': 'Impossible de lire le journal d’accès',
   'cloud.account.err.connectTeam': 'Impossible de se connecter à l’ordinateur AppuBot de votre équipe',
   'cloud.account.err.connect': 'Impossible de se connecter à votre ordinateur AppuBot',
   'cloud.account.err.backups': 'Impossible de lire les copies enregistrées',

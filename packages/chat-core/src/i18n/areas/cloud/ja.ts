@@ -366,7 +366,6 @@ export default {
   'cloud.account.err.billing': '請求ページを開けませんでした',
   'cloud.account.err.start': 'AppuBotコンピュータを起動できませんでした',
   'cloud.account.err.desktop': 'デスクトップを開けませんでした',
-  'cloud.account.err.accessLog': 'アクセスログを読み込めませんでした',
   'cloud.account.err.connectTeam': 'チームのAppuBotコンピュータに接続できませんでした',
   'cloud.account.err.connect': 'AppuBotコンピュータに接続できませんでした',
   'cloud.account.err.backups': '保存されたコピーを読み込めませんでした',

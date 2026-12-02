@@ -23,11 +23,6 @@ const MAX_ID_LENGTH = 128;
 const MAX_NAME_LENGTH = 160;
 const MAX_DESCRIPTION_LENGTH = 1_024;
 const MAX_COMMAND_LINE_LENGTH = 2_048;
-// Agents that fetch their catalog after session setup (Qoder CLI, OpenCode) settle it in
-// seconds, and agents that load many skills on startup can advertise commands as late.
-// The probe session is deleted afterwards, so anything later is lost until a turn runs.
-export const COMMAND_ADVERTISEMENT_GRACE_MS = 5_000;
-export const MODEL_ADVERTISEMENT_GRACE_MS = 5_000;
 const PROBE_SESSION_DELETE_TIMEOUT_MS = 5_000;
 const MODEL_DISCOVERY_BATCH_TIMEOUT_MS = 30_000;
 // Large catalogs list well over a hundred models; batches let the picker fill in as they finish.

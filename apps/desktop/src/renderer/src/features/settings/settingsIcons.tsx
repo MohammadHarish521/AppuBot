@@ -22,7 +22,6 @@ export const SettingsVault = lucide('SettingsVault',
   'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
   'M9 9q3 1.6 6 0q-1.6 3 0 6q-3-1.6-6 0q1.6-3 0-6z', 'M7.5 7.5L9 9', 'M16.5 7.5L15 9', 'M16.5 16.5L15 15', 'M7.5 16.5L9 15');
 export const SettingsChart = lucide('SettingsChart', 'M5 21v-6', 'M12 21V3', 'M19 21V9');
-export const SettingsCloudDownload = lucide('SettingsCloudDownload', 'M12 13v8', 'M8 17l4 4 4-4', 'M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284');
 export const SettingsUser = lucide('SettingsUser', 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', circle(12, 7, 4));
 export const SettingsUserRound = lucide('SettingsUserRound', circle(12, 12, 10), 'M18 20a6 6 0 0 0-12 0', circle(12, 10, 4));
 export const SettingsUsers = lucide('SettingsUsers', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', circle(9, 7, 4), 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75');
@@ -40,5 +39,3 @@ export const SettingsDrive = lucide('SettingsDrive', 'M22 12H2', 'M5.45 5.11L2 1
 export const SettingsSparkles = lucide('SettingsSparkles', 'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4', 'M4 17v2', 'M5 18H3');
 export const SettingsSearch = lucide('SettingsSearch', circle(11, 11, 8), 'M21 21l-4.3-4.3');
 export const SettingsX = lucide('SettingsX', 'M18 6L6 18', 'M6 6l12 12');
-export const SettingsCopy = lucide('SettingsCopy', 'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z', 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2');
-export const SettingsChevronDown = lucide('SettingsChevronDown', 'M6 9l6 6 6-6');

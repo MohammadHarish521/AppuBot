@@ -377,7 +377,6 @@ export default {
   'cloud.account.err.billing': 'বিলিং খোলা যায়নি',
   'cloud.account.err.start': 'আপনার AppuBot কম্পিউটার চালু করা যায়নি',
   'cloud.account.err.desktop': 'এর ডেস্কটপ খোলা যায়নি',
-  'cloud.account.err.accessLog': 'অ্যাক্সেস লগ পড়া যায়নি',
   'cloud.account.err.connectTeam': 'আপনার টিমের AppuBot কম্পিউটারে কানেক্ট করা যায়নি',
   'cloud.account.err.connect': 'আপনার AppuBot কম্পিউটারে কানেক্ট করা যায়নি',
   'cloud.account.err.backups': 'সেভ করা কপি পড়া যায়নি',

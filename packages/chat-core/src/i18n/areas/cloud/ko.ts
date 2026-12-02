@@ -366,7 +366,6 @@ export default {
   'cloud.account.err.billing': '결제 관리를 열 수 없습니다',
   'cloud.account.err.start': 'AppuBot 컴퓨터를 시작할 수 없습니다',
   'cloud.account.err.desktop': '해당 데스크톱을 열 수 없습니다',
-  'cloud.account.err.accessLog': '접근 기록을 읽을 수 없습니다',
   'cloud.account.err.connectTeam': '팀의 AppuBot 컴퓨터에 연결할 수 없습니다',
   'cloud.account.err.connect': 'AppuBot 컴퓨터에 연결할 수 없습니다',
   'cloud.account.err.backups': '저장된 사본을 읽을 수 없습니다',

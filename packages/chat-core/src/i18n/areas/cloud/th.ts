@@ -366,7 +366,6 @@ export default {
   'cloud.account.err.billing': 'เปิดการเรียกเก็บเงินไม่ได้',
   'cloud.account.err.start': 'เริ่มคอมพิวเตอร์ AppuBot ของคุณไม่ได้',
   'cloud.account.err.desktop': 'เปิดเดสก์ท็อปของเครื่องไม่ได้',
-  'cloud.account.err.accessLog': 'อ่านบันทึกการเข้าถึงไม่ได้',
   'cloud.account.err.connectTeam': 'เชื่อมต่อคอมพิวเตอร์ AppuBot ของทีมไม่ได้',
   'cloud.account.err.connect': 'เชื่อมต่อคอมพิวเตอร์ AppuBot ของคุณไม่ได้',
   'cloud.account.err.backups': 'อ่านสำเนาที่บันทึกไว้ไม่ได้',

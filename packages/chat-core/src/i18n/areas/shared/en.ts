@@ -604,12 +604,7 @@ export const en = {
   'shared.import.importedName': '{name} (imported)',
   'shared.import.importedNameN': '{name} (imported {n})',
 
-  // Form cards (forms.ts). What a Vault card asks for, as it reads after "needs"
-  'shared.form.vaultWhat.login': 'a login',
-  'shared.form.vaultWhat.card': 'a card',
-  'shared.form.vaultWhat.apiKey': 'an API key',
-  'shared.form.vaultWhat.contact': 'contact info',
-  // a Vault card's fields
+  // Form cards (forms.ts): a Vault card's fields
   'shared.form.vault.name': 'Name in the Vault',
   'shared.form.vault.site': 'Website or app',
   'shared.form.vault.username': 'Username or email',
@@ -1106,21 +1101,9 @@ export const en = {
   'shared.cloud.notice.done': '{bot} finished',
   'shared.cloud.notice.needsYou': '{bot} needs you',
   'shared.cloud.notice.failed': '{bot} couldn’t finish',
-  // what woke the cloud computer, in a list headed "What woke it recently"
-  'shared.cloud.wake.routine': 'a routine',
-  'shared.cloud.wake.telegram': 'a Telegram message',
-  'shared.cloud.wake.client': 'you opened it',
-  'shared.cloud.wake.boot': 'it started',
-  'shared.cloud.wake.unknown': 'unknown',
   // the Work paywall
   'shared.cloud.membersLabel': 'People at work',
   'shared.cloud.fitsYourTeam': 'Fits your team',
-  'shared.cloud.teamRule1': 'The person who buys the plan is the first admin.',
-  'shared.cloud.teamRule2': 'Admins invite and remove people, choose the plan and manage billing.',
-  'shared.cloud.teamRule3': 'Members use the team’s bots, routines and apps, but can’t change the plan or billing.',
-  'shared.cloud.teamRule4': 'Everyone signs in with their own email.',
-  'shared.cloud.teamRule5': 'Someone removed loses access at once; what they made stays with the team.',
-  'shared.cloud.perMember': '+ {price} per extra member',
   'shared.cloud.upToMembers_one': 'Up to {count} member',
   'shared.cloud.upToMembers_other': 'Up to {count} members',
   // the team card

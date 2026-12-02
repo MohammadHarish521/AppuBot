@@ -59,11 +59,6 @@ export interface PaywallCard {
   groups: PlanGroup[];
 }
 
-export const MOST_POPULAR = 'Most popular';
-/** The badge on the work plan the eye goes to (the biggest: the most computer per person) */
-export const BEST_VALUE = 'Best value';
-export const CURRENT_PLAN = 'Current plan';
-
 export const PAYWALL_KIND_LABELS: Record<PaywallKind, string> = { personal: 'Personal', work: 'Work' };
 export const PAYWALL_INTERVAL_LABELS: Record<CloudInterval, string> = { monthly: 'Monthly', yearly: 'Yearly' };
 export { YEARLY_SAVING };
@@ -90,9 +85,7 @@ export const AI_TIMES: Partial<Record<CloudPlanId, string>> = {
 /** plans no longer on the cards (Max, 2026-11-30): offered to nobody new, still shown to someone already on one */
 export const RETIRED_PLANS: readonly CloudPlanId[] = ['max'];
 
-/** the plans the agents sign in with (Codex: ChatGPT; Claude Code: Claude; Antigravity: Google AI; Grok: SuperGrok), usable on a cloud plan too */
-export const OWN_PLANS_LINE = 'Or use your ChatGPT, Claude, Google AI or SuperGrok plan';
-/** the Free card's AI row: the same plans, its only AI */
+/** the Free card's AI row: the plans the agents sign in with (Codex: ChatGPT; Claude Code: Claude; Antigravity: Google AI; Grok: SuperGrok), its only AI */
 export const OWN_PLANS_USE_LINE = 'Uses your own ChatGPT, Claude, Google AI or SuperGrok plan';
 /**
  * A paid card's AI row, drawn with Claude's own mark (icon `claude`): "$24 of Claude a month included" (a team's
@@ -137,9 +130,7 @@ export const trialThen = (days: number, price: string, per: string, cost?: strin
 export const trialNote = (days: number, cost?: string): string => (cost
   ? t('shared.paywall.trialNoteCost', { trial: trialFree(days, cost), cost })
   : t('shared.paywall.trialNote', { trial: trialFree(days) }));
-/** a plan on its trial, on its card: "Free trial" (English; `trialBadge()` follows the interface's language) */
-export const TRIAL_BADGE = 'Free trial';
-/** the same where the trial's days are paid for: "Trial" */
+/** a plan on its trial, on its card: "Free trial", or "Trial" where the trial's days are paid for */
 export const trialBadge = (cost?: string): string => (cost ? t('shared.paywall.badge.trial') : t('shared.paywall.badge.freeTrial'));
 /** a card's sub-line while a trial is offered: "3 days free, then billed monthly" */
 const trialSub = (days: number, interval: CloudInterval, cost?: string): string => t(`shared.paywall.trialSub.${interval}`, { trial: trialFree(days, cost) });
@@ -150,8 +141,7 @@ export const stepperText = (n: number) => tn('shared.paywall.people', n);
 const per = (interval: CloudInterval): string => t(`shared.paywall.per.${interval}`);
 /** roughly how many bots work at once on each plan (the website's cards say the same) */
 const AT_ONCE: Record<CloudPlanId, string> = { starter: 'about 3–4', pro: 'about 8', max: 'about 15 or more', ultra: 'about 30 or more', team: 'about 8', business: 'about 15 or more', scale: 'about 30 or more' };
-/** the same, for a surface that lays the plans out its own way (the phone's compare table); English, `planBotsAtOnce` follows the interface's language */
-export const PLAN_BOTS_AT_ONCE: Readonly<Record<CloudPlanId, string>> = AT_ONCE;
+/** the same in the interface's language, also for a surface that lays the plans out its own way (the phone's compare table) */
 export const planBotsAtOnce = (id: CloudPlanId): string => (AT_ONCE[id] ? t(`shared.plan.atOnce.${id}`) : '');
 /** "Unlimited bots, about 8 working at once" (a team's: "…, shared by the team") */
 const botsRow = (id: CloudPlanId, team = false): PlanRow[] => AT_ONCE[id] ? [{ icon: 'bolt', text: t(team ? 'shared.plan.botsTeam' : 'shared.plan.bots', { atOnce: planBotsAtOnce(id) }) }] : [];

@@ -377,7 +377,6 @@ export default {
   'cloud.account.err.billing': 'Kon facturering niet openen',
   'cloud.account.err.start': 'Kon je AppuBot-computer niet starten',
   'cloud.account.err.desktop': 'Kon het bureaublad niet openen',
-  'cloud.account.err.accessLog': 'Kon het toegangslogboek niet lezen',
   'cloud.account.err.connectTeam': 'Kon niet verbinden met de AppuBot-computer van je team',
   'cloud.account.err.connect': 'Kon niet verbinden met je AppuBot-computer',
   'cloud.account.err.backups': 'Kon de opgeslagen kopieën niet lezen',

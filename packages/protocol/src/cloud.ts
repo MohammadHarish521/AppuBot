@@ -61,8 +61,6 @@ export const cloudCreditIncludedUsd = (monthlyUsd: number, boost = CLOUD_CREDIT_
 /** the agent that runs on the included credit: a Claude Code profile of AppuBot's own (`providerBase` = `claude-code`) */
 export const APPUBOT_AI_PROVIDER_ID = 'claude-code@appubot-ai';
 export const APPUBOT_AI_NAME = 'AppuBot AI';
-/** what the pickers call it where there is room for the whole line */
-export const APPUBOT_AI_LABEL = 'AppuBot AI (Claude included)';
 /** the model a new subscriber's bots start on: Haiku, so the credit lasts (Sonnet can be picked too) */
 export const APPUBOT_AI_DEFAULT_MODEL = 'claude-haiku-5-5';
 /** the Sonnet AppuBot AI runs where Claude Code asks for a bigger model (its `opus`/`fable` aliases, a subagent's pick) */
@@ -1033,6 +1031,3 @@ export const CloudErrorCode = z.enum([
 export type CloudErrorCode = z.infer<typeof CloudErrorCode>;
 export const CloudErrorSchema = z.object({ error: z.object({ code: CloudErrorCode, message: z.string(), retryAfter: z.number().optional() }) });
 export type CloudError = z.infer<typeof CloudErrorSchema>;
-
-/** seconds as hours for the awake line: two decimals at most */
-export function secondsToHours(seconds: number): number { return Math.round((seconds / 3600) * 100) / 100; }

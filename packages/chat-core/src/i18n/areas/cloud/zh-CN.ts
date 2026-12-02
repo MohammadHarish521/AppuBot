@@ -366,7 +366,6 @@ export default {
   'cloud.account.err.billing': '无法打开账单',
   'cloud.account.err.start': '无法启动你的 AppuBot 电脑',
   'cloud.account.err.desktop': '无法打开它的桌面',
-  'cloud.account.err.accessLog': '无法读取访问日志',
   'cloud.account.err.connectTeam': '无法连接到团队的 AppuBot 电脑',
   'cloud.account.err.connect': '无法连接到你的 AppuBot 电脑',
   'cloud.account.err.backups': '无法读取已保存的副本',

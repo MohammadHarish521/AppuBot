@@ -27,8 +27,6 @@ export const isTtsModel = (id: string): id is VoiceTtsModelId => (VOICE_TTS_MODE
 export const SPEECH_LANGUAGES = ['ar', 'bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'id', 'it', 'ja', 'ko', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi'] as const;
 export const SpeechLanguage = z.enum(SPEECH_LANGUAGES);
 export type SpeechLanguage = z.infer<typeof SpeechLanguage>;
-/** The languages Parakeet TDT v3 hears (ISO 639-1) */
-export const PARAKEET_LANGUAGES = ['bg', 'hr', 'cs', 'da', 'nl', 'en', 'et', 'fi', 'fr', 'de', 'el', 'hu', 'it', 'lv', 'lt', 'mt', 'pl', 'pt', 'ro', 'sk', 'sl', 'es', 'sv', 'ru', 'uk'] as const;
 /** What Whisper may be told to expect, beyond the languages the default voice reads: Bengali, Tamil, Urdu (it hears about 100) */
 export const WHISPER_PICKS = [...SPEECH_LANGUAGES, 'bn', 'ta', 'ur'] as const;
 

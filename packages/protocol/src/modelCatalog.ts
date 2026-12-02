@@ -151,9 +151,3 @@ export function catalogProviderModels(providerId: string, catalog: Pick<AgentCat
     capabilities: catalogCapabilities(providerId, m),
   }));
 }
-
-/** The agent kind a catalog of the bundled manifest is for (`claudeAgent` for Claude Code and its profiles), else the agent's own id. */
-export function providerDriverKind(providerId: string): string {
-  const base = providerBase(providerId);
-  return base === 'claude-code' ? 'claudeAgent' : base;
-}

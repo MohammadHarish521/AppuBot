@@ -377,7 +377,6 @@ export default {
   'cloud.account.err.billing': 'Abrechnung konnte nicht geöffnet werden',
   'cloud.account.err.start': 'Dein AppuBot-Computer konnte nicht gestartet werden',
   'cloud.account.err.desktop': 'Desktop konnte nicht geöffnet werden',
-  'cloud.account.err.accessLog': 'Zugriffsprotokoll konnte nicht gelesen werden',
   'cloud.account.err.connectTeam': 'Verbindung zum AppuBot-Computer deines Teams fehlgeschlagen',
   'cloud.account.err.connect': 'Verbindung zu deinem AppuBot-Computer fehlgeschlagen',
   'cloud.account.err.backups': 'Gespeicherte Kopien konnten nicht gelesen werden',

@@ -366,7 +366,6 @@ export default {
   'cloud.account.err.billing': 'Tidak bisa membuka tagihan',
   'cloud.account.err.start': 'Tidak bisa memulai komputer AppuBot Anda',
   'cloud.account.err.desktop': 'Tidak bisa membuka desktopnya',
-  'cloud.account.err.accessLog': 'Tidak bisa membaca log akses',
   'cloud.account.err.connectTeam': 'Tidak bisa terhubung ke komputer AppuBot tim Anda',
   'cloud.account.err.connect': 'Tidak bisa terhubung ke komputer AppuBot Anda',
   'cloud.account.err.backups': 'Tidak bisa membaca salinan tersimpan',

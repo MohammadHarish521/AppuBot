@@ -10,7 +10,7 @@ import { checkTranslation } from './check';
 import type { Dictionary } from './types';
 
 export * from './locales';
-export { en, EN_AREAS, type MessageKey, type Messages } from './en';
+export { en, EN_AREAS, type MessageKey } from './en';
 export { checkTranslation, keysUsed, pluralForms, unknownKeys, type TranslationIssues } from './check';
 export { joinAreas } from './join';
 export type { AreaTranslations, Dictionary, Translation } from './types';

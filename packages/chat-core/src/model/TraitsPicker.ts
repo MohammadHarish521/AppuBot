@@ -330,6 +330,3 @@ export function getTraitsSelection(
       ),
   };
 }
-
-export const ULTRATHINK_IN_BODY_NOTE =
-  'Your prompt contains "ultrathink" in the text. Remove it to change this option.';

@@ -421,7 +421,6 @@ export default {
   'cloud.account.err.billing': 'تعذّر فتح الفوترة',
   'cloud.account.err.start': 'تعذّر تشغيل كمبيوتر AppuBot الخاص بك',
   'cloud.account.err.desktop': 'تعذّر فتح سطح مكتبه',
-  'cloud.account.err.accessLog': 'تعذّرت قراءة سجل الوصول',
   'cloud.account.err.connectTeam': 'تعذّر الاتصال بكمبيوتر AppuBot الخاص بفريقك',
   'cloud.account.err.connect': 'تعذّر الاتصال بكمبيوتر AppuBot الخاص بك',
   'cloud.account.err.backups': 'تعذّرت قراءة النسخ المحفوظة',

@@ -377,7 +377,6 @@ export default {
   'cloud.account.err.billing': 'Não foi possível abrir a cobrança',
   'cloud.account.err.start': 'Não foi possível ligar seu computador AppuBot',
   'cloud.account.err.desktop': 'Não foi possível abrir a área de trabalho dele',
-  'cloud.account.err.accessLog': 'Não foi possível ler o registro de acesso',
   'cloud.account.err.connectTeam': 'Não foi possível conectar ao computador AppuBot da sua equipe',
   'cloud.account.err.connect': 'Não foi possível conectar ao seu computador AppuBot',
   'cloud.account.err.backups': 'Não foi possível ler as cópias salvas',

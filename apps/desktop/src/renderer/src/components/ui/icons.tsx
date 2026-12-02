@@ -8,7 +8,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
 import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon } from '@hugeicons/core-free-icons';
 import {
-  AccessIcon, Target02Icon, ArrowExpand01Icon, ArrowShrink01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
+  AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
   BookOpen01Icon, BubbleChatIcon, Cancel01Icon, CancelCircleIcon, CheckListIcon,
   CheckmarkCircle02Icon, Clock01Icon, ComputerIcon, ComputerPhoneSyncIcon, ComputerScreenShareIcon,
@@ -20,7 +20,7 @@ import {
   Refresh01Icon, Search01Icon, SecurityCheckIcon, SecurityIcon, SecurityWarningIcon, SentIcon,
   Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon,
   TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
-  ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, DashboardSpeed02Icon, CircleArrowUp01Icon, CustomerSupportIcon,
+  ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, CircleArrowUp01Icon, CustomerSupportIcon,
   KeyboardIcon, Navigation03Icon, SquareTerminalIcon, TextWrapIcon, FileEmpty02Icon, ViewIcon, ViewOffSlashIcon,
   MusicNote01Icon, Video01Icon, Message01Icon, Mail01Icon, MicOff02Icon, AudioLinesIcon, SourceCodeIcon,
   CloudIcon, ScrollTextIcon, MinusSignIcon, UserGroupIcon, UserIcon, UserAdd01Icon,
@@ -116,8 +116,6 @@ export const Dice = createIcon(DiceFaces03Icon, 'Dice');
    as a scribble on Relaunch and Revert; its RotateCw/RotateCcw are half dotted) */
 export const RotateCcw = createIcon(UndoIcon, 'RotateCcw');
 export const RotateCw = createIcon(Refresh01Icon, 'RotateCw');
-/** a curved arrow back (↶: undo) */
-export const Undo = createIcon(UndoIcon, 'Undo');
 export const LogIn = createIcon(Login03Icon, 'LogIn');
 export const LogOut = createIcon(Logout03Icon, 'LogOut');
 
@@ -157,8 +155,6 @@ export const SlidersHorizontal = createIcon(FilterHorizontalIcon, 'SlidersHorizo
 export const Plug = createIcon(Plug01Icon, 'Plug');
 /** apps (Settings › Apps and its search results, the sidebar's Connect apps, the palette's action, the cloud welcome's row): three squares and a +, the owner's pick (2026-11-27) */
 export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
-/** the account menu: the plan and how much of it is used, Upgrade plan, Support */
-export const Gauge = createIcon(DashboardSpeed02Icon, 'Gauge');
 export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
 export const Headset = createIcon(CustomerSupportIcon, 'Headset');
 export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
@@ -236,7 +232,6 @@ export const Keyboard = createIcon(KeyboardIcon, 'Keyboard');
 export const Laptop = createIcon(LaptopIcon, 'Laptop');
 export const Monitor = createIcon(ComputerIcon, 'Monitor');
 export const Maximize2 = createIcon(ArrowExpand01Icon, 'Maximize2');
-export const Minimize2 = createIcon(ArrowShrink01Icon, 'Minimize2');
 export const MonitorUp = createIcon(ComputerScreenShareIcon, 'MonitorUp');
 export const MonitorSmartphone = createIcon(ComputerPhoneSyncIcon, 'MonitorSmartphone');
 export const Smartphone = createIcon(SmartPhone01Icon, 'Smartphone');

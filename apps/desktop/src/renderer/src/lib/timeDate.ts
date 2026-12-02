@@ -2,8 +2,6 @@
 // "YYYY-MM-DD" (what `<input type="time|date">` gave, so every caller keeps its values) to and from the pickers'
 // segments, the 12-hour reading of an hour, and which way round a locale writes a date.
 
-export type Parts = Record<string, number | undefined>;
-
 export function parseTime(value: string): { hour?: number; minute?: number } {
   const m = /^(\d{1,2}):(\d{2})/.exec(value.trim());
   if (!m) return {};

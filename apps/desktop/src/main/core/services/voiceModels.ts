@@ -32,7 +32,6 @@ export interface ModelFilesSpec<Id extends string = string> {
   base: string;
   files: ModelFile[];
 }
-export type VoiceModelFile = ModelFile;
 export type VoiceModelSpec = ModelFilesSpec<VoiceModelId>;
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {

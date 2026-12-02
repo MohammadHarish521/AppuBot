@@ -8,8 +8,6 @@ import { t } from './i18n';
 
 export { GROUP_HOPS_MAX };
 
-/** What a bot answers to stay quiet in a group (a room message that needs nothing from it). */
-export const NO_REPLY = 'NO_REPLY';
 /**
  * The word as a model writes it: NO_REPLY or no-reply in any case, or NO REPLY in capitals. Never the plain words
  * "no reply", which a sentence may well say ("the bank sent no reply").

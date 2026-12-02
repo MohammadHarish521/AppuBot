@@ -8,16 +8,10 @@ import { clockTime } from './format';
 import { shortDate } from './cloud';
 import { t } from './i18n';
 
-/** how the repair copy names the computer */
-export const FIX_COMPUTER_NAME = 'your AppuBot computer';
-export const FIX_TITLE = 'Fix your computer';
 export const FIX_DESCRIPTION = 'If your AppuBot computer is slow, stuck or won’t answer. Each one pauses your bots first and brings everything back paired, so nothing needs setting up again.';
 /** the word Reset's confirmation asks to be typed */
 export const RESET_CONFIRM_WORD = 'reset';
-export const FIX_SUPPORT_NOTE = 'If it still won’t work, write to sarthak@appubot.com.';
-/** the unreachable state's suggestion */
-export const UNREACHABLE_FIX_HINT = 'Still not answering? Update it, or Recover it if that doesn’t help.';
-/** the constants above (Reset's typed word stays as it is) in the interface's language */
+/** the repair copy in the interface's language (Reset's typed word stays as it is) */
 export type FixTextKey = 'computerName' | 'title' | 'description' | 'supportNote' | 'unreachableHint';
 export const fixText = (key: FixTextKey): string => t(`shared.repair.${key}`);
 

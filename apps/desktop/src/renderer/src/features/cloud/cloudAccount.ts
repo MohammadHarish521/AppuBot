@@ -5,7 +5,7 @@
  * delete). The browser does the paying and signing in; the app only opens the links the Mac's core hands it.
  */
 import { create } from 'zustand';
-import type { CloudAccountView, CloudBackupList, CloudConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudAccessLog, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, MethodParams, MethodResult } from '@appubot/protocol';
+import type { CloudAccountView, CloudBackupList, CloudConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
@@ -183,10 +183,6 @@ export async function startCloud(team?: string): Promise<void> {
 /** A 60 s signed link to the cloud's desktop (Open desktop). */
 export function desktopLink(team?: string): Promise<CloudDesktopLink | undefined> {
   return act(busyKey('desktop', team), t('cloud.account.err.desktop'), () => cloudCall('cloudAccount.desktopLink', target(team)));
-}
-
-export function accessLog(team?: string): Promise<CloudAccessLog | undefined> {
-  return act(busyKey('accessLog', team), t('cloud.account.err.accessLog'), () => cloudCall('cloudAccount.accessLog', target(team)));
 }
 
 /** Pairs this Mac with a cloud computer (the core does it through the backend; a team's as this person). */

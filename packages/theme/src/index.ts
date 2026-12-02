@@ -81,9 +81,8 @@ export const raised2 = { light: '#f3f3f3', dark: '#282828' } as const;
 
 /**
  * Shapes since the 2026-11-14 overhaul (tokens.css `--radius-*`): squircle controls, cards and sheets, no pills and
- * no round buttons. The desktop's numbers are for a 36px control; `phoneShape` is the same scale for a 44pt one.
+ * no round buttons. tokens.css has the desktop's numbers, for a 36px control; `phoneShape` is the same scale for a 44pt one.
  */
-export const shape = { controlSm: 8, control: 10, controlLg: 12, row: 10, pop: 14, card: 16, sheet: 22 } as const;
 export const phoneShape = { controlSm: 9, control: 12, controlLg: 14, row: 14, pop: 20, card: 20, sheet: 28 } as const;
 /** type roles (sizes only): a note, dense chrome, body, a chat's text, a card's title, a page's heading */
 export const roles = { note: 12, ui: 13, copy: 14, lead: 15, title: 16, heading: 22, trackingUi: -0.01 } as const;
@@ -94,25 +93,10 @@ export const type = {
   label: 12, caption: 14, body: 16, bodyLg: 18, card: 20, h2: 28, h1: 36, metric: 48, hero: 56,
   trackingDisplay: -0.025, trackingHeading: -0.02,
 } as const;
-export const fonts = {
-  display: 'InstrumentSans', // open substitute for Sarvam's Season Mix
-  sans: 'system',            // the platform's UI font (SF Pro on Apple platforms), as on desktop
-  mono: 'JetBrainsMono',     // the code face
-} as const;
-export const motion = {
-  fast: 150, normal: 200, moderate: 300, slow: 500, entrance: 700,
-  easeReveal: [0.25, 1, 0.5, 1] as const, easeUi: [0.2, 0, 0, 1] as const,
-} as const;
 export const icon = { size: 20, sizeDense: 16, strokeWidth: 1.5 } as const;
 
 /** Signature hero glow: orange → amber → periwinkle → near white. */
 export const heroGlow = ['#F9730C', '#FFB053', '#A5BBFC', '#F4F7FF'] as const;
-
-export type Theme = { name: 'light' | 'dark'; colors: SemanticColors };
-export const themes: Record<'light' | 'dark', Theme> = {
-  light: { name: 'light', colors: light },
-  dark: { name: 'dark', colors: dark },
-};
 
 export { BACKGROUNDS, DEFAULT_BACKGROUND, backgroundOf, isBackgroundId, withBackground } from './backgrounds';
 export type { Background, BackgroundId, BackgroundTones } from './backgrounds';

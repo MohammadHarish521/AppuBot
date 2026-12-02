@@ -377,7 +377,6 @@ export default {
   'cloud.account.err.billing': 'Faturalandırma açılamadı',
   'cloud.account.err.start': 'AppuBot bilgisayarınız başlatılamadı',
   'cloud.account.err.desktop': 'Masaüstü açılamadı',
-  'cloud.account.err.accessLog': 'Erişim günlüğü okunamadı',
   'cloud.account.err.connectTeam': 'Ekibinizin AppuBot bilgisayarına bağlanılamadı',
   'cloud.account.err.connect': 'AppuBot bilgisayarınıza bağlanılamadı',
   'cloud.account.err.backups': 'Kayıtlı kopyalar okunamadı',

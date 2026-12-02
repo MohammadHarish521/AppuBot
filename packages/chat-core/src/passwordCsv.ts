@@ -190,12 +190,5 @@ export function passwordFileSummary(file: PasswordFile, plan: readonly LoginPlan
 }
 
 /** where each app keeps its export, for the dialog */
-export const PASSWORD_EXPORT_STEPS: { app: string; steps: string }[] = [
-  { app: 'Chrome, Edge, Brave, Arc', steps: 'Settings › Passwords (Google Password Manager) › Settings › Export passwords' },
-  { app: 'Safari', steps: 'File › Export Browsing Data to File… › Passwords (or Passwords app › File › Export All Passwords)' },
-  { app: 'Firefox', steps: 'Passwords › ⋯ › Export Passwords…' },
-  { app: '1Password, Bitwarden, others', steps: 'Export › CSV' },
-];
-/** `PASSWORD_EXPORT_STEPS` in the interface's language */
 export const passwordExportSteps = (): { app: string; steps: string }[] =>
   (['chrome', 'safari', 'firefox', 'others'] as const).map((k) => ({ app: t(`shared.passwords.export.${k}.app`), steps: t(`shared.passwords.export.${k}.steps`) }));
