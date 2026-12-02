@@ -33,12 +33,16 @@ export function remember(key: string, value: unknown, from = activeComputer()): 
 }
 
 /**
- * The screen's data: the remembered answer at once (with when it was read), a fresh one asked for on mount and when
- * `key` changes, and `reload` for a Read again button. `loading` is true while an ask runs.
+ * The screen's data: the remembered answer at once (with when it was read), a fresh one asked for on mount, when `key`
+ * changes and when the connection comes (back) up, and `reload` for a Read again button. `loading` is true while an
+ * ask runs; `failed` once one came back without an answer while connected (one the connection cut off is asked again
+ * when it is back, and says nothing). With no `data` and not `failed` the answer is still on its way.
  */
-export function useRemembered<T>(key: string, load: () => Promise<T | undefined>): { data: T | null; at: number | null; loading: boolean; reload: () => Promise<void> } {
+export function useRemembered<T>(key: string, load: () => Promise<T | undefined>): { data: T | null; at: number | null; loading: boolean; failed: boolean; reload: () => Promise<void> } {
   const kept = useStore((s) => s.remembered[key]);
+  const connected = useStore((s) => s.conn === 'connected');
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const loadRef = useRef(load);
   loadRef.current = load;
   // the latest ask wins (a range changed again before an answer)
@@ -47,13 +51,16 @@ export function useRemembered<T>(key: string, load: () => Promise<T | undefined>
     const n = ++seq.current;
     const from = activeComputer();
     setLoading(true);
+    setFailed(false);
     try {
       const v = await loadRef.current();
-      if (n === seq.current && v !== undefined) remember(key, v, from);
+      if (n !== seq.current) return;
+      if (v !== undefined) remember(key, v, from);
+      else setFailed(getState().conn === 'connected');
     } finally {
       if (n === seq.current) setLoading(false);
     }
   }, [key]);
-  useEffect(() => { void reload(); }, [reload]);
-  return { data: (kept?.value as T | undefined) ?? null, at: kept?.at ?? null, loading, reload };
+  useEffect(() => { if (connected) void reload(); }, [reload, connected]);
+  return { data: (kept?.value as T | undefined) ?? null, at: kept?.at ?? null, loading, failed, reload };
 }

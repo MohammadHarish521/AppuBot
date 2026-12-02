@@ -1,4 +1,4 @@
-import { Button, cn } from '../../../components/ui';
+import { Button, Skeleton, cn } from '../../../components/ui';
 import { tn, useT } from '../../../lib/i18n';
 import { ui, useStore } from '../../../lib/store';
 import { AppLogoStack } from '../../apps/AppRow';
@@ -20,6 +20,10 @@ export function AppsSection() {
   const error = useStore((s) => s.apps?.error);
   useAppsLive();
   const connected = useConnectedApps();
+  // the apps here still on their way (the status, then the connections it calls for): not "none" yet
+  const asks = useStore((s) => !s.apps || s.apps.configured || !!s.apps.direct);
+  const unread = useAppsUi((s) => !s.connections && !s.connectionsError);
+  const reading = asks && unread;
   const total = connected.slugs.length;
   // as the Connect apps popup counts them: one that is signed out is listed, and said to be
   const working = activeSlugs(useAppsUi((s) => s.connections));
@@ -37,6 +41,8 @@ export function AppsSection() {
               </div>
               <Button size="sm" variant="secondary" onClick={() => ui.openApps('connected')}>{t('prefs.apps.manage')}</Button>
             </div>
+          ) : reading ? (
+            <Skeleton rows={[44]} className="px-2 py-1.5" />
           ) : (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
               <p className={cn('min-w-0 flex-1', SETTINGS_ROW_DESCRIPTION)}>{t('prefs.apps.none')}</p>

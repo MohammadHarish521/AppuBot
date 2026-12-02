@@ -60,7 +60,8 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
   const shown = shownMode(modes, value);
   const current = modes.find((m) => m.id === shown);
   const kind = MODE_KIND[shown];
-  const name = current?.name ?? (read.loading && !own ? tr('groups.loading') : kind ? tr(KIND_FALLBACK[kind]) : value || tr('agents.mode.default'));
+  // while the agent's own list is read, a known kind already has its name: the label doesn't change under the pointer
+  const name = current?.name ?? (kind ? tr(KIND_FALLBACK[kind]) : read.loading && !own ? tr('groups.loading') : value || tr('agents.mode.default'));
   const pickable = modes.length > 1 || (modes.length === 1 && !current);
 
   const content = (

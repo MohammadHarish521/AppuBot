@@ -123,7 +123,6 @@ export default {
   "prefs.kw.voiceStorage": "stem bestanden spraakmodellen downloaden verwijderen schijf ruimte grootte voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro",
 
   "prefs.common.add": "Toevoegen",
-  "prefs.common.loading": "Laden…",
   "prefs.common.showInFolder": "Tonen in map",
   "prefs.common.showIn": "Tonen in {app}",
   "prefs.common.save": "Bewaren",

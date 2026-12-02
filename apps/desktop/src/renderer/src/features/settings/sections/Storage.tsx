@@ -14,7 +14,7 @@ import { useThisComputer } from '../../cloud/thisComputer';
 import { useStore } from '../../../lib/store';
 import { native } from '../../../lib/native';
 import { KEEP_FILES_TITLE, KEEP_LOGS_TITLE, STORAGE_TITLE } from '../nav';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsGroup, showInFolderLabel, updateSettings } from './shared';
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsEmptyState, SettingsGroup, showInFolderLabel, updateSettings } from './shared';
 
 /** a part of what AppuBot keeps: the computer's own items, and what this Mac keeps of AppuBot computers */
 type PartId = StorageItem['id'] | 'cloud';
@@ -137,7 +137,7 @@ export function StorageSection() {
   // the part pointed at, in the bar or its row: the others dim
   const [hot, setHot] = useState<PartId | null>(null);
   // the last measure shows at once (lib/remembered.ts, per computer), measured again behind it
-  const { data: summary, reload: load } = useRemembered<StorageSummary>('storage', () =>
+  const { data: summary, failed, reload: load } = useRemembered<StorageSummary>('storage', () =>
     call('storage.summary', {}, { errorTitle: t('prefs.storage.measureFailed'), timeoutMs: 60_000 }));
 
   const storage: Settings['storage'] | undefined = settings?.storage;
@@ -154,6 +154,7 @@ export function StorageSection() {
   };
 
   const computer = useThisComputer();
+  if (!summary && failed) return <SettingsEmptyState>{t('prefs.storage.measureFailed')}</SettingsEmptyState>;
   if (!summary || !storage) return <SectionLoading />;
   // every part, the biggest first: the bar and the rows under it in one order
   const parts: Part[] = [...summary.items, ...(summary.cloudCopies ? [{ id: 'cloud' as const, ...summary.cloudCopies }] : [])].sort((x, y) => y.bytes - x.bytes);

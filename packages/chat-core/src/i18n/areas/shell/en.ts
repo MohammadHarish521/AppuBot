@@ -852,7 +852,6 @@ export const en = {
   'agents.registry.desc': 'Agents from the ACP registry. Add one and sign in with your own account for it, then pick it for any bot.',
   'agents.registry.checkUpdates': 'Check for updates',
   'agents.registry.search': 'Search agents',
-  'agents.registry.loading': 'Loading the ACP registry…',
   'agents.registry.noMatch': 'No agent matches "{query}".',
   'agents.registry.none': 'The ACP registry has no agents for {thisMachine} right now.',
   // model picker
@@ -877,7 +876,6 @@ export const en = {
   'agents.model.search': 'Search models…',
   'agents.model.unfav': 'Remove {name} from favourites',
   'agents.model.fav': 'Add {name} to favourites',
-  'agents.model.loading': 'Loading models…',
   'agents.model.noMatch': 'No models match.',
   'agents.model.noFavs': 'Star a model to keep it here.',
   'agents.model.none': 'This agent lists no models.',

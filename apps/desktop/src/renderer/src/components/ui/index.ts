@@ -15,6 +15,7 @@ export { Popover } from './Popover';
 export { Tabs, type TabItem } from './Tabs';
 export { Tooltip, TooltipHost } from './Tooltip';
 export { EmptyState } from './EmptyState';
+export { Skeleton } from './Skeleton';
 export {
   SETTINGS_CARD, ROW_DIVIDERS, SETTINGS_ROW, SETTINGS_ROW_TITLE, SETTINGS_ROW_DESCRIPTION, SETTINGS_SECTION_TITLE, SETTINGS_ROW_BUTTON,
   SettingsCard, CardRow, CardSection, SettingsSegmented,

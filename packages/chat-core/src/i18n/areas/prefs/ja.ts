@@ -123,7 +123,6 @@ export default {
   "prefs.kw.voiceStorage": "音声 ファイル 音声モデル ダウンロード 削除 ディスク 容量 サイズ voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro",
 
   "prefs.common.add": "追加",
-  "prefs.common.loading": "読み込み中…",
   "prefs.common.showInFolder": "フォルダで表示",
   "prefs.common.showIn": "{app}で表示",
   "prefs.common.save": "保存",

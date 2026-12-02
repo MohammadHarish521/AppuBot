@@ -7,14 +7,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import type { FileAttachment } from '@appubot/protocol';
 import { bytes, fileKind, fileKindLabel, fileTitle, type FileKind } from '@appubot/chat-core';
 import { BarChart3, ChevronRight, Download, ExternalLink, File, FileText, FolderSearch, Image, Music, Paperclip, Play, Video, type IconComponent } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, RevealImg, Spinner, Tooltip, cn } from '../../components/ui';
+import { Button, EmptyState, Icon, RevealImg, Skeleton, Spinner, Tooltip, cn } from '../../components/ui';
 import { PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
 import { useIsDark } from '../../lib/theme';
-import { selectSelectedBot, setState, useStore } from '../../lib/store';
+import { getState, selectSelectedBot, setState, useStore } from '../../lib/store';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { seedOf } from '../voice/VoiceNote';
 import { galleryProps, openGalleryAt } from '../chat/imageGallery';
@@ -299,19 +299,24 @@ function Section({ sec, count, children }: { sec: (typeof SECTIONS)[number]; cou
 export function FilesPanel() {
   useT();
   const files = useStore((s) => s.files);
-  const [loading, setLoading] = useState(false);
-  // read on this computer before: the kept list shows at once, and an empty one says so rather than spinning
+  /** the list was answered since the tab opened: until then an empty one is not news yet */
+  const [answered, setAnswered] = useState(false);
+  // read on this computer before: the kept list (a cloud computer's) shows at once, and an empty one says so while the
+  // computer can't be asked (asleep)
   const readBefore = useStore((s) => !!s.remembered['loaded:files']);
+  // the computer on screen's connection: the list is read once it is up (again after it comes back)
+  const connected = useStore((s) => s.conn === 'connected');
   // a cloud computer's pictures and clips come through its channel: draw again once their bytes are here
   useCloudFiles((s) => s.rev);
 
   useEffect(() => {
+    if (!connected) return;
     let alive = true;
-    setLoading(true);
     const from = activeComputer();
     void call('files.list', { limit: 50 }, { errorTitle: t('files.loadFailed') }).then((list) => {
       if (!alive) return;
-      setLoading(false);
+      // a read the connection cut off is asked again once it is back
+      if (list || getState().conn === 'connected') setAnswered(true);
       if (!list) return;
       remember('loaded:files', true, from);
       setState((s) => {
@@ -327,7 +332,7 @@ export function FilesPanel() {
       });
     });
     return () => { alive = false; };
-  }, []);
+  }, [connected]);
 
   const tile = (f: FileAttachment, wide: boolean): ReactNode => {
     const kind = fileKind(f);
@@ -339,8 +344,8 @@ export function FilesPanel() {
       <PanelHeader />
       <div className="flex-1 overflow-y-auto px-2.5 pb-4">
         {files.length === 0 ? (
-          loading && !readBefore ? (
-            <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div>
+          !answered && (connected || !readBefore) ? (
+            <Skeleton />
           ) : (
             <EmptyState
               icon={Paperclip}

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Routine } from '@appubot/protocol';
 import { Bell, CalendarClock, MessageSquare, MoreHorizontal, Pencil, Play, Plus, Trash2 } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, Menu, Spinner, Switch, cn } from '../../components/ui';
+import { Button, EmptyState, Icon, Menu, Skeleton, Switch, cn } from '../../components/ui';
 import { PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { call, confirm, openThread } from '../../lib/actions';
 import { optimisticCall } from '../../lib/optimistic';
 import { cronToHuman, timeAgo, timeUntil } from '@appubot/chat-core';
 import { useNow } from '../../lib/hooks';
-import { byId, pushToast, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
+import { byId, getState, pushToast, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { activeComputer } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { t, useT } from '../../lib/i18n';
@@ -89,22 +89,27 @@ export function RoutinesPanel() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
   const all = useStore((s) => s.routines);
-  const [loading, setLoading] = useState(false);
+  /** the list was answered since the tab opened: until then an empty one is not news yet */
+  const [answered, setAnswered] = useState(false);
   const now = useNow(30_000);
-  // read on this computer before: the kept list shows at once, and an empty one says so rather than spinning
+  // read on this computer before: the kept list shows at once, and an empty one says so while the computer can't be
+  // asked (a cloud computer asleep)
   const readBefore = useStore((s) => !!s.remembered['loaded:routines']);
+  // the computer on screen's connection: the list is read once it is up (again after it comes back)
+  const connected = useStore((s) => s.conn === 'connected');
 
   useEffect(() => {
+    if (!connected) return;
     let alive = true;
-    setLoading(true);
     const from = activeComputer();
     void call('routines.list', {}, { errorTitle: t('routines.error.load') }).then((list) => {
       if (!alive) return;
-      setLoading(false);
       if (list) { setState({ routines: list }); remember('loaded:routines', true, from); }
+      // a read the connection cut off is asked again once it is back
+      if (list || getState().conn === 'connected') setAnswered(true);
     });
     return () => { alive = false; };
-  }, []);
+  }, [connected]);
 
   const routines = useMemo(
     () => all.filter((r) => r.botId === bot?.id).sort((a, b) => Number(b.enabled) - Number(a.enabled) || (a.nextRunAt ?? Infinity) - (b.nextRunAt ?? Infinity)),
@@ -126,8 +131,8 @@ export function RoutinesPanel() {
       />
       <div className="flex-1 overflow-y-auto px-2.5 pb-4">
         {routines.length === 0 ? (
-          loading && !readBefore ? (
-            <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div>
+          !answered && (connected || !readBefore) ? (
+            <Skeleton />
           ) : (
             <EmptyState
               icon={CalendarClock}

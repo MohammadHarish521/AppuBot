@@ -309,7 +309,7 @@ export function UsageSection() {
   const [range, setRange] = useState<UsageRange>('7d');
   // the last numbers read show at once (lib/remembered.ts, per computer); a fresh read replaces them when it lands
   // (a first look reads weeks of logs: longer than a normal call)
-  const { data, loading, reload } = useRemembered<UsageSummary>(`usage:${range}`, () =>
+  const { data, loading, failed, reload } = useRemembered<UsageSummary>(`usage:${range}`, () =>
     call('usage.summary', { range, scope: 'bots' }, { errorTitle: t('prefs.usage.readFailed'), timeoutMs: 120_000 }));
 
   const phrase = usageRanges().find((r) => r.id === range)?.phrase ?? '';
@@ -337,7 +337,7 @@ export function UsageSection() {
         bare
       >
         {!data ? (
-          loading ? <SectionLoading /> : <SettingsEmptyState>{t('prefs.usage.couldntRead')}</SettingsEmptyState>
+          failed ? <SettingsEmptyState>{t('prefs.usage.couldntRead')}</SettingsEmptyState> : <SectionLoading />
         ) : empty ? (
           <SettingsEmptyState>
             {t('prefs.usage.noHistory', { computer: computer.name })}

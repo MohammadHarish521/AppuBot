@@ -123,7 +123,6 @@ export default {
   "prefs.kw.voiceStorage": "صوت ملفات نماذج الكلام تنزيل إزالة حذف قرص مساحة حجم voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro",
 
   "prefs.common.add": "إضافة",
-  "prefs.common.loading": "جارٍ التحميل…",
   "prefs.common.showInFolder": "إظهار في المجلد",
   "prefs.common.showIn": "إظهار في {app}",
   "prefs.common.save": "حفظ",

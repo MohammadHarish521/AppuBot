@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus } from '../../../components/ui/icons';
-import { Button } from '../../../components/ui';
+import { Button, Skeleton } from '../../../components/ui';
 import { ConnectorDialog, ConnectorRow, type ConnectorStep } from '../../apps/ConnectorDialog';
 import { useConnectors, type ConnectorsUnavailable } from '../../apps/connectorsData';
 import type { ComputerId } from '../../../lib/gateway';
@@ -27,8 +27,10 @@ export function ConnectorsGroup() {
       bare
     >
       <SettingsCard>
-        {list.length ? list.map((c) => <ConnectorRow key={c.id} connector={c} onOpen={() => setOpen({ kind: 'view', id: c.id })} />) : (
-          <p className={`${SETTINGS_ROW} ${SETTINGS_ROW_DESCRIPTION}`}>{unavailable ? unavailableText(unavailable, on) : loaded ? t('prefs.connectors.none') : t('prefs.common.loading')}</p>
+        {list.length ? list.map((c) => <ConnectorRow key={c.id} connector={c} onOpen={() => setOpen({ kind: 'view', id: c.id })} />) : !unavailable && !loaded ? (
+          <Skeleton rows={[40]} icon={false} className="px-2 py-1.5" />
+        ) : (
+          <p className={`${SETTINGS_ROW} ${SETTINGS_ROW_DESCRIPTION}`}>{unavailable ? unavailableText(unavailable, on) : t('prefs.connectors.none')}</p>
         )}
       </SettingsCard>
       {open ? <ConnectorDialog start={open} onClose={() => setOpen(null)} /> : null}

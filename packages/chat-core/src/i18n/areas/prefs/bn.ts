@@ -123,7 +123,6 @@ export default {
   "prefs.kw.voiceStorage": "ভয়েস ফাইল স্পিচ মডেল ডাউনলোড সরান মুছুন ডিস্ক জায়গা আকার voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro",
 
   "prefs.common.add": "যোগ করুন",
-  "prefs.common.loading": "লোড হচ্ছে…",
   "prefs.common.showInFolder": "ফোল্ডারে দেখান",
   "prefs.common.showIn": "{app}-এ দেখান",
   "prefs.common.save": "সংরক্ষণ",

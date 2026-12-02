@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ACP_REGISTRY, type RegistryAgent } from '@appubot/protocol';
 import { ExternalLink, Plus, RefreshCw, Search } from '../../components/ui/icons';
-import { Badge, Button, Icon, Input, cn } from '../../components/ui';
+import { Badge, Button, Icon, Input, Skeleton, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { native } from '../../lib/native';
 import { machineParams, t, useT } from '../../lib/i18n';
@@ -126,9 +126,11 @@ export function RegistryCatalog({ registry }: { registry: Registry }) {
       {registry.error ? <p className="px-2 text-ui text-warning">{registry.error}</p> : null}
       {shown.length ? (
         <SettingsCard>{shown.map((a) => <CatalogRow key={a.id} agent={a} registry={registry} />)}</SettingsCard>
+      ) : registry.loading ? (
+        <Skeleton />
       ) : (
         <SettingsEmptyState>
-          {registry.loading ? tr('agents.registry.loading') : q ? tr('agents.registry.noMatch', { query: query.trim() }) : tr('agents.registry.none', machineParams())}
+          {q ? tr('agents.registry.noMatch', { query: query.trim() }) : tr('agents.registry.none', machineParams())}
         </SettingsEmptyState>
       )}
     </SettingsGroup>

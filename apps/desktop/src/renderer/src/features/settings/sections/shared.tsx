@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Spinner, cn } from '../../../components/ui';
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Skeleton, cn } from '../../../components/ui';
 import { fileManagerName } from '@appubot/protocol';
 import { t } from '../../../lib/i18n';
 import { PLATFORM } from '../../../lib/platform';
@@ -79,10 +79,7 @@ export function SettingsEmptyState({ children, className }: { children: ReactNod
   );
 }
 
+/** A section whose first read is still on its way: grey rows in its place, shown only once it takes a moment. */
 export function SectionLoading() {
-  return (
-    <div className="flex h-40 items-center justify-center text-muted">
-      <Spinner size={20} />
-    </div>
-  );
+  return <Skeleton rows={[36, 62, 54, 46]} icon={false} className="py-2" />;
 }

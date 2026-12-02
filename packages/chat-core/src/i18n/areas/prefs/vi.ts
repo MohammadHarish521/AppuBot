@@ -123,7 +123,6 @@ export default {
   "prefs.kw.voiceStorage": "giọng nói tệp mô hình giọng nói tải xuống gỡ xóa ổ đĩa dung lượng kích thước voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro",
 
   "prefs.common.add": "Thêm",
-  "prefs.common.loading": "Đang tải…",
   "prefs.common.showInFolder": "Hiện trong thư mục",
   "prefs.common.showIn": "Hiện trong {app}",
   "prefs.common.save": "Lưu",

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Brain, FolderSearch } from '../../components/ui/icons';
-import { Button, EmptyState, Spinner, Tooltip } from '../../components/ui';
+import { Button, EmptyState, Skeleton, Tooltip } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { mod, useAutoSave } from '../../lib/hooks';
 import { native } from '../../lib/native';
@@ -32,7 +32,12 @@ export function MemoryPanel() {
   const [saved, setSaved] = useState('');
   const [draft, setDraft] = useState('');
   const [path, setPath] = useState('');
-  const [loading, setLoading] = useState(false);
+  /**
+   * pending: what the computer holds is on its way (a copy read here before shows meanwhile, else grey lines); ready:
+   * it was read, and edits save; failed: the read came back without it while connected (one the connection cut off
+   * is asked again once it is back)
+   */
+  const [status, setStatus] = useState<'pending' | 'ready' | 'failed'>('pending');
   const loadSeq = useRef(0);
   const shown = useRef<string | undefined>(botId);
   shown.current = botId;
@@ -41,27 +46,31 @@ export function MemoryPanel() {
   const connected = useStore((s) => s.conn === 'connected');
   // the bot's turn on screen: once it ends, the bot may have added to its memory
   const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === botId && t.status === 'running'; });
+  // a copy read on this computer before (a cloud computer's) stands in while it is read again
+  const kept = useStore((s) => !!botId && !!s.remembered[memoryKey(botId)]);
 
-  /** what the computer holds was read for this bot: until then nothing typed is saved (it would replace what couldn't be read) */
-  const [ready, setReady] = useState(false);
+  // until what the computer holds is read, nothing typed is saved (it would replace what couldn't be read)
+  const ready = status === 'ready';
   // an edit not saved yet: nothing read from the computer may replace it
   const editing = useRef(false);
   editing.current = busy || draft !== saved;
 
-  /** `quiet`: a look for news while the text is on screen (no spinner, and what was typed meanwhile stands) */
-  const load = async (id: string, quiet = false) => {
+  /** Read what the computer holds; what was typed meanwhile stands, and a failed look again keeps the text on screen. */
+  const load = async (id: string) => {
     const seq = ++loadSeq.current;
-    if (!quiet) setLoading(true);
     const from = activeComputer();
     const res = await call('bots.memory.get', { id }, { errorTitle: t('memory.loadFailed') });
     if (seq !== loadSeq.current) return;
-    setLoading(false);
-    if (!res || (quiet && editing.current)) return;
+    if (!res) {
+      if (getState().conn === 'connected') setStatus((s) => (s === 'ready' ? s : 'failed'));
+      return;
+    }
+    if (editing.current) return;
     if (from === 'cloud') remember(memoryKey(id), { memory: res.memory ?? '', path: res.path ?? '' }, from);
     setSaved(res.memory ?? '');
     setDraft(res.memory ?? '');
     setPath(res.path ?? '');
-    setReady(true);
+    setStatus('ready');
   };
 
   useEffect(() => {
@@ -71,8 +80,8 @@ export function MemoryPanel() {
     setSaved(kept?.memory ?? '');
     setDraft(kept?.memory ?? '');
     setPath(kept?.path ?? '');
-    setReady(false);
-    if (botId && useStore.getState().conn === 'connected') void load(botId, !!kept);
+    setStatus('pending');
+    if (botId && useStore.getState().conn === 'connected') void load(botId);
     // another bot on screen: what was typed for this one is saved first
     return flush;
   }, [botId]);
@@ -81,7 +90,7 @@ export function MemoryPanel() {
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    if (connected && botId && !editing.current) void load(botId, ready);
+    if (connected && botId && !editing.current) void load(botId);
   }, [connected, working]);
   const stats = useMemo(() => memoryStats(draft), [draft]);
 
@@ -112,14 +121,14 @@ export function MemoryPanel() {
       ) : null}
 
       <div className="relative flex min-h-0 flex-1 flex-col px-4">
-        {loading ? (
-          <div className="flex flex-1 items-center justify-center text-muted"><Spinner size={18} /></div>
-        ) : !ready ? (
+        {status === 'failed' ? (
           <EmptyState
             icon={Brain} title={t('memory.cantLoad')} className="flex-1"
             body={t('memory.cantLoadBody', { name: bot.name })}
-            action={<Button size="sm" variant="secondary" onClick={() => void load(bot.id)}>{t('chat.failure.retry')}</Button>}
+            action={<Button size="sm" variant="secondary" onClick={() => { setStatus('pending'); void load(bot.id); }}>{t('chat.failure.retry')}</Button>}
           />
+        ) : status === 'pending' && !kept ? (
+          <Skeleton rows={[58, 76, 44, 68, 36]} icon={false} className="pt-1" />
         ) : (
           <MarkdownEditor
             value={draft}
@@ -141,7 +150,7 @@ export function MemoryPanel() {
           {path || ' '}
         </span>
         {busy ? <span role="status" className="shrink-0 text-[11px] text-muted">{t('memory.saving')}</span>
-          : !loading && !stats.empty ? <span className="shrink-0 text-[11px] tabular-nums text-muted">{tn('memory.entries', stats.entries, { size: stats.size })}</span> : null}
+          : ready && !stats.empty ? <span className="shrink-0 text-[11px] tabular-nums text-muted">{tn('memory.entries', stats.entries, { size: stats.size })}</span> : null}
         {/* a remote computer's memory file isn't in this Mac's Finder */}
         {path && !remote ? (
           <Tooltip label={SHOW_IN_FOLDER}>

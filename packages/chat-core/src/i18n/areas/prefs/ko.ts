@@ -123,7 +123,6 @@ export default {
   "prefs.kw.voiceStorage": "음성 파일 음성 모델 다운로드 제거 삭제 디스크 공간 크기 voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro",
 
   "prefs.common.add": "추가",
-  "prefs.common.loading": "불러오는 중…",
   "prefs.common.showInFolder": "폴더에서 보기",
   "prefs.common.showIn": "{app}에서 보기",
   "prefs.common.save": "저장",

@@ -21,7 +21,7 @@ import {
   type MessageResolver, type ModelLimits, type ModelPickerInput, type ModelPickerRow, type ModelPickerTab, type ModelPickerViewState, type TraitsSelectionInput,
 } from '@appubot/chat-core';
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, Star, Zap } from '../../components/ui/icons';
-import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Spinner, cn } from '../../components/ui';
+import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Skeleton, Spinner, cn } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { ProviderLogo, RegistryIcon } from './providerLogos';
@@ -1070,10 +1070,11 @@ export function ModelPicker({
                   </div>
                 );
               })}
-              {!rows.length || loading || readError || (why && tabAgent?.id === providerId) ? (
+              {loading ? (
+                <Skeleton rows={[56, 42, 50, 36]} icon={false} className="px-0.5 pt-0.5" />
+              ) : !rows.length || readError || (why && tabAgent?.id === providerId) ? (
                 <div className={cn('flex flex-col items-center justify-center gap-2 px-3 text-center text-ui text-muted', rows.length ? 'py-3' : 'flex-1')}>
-                  {loading ? <span className="flex items-center gap-2"><Spinner size={12} /> {tr('agents.model.loading')}</span>
-                    : readError ? (
+                  {readError ? (
                       <>
                         <span className="line-clamp-3">{readError}</span>
                         <button type="button" onClick={() => refreshModels(tab)} className={NOTE_BUTTON}>{tr('agents.model.tryAgain')}</button>

@@ -127,7 +127,6 @@ export const en = {
 
   // Settings: words several pages use
   'prefs.common.add': 'Add',
-  'prefs.common.loading': 'Loading…',
   'prefs.common.showInFolder': 'Show in folder',
   // "Show in Finder", "Show in File Explorer"
   'prefs.common.showIn': 'Show in {app}',

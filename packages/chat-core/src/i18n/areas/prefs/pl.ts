@@ -123,7 +123,6 @@ export default {
   "prefs.kw.voiceStorage": "głos pliki modele mowy pobierz usuń dysk miejsce rozmiar voice files speech models download remove delete disk space size parakeet whisper indicconformer supertonic kokoro",
 
   "prefs.common.add": "Dodaj",
-  "prefs.common.loading": "Wczytywanie…",
   "prefs.common.showInFolder": "Pokaż w folderze",
   "prefs.common.showIn": "Pokaż w: {app}",
   "prefs.common.save": "Zapisz",
